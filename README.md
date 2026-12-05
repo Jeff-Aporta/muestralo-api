@@ -12,7 +12,7 @@ description: "La base privada del backend de las apps de la familia Muéstralo: 
 Este repo es **privado** y **no lleva secretos ni datos de clientes**. Es la BASE: lo que es igual en todas las apps
 vive aquí; lo que es de cada app vive en su API privada (`muestralo-<prefijo>-api`), que se apoya en esta base.
 
-El plan que manda en todo esto está en `muestralo-full/specs/PLAN-REORGANIZACION.md`.
+El plan que manda en todo esto está en `muestralo-full/agents/specs/PLAN-REORGANIZACION.md`.
 
 ---
 

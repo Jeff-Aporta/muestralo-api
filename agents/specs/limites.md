@@ -9,7 +9,7 @@ aliases: [limites, limites.md]
 
 > Lo que **manda**: la base es lo que es igual en todas las apps. Lo que es de una app concreta (sus catálogos, sus
 > textos, sus precios, sus flujos, sus reglas) **no entra aquí**: vive en la API privada de esa app, y si esa app
-> todavía no existe, se anota en `muestralo-full/specs/PENDIENTES-NEGOCIO.md` del meta repo.
+> todavía no existe, se anota en `muestralo-full/agents/specs/PENDIENTES-NEGOCIO.md` del meta repo.
 
 ## 1. Lo que SÍ brought (y de dónde)
 
@@ -54,7 +54,7 @@ Esto es lo que se dejó fuera a propósito. Cada punto dice **de dónde** sale, 
 | 20 | Los scripts de datos (copia consistente de la base, migraciones de embeddings, CLI de pagos, registro)                                                   | `api-crm/scripts/`                                                                                                   | Scripts de una app (la base trae los suyos en `deploy/` y `src/`).                                        |
 | 21 | Las semillas, fuentes e imágenes de apps concretas                                                                                                       | `api-crm/apps/<prefijo-de-la-app>/`                                                                                  | De cada app.                                                                                              |
 
-> Los puntos 1–21 son la lista que va a `muestralo-full/specs/PENDIENTES-NEGOCIO.md` cuando la app correspondiente
+> Los puntos 1–21 son la lista que va a `muestralo-full/agents/specs/PENDIENTES-NEGOCIO.md` cuando la app correspondiente
 > todavía no exista. Si la app existe, lo que hay que hacer es **moverlo** a su API privada, no copiarlo aquí.
 
 ## 3. Las tres reglas del límite

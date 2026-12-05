@@ -10,7 +10,7 @@ aliases: [AGENTS, agents]
 > es **igual en todas**. Lo que es de **una app concreta** no entra aquí, ni por un ejemplo, ni por un «es que solo es
 > un texto».
 >
-> El plan que manda: `muestralo-full/specs/PLAN-REORGANIZACION.md` (si algo de aquí choca con él, gana él).
+> El plan que manda: `muestralo-full/agents/specs/PLAN-REORGANIZACION.md` (si algo de aquí choca con él, gana él).
 
 ## 1. Qué es este repo
 
@@ -27,7 +27,7 @@ aliases: [AGENTS, agents]
 
 Si algo nombra una app, una industria, un producto, un precio, un texto de marketing o un flujo de una empresa concreta,
 **no va aquí**. Va en la API privada de esa app (su `extension.ts`), y si esa app todavía no existe, se anota en
-`muestralo-full/specs/PENDIENTES-NEGOCIO.md` del meta repo.
+`muestralo-full/agents/specs/PENDIENTES-NEGOCIO.md` del meta repo.
 
 La prueba es la del gate: el `grep` de nombres de apps concretas (el del encargo `mf-02-api` y el del plan) tiene que
 salir vacío en este repo. Si alguna vez hace falta un ejemplo, va marcado como tal en `agents/specs/limites.md` y con la
