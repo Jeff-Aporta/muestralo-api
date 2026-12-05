@@ -9,21 +9,47 @@ aliases: [que es, general]
 
 # Qué es muestralo-api
 
-Este repo es **privado** y **no lleva secretos ni datos de clientes**. Es la BASE: lo que es igual en todas las apps vive aquí; lo que es de cada app vive en su API privada (`muestralo-<prefijo>-ap…
+`muestralo-api` es la **base privada** del backend de las apps de la familia Muéstralo. Corre como un proceso de
+larga vida sobre [DER](https://github.com/Jeff-Aporta/DER): **no se cae**, se reinicia solo y lo dice con su propia salud.
+
+Este repo es **privado** y **no lleva secretos ni datos de clientes**. Es la BASE: lo que es igual en todas las apps
+vive aquí; lo que es de cada app vive en su API privada (`muestralo-<prefijo>-api`), que se apoya en esta base.
+
+El plan que manda en todo esto está en `muestralo-full/agents/specs/PLAN-REORGANIZACION.md`.
+
+## Qué trae
+
+| Pieza | Qué es |
+|---|---|
+| **Los plugins genéricos** | Identidad, permisos, tiquetes, mensajes, archivos, notificaciones, URLs cortas y la bandeja de errores: los mismos en todas las apps. |
+| **La configuración por app** | Un archivo (`app.json`) con el nombre de la app, su prefijo y dónde vive su `root/`. |
+| **El punto de extensión** | La puerta por la que cada app registra **sus** entidades, **sus** reglas y **sus** rutas de negocio. |
+| **El proceso que no se cae** | Salud pública (`GET /api/salud` y `GET /api/salud/listo`), reinicio automático y arranque degradado si falta un secreto. |
+
+## Qué NO trae
+
+- **Lógica de negocio**: lo que es de una app concreta vive en su API privada (ver [`agents/specs/limites.md`](../../agents/specs/limites.md)).
+- **Secretos ni datos de clientes**: los secretos van en el entorno o en `root/secrets.json` de la app; los datos, en `root/db/` de la app.
+- **Un frontend**: el front del cliente vive en `muestralo-cli`; aquí solo el backend.
 
 ## Cómo se usa
 
 | Comando | Qué hace |
 |---|---|
-| `deno task check` | deno check main.ts mod.ts src/ tests/ |
-| `deno task test` | deno test -A tests/ |
-| `deno task serve` | deno run -A main.ts |
-| `deno task lint` | deno lint |
-| `deno task fmt` | deno fmt |
-| `deno task test:all` | deno task check && deno lint && deno task test |
+| `deno task check` | `deno check main.ts mod.ts src/ tests/ examples/` |
+| `deno task test` | `deno test -A tests/` |
+| `deno task serve` | `deno run -A main.ts` |
+| `deno task lint` | `deno lint` |
+| `deno task fmt` | `deno fmt` |
+| `deno task test:all` | `deno task check && deno lint && deno task test && deno task pin:der` |
+
+El gate de este repo son esas cuatro comprobaciones (`check`, `lint`, `test` y `pin:der`): antes de dar algo por
+terminado, las dos últimas tareas van en verde.
 
 ## Qué manda
 
-- El estándar de estructura vive en el repo `dsh-homogenize` (`agents/specs/estandar-homogenizacion.md`): `docs/`, `agents/` y `AGENTS.md`.
-- [El índice de la documentación](../README.md).
-- `AGENTS.md` (en la raíz): el índice maestro, sin huérfanos.
+- El plan del ecosistema: `muestralo-full/agents/specs/PLAN-REORGANIZACION.md`.
+- El estándar de estructura de esta carpeta: `docs/`, `agents/` y `AGENTS.md` (ver [[030-Documentos-y-adjuntos|Documentos y adjuntos]]).
+- Cómo se documenta en Muéstralo: [[020-Documentar-con-ISWC|Documentar con ISWC]].
+- El índice de la documentación: [[README|README]].
+- `AGENTS.md` (en la raíz del repo): el índice maestro, sin huérfanos.

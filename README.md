@@ -193,13 +193,47 @@ deno task pin:der   # el SHA de DER es el MISMO en todos los deno.json del repo
 deno task test:all  # check + lint + test + pin:der
 ```
 
+### Crear una app (script de CDN)
+
+El **create-app** también es un script de CDN ([`agents/scripts/create-app.ts`](agents/scripts/create-app.ts)): crea
+el contenedor `apps/muestralo-<prefijo>-full/` y sus cuatro repos hijos, con sus ficheros base y con los pins
+**quemados** en el propio script (SHA de 40 hex, nunca `main` ni `latest`). La misma entrada produce los mismos bytes.
+
+```bash
+# el plan primero: no toca nada (es el modo de fábrica)
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/create-app.ts \
+  --simular --nombre "Prueba" --prefijo prueba --destino <dir>
+
+# crear de verdad
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/create-app.ts \
+  --nombre "Prueba" --prefijo prueba --destino <dir>
+```
+
+- `--destino` es la raíz donde vive `apps/` (si el destino ya es la carpeta `apps/`, la app se crea dentro de ella).
+- **La creación no toca GitHub**: publicar los repos y empujar es otro paso (la luz verde).
+- Los repos que se crean no se borran: lo que se descarta, se aparta.
+
 ## 7. Despliegue (VPS)
 
-El servicio vive en [`deploy/systemd/`](deploy/systemd/):
+El servicio se instala con un **script de CDN**: no hace falta clonar nada y no hay scripts de shell que se puedan
+desincronizar.
 
-- `muestralo-api@.service`: unidad con `Restart=always` y reinicio manual documentado.
-- `instalar.sh`: **no instala nada por sí solo**; `--simular` imprime el plan y `--instalar` lo aplica. El corte de los
-  servicios en producción lo hace el orquestador, no este repo.
+```bash
+# simular (no toca nada): es el modo de fábrica
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/instalar.ts \
+  --simular --app <prefijo> --puerto <puerto>
+
+# instalar de verdad (lo hace el orquestador): instala y habilita la unidad
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/instalar.ts \
+  --instalar --app <prefijo> --puerto <puerto>
+```
+
+- [`agents/scripts/instalar.ts`](agents/scripts/instalar.ts): genera la unidad de plantilla `muestralo-api@.service`
+  (una instancia por app: `%i` es el prefijo) **de forma determinista**: la plantilla va **quemada** en el script, así
+  que las mismas opciones producen el mismo fichero, byte a byte.
+- **Sin `--instalar` no se toca nada** (el script imprime el plan y la unidad que se generaría). Y **no arranca** el
+  servicio: el corte de los servicios en producción lo hace el orquestador, no este repo.
+- El servicio tiene `Restart=always`: si el proceso **muere**, el sistema lo vuelve a levantar a los 5 segundos.
 
 ## 8. Secretos y datos
 
@@ -228,11 +262,10 @@ muestralo-api/
     servicio.ts        el servicio: la salud, las tareas y el latido
   examples/            el ejemplo real (otra app usa SOLO el index)
   tests/               el humo (sin red, SQLite en memoria)
-  deploy/systemd/      la unidad de servicio y su instalador
   agents/              el material de los agentes (specs, runbooks, scripts y las raíces)
     specs/             el QUÉ (root, extensión, worker, límites, raíz de una app)
     runbooks/          los procedimientos repetibles (crear la API de una app, montar una raíz)
-    scripts/           las herramientas que ejecutan los agentes (verificadores, pins)
+    scripts/           las herramientas que ejecutan los agentes (el instalador, el create-app, los verificadores)
     raices/<slug>/     la raíz de cada app (la carpeta que monta el bot de WhatsApp)
 ```
 

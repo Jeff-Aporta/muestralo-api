@@ -1,36 +1,256 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light" data-palette="delfin">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>muestralo-api · Documentación</title>
+  <meta name="description" content="Documentación de la base muestralo-api: qué es, cómo se usa y cómo se documenta con el kit ISWC. Un solo visor para toda la documentación.">
   <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%227%22 y=%224%22 width=%2218%22 height=%2224%22 rx=%222%22 fill=%22none%22 stroke=%22%234a7ad6%22 stroke-width=%222%22/%3E%3Cpath d=%22M11 12h10M11 17h10M11 22h6%22 stroke=%22%234a7ad6%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
   <style>
-    :root { color-scheme: light dark; --bg:#fff; --fg:#1f2328; --dim:#5b6470; --line:#d8dee4; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --dim:#9198a1; --line:#30363d; } }
-    body { margin: 0 auto; padding: 2rem 1.25rem 4rem; max-width: 60rem; background: var(--bg); color: var(--fg);
-           font: 16px/1.6 system-ui, -apple-system, Segoe UI, sans-serif; }
-    h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
-    h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; border-bottom: 1px solid var(--line); padding-bottom: .3rem; }
-    p.sub { color: var(--dim); margin: 0 0 1.5rem; }
-    ul { padding-left: 1.1rem; }
-    li { margin: .3rem 0; }
-    a { color: inherit; }
-    code { background: color-mix(in srgb, var(--fg) 8%, transparent); padding: .1rem .35rem; border-radius: .3rem; font-size: .9em; }
+    /* Antes de que cargue el CSS del kit (sin parpadeo); despues mandan los tokens. */
+    html[data-theme="dark"] { background: #0b0d10; color: #e6e8eb; }
+    html[data-theme="light"] { background: #fff; color: #1f2328; }
   </style>
+  <!-- Kit IS Web Components (Jeff-Aporta/is-webcomponents): el PIN quemado (7ebfd622...), uno de los
+       pines del CDN que el ecosistema conserva. Un SHA de 40 hex, nunca una rama ni una etiqueta:
+       el pin es una decisión y no un efecto secundario. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@7ebfd622f11afbd0a8708517493d13c0aa8bb117/dist/cdn/core/is-base.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@7ebfd622f11afbd0a8708517493d13c0aa8bb117/dist/cdn/core/palettes.min.css">
+  <style>
+    html, body { margin: 0; height: 100%; }
+    body { background: var(--iswc-bg); color: var(--iswc-text); }
+    iswc-md-docs-vault { display: block; height: 100vh; height: 100dvh; }
+    .marca { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+    .marca strong { font: 600 0.94em system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .marca span { font: 0.75em system-ui, sans-serif; color: var(--iswc-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    iswc-theme-toggle:not(:defined), iswc-palette-selector:not(:defined), iswc-prefs-clear:not(:defined) { visibility: hidden; }
+    @media (max-width: 30em) {
+      .marca strong { font-size: 0.875em; }
+      iswc-palette-selector { font-size: 0.78em; }
+    }
+
+    /* ---- El espacio vertical que se perdía: los bloques miden lo que su contenido ----
+       El visor vive dentro del shadow DOM del kit, así que el arreglo va en variables CSS
+       (heredan hasta el shadow) y, para los contenedores estirados, en una hoja que se
+       inyecta en el shadow del lector (más abajo, `ajustarAlto`). */
+    iswc-md-docs-vault {
+      /* El bloque de código medía 13.7em de alto mínimo: una tabla o una línea de código
+         dejaban un hueco vacío debajo. Sin mínimo, el bloque mide su contenido. */
+      --iswc-code-min-height: 0;
+    }
+  </style>
+  <script>
+    // El visor de muestralo-api: una sola capa encima del vault del kit.
+    //  - lee TODAS las hojas de docs/ (la lista del bloque application/json que lleva el vault),
+    //  - entiende los wikilinks ([[hoja]]) y los embeds (![[adjunto]]) del formato Obsidian,
+    //  - y le pasa al kit la hoja con `Titulo` (el kit lee esa clave; en disco la hoja usa `title`).
+    //
+    // Este script va como CLÁSICO (no módulo) y en la cabecera: tiene que estar puesto ANTES de que
+    // el vault se monte, porque el vault pide las hojas con `fetch` en cuanto se construye.
+    (function () {
+      const muestraloFetchOriginal = window.fetch.bind(window);
+      const muestraloBase = () => new URL('./', document.baseURI);
+
+      /** La lista de hojas (la lleva el vault; se lee en cada petición porque aún no está en el DOM). */
+      function muestraloLista() {
+        const el = document.getElementById('lista');
+        try { return JSON.parse((el && el.textContent) || '[]'); } catch (e) { return []; }
+      }
+
+      /** El frontmatter simple (clave: valor, listas [a, b]) de una hoja. */
+      function muestraloFrontmatter(texto) {
+        const m = texto.replace(/\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+        if (!m) return { meta: {}, cuerpo: texto };
+        const meta = {};
+        for (const linea of m[1].split(/\r?\n/)) {
+          const kv = linea.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
+          if (!kv) continue;
+          const valor = kv[2].trim();
+          meta[kv[1]] = valor.startsWith('[')
+            ? valor.replace(/^\[|\]$/g, '').split(',').map((x) => x.trim()).filter(Boolean)
+            : valor;
+        }
+        return { meta, cuerpo: texto.slice(m[0].length) };
+      }
+
+      /** La ruta de una hoja a partir de su nombre: `020-Documentar-con-ISWC` → `010-General/020-Documentar-con-ISWC.md`. */
+      function muestraloRutaDeNombre(nombre) {
+        const limpio = nombre.replace(/\.md$/i, '').trim().toLowerCase();
+        for (const r of muestraloLista()) {
+          const base_ = (r.includes('/') ? r.slice(r.lastIndexOf('/') + 1) : r).replace(/\.md$/i, '').toLowerCase();
+          if (base_ === limpio) return r;
+        }
+        return null;
+      }
+
+      /** El camino de `hacia` relativo a la carpeta de `desde` (para que el visor navegue en el libro). */
+      function muestraloRelativa(desde, hacia) {
+        const dir = desde.includes('/') ? desde.slice(0, desde.lastIndexOf('/')) : '';
+        const desdePartes = dir ? dir.split('/') : [];
+        const haciaPartes = hacia.split('/');
+        let i = 0;
+        while (i < desdePartes.length && i < haciaPartes.length - 1 && desdePartes[i] === haciaPartes[i]) i++;
+        return '../'.repeat(desdePartes.length - i) + haciaPartes.slice(i).join('/');
+      }
+
+      /** El adjunto que apunta un embed: si es `999-Adjuntos/...` va tal cual; si no, junto a la hoja. */
+      function muestraloAdjuntoDe(destino, desde) {
+        const d = destino.trim().replace(/^\.\//, '');
+        if (!d) return null;
+        if (d.startsWith('999-Adjuntos/')) return d;
+        const dir = desde.includes('/') ? desde.slice(0, desde.lastIndexOf('/')) : '';
+        return dir ? dir + '/' + d : d;
+      }
+
+      /** Las partes de un wikilink o de un embed: `hoja` o `hoja|texto`.
+          El separador puede venir escapado (`hoja\|texto`): dentro de una tabla de markdown el pipe
+          suelto partiría la celda en dos, así que se escribe escapado y aquí se separa igual. */
+      function partesDe(dentro) {
+        return dentro.split(/\\?\|/).map((x) => x.trim());
+      }
+
+      /** El código (bloques cercados y `código en línea`) se apartea antes de traducir:
+          dentro de un ejemplo de wikilink no se traduce nada (el ejemplo se queda como ejemplo). */
+      function muestraloApartarCodigo(texto) {
+        const trozos = [];
+        const marca = (v) => '\u0000' + (trozos.push(v) - 1) + '\u0000';
+        let salida = texto.replace(/```[\s\S]*?```/g, (m) => marca(m));
+        salida = salida.replace(/`[^`\n]*`/g, (m) => marca(m));
+        return { salida, trozos };
+      }
+
+      /** Traduce una hoja al formato que el kit entiende: `title` → `Titulo`, wikilinks y embeds resueltos. */
+      function muestraloTraducir(texto, ruta) {
+        const { meta, cuerpo } = muestraloFrontmatter(texto);
+        const codigo = muestraloApartarCodigo(cuerpo);
+        let salida = codigo.salida;
+        // 1) Los embeds (![[adjunto]]) salen antes: si no, el wikilink se comería los corchetes.
+        salida = salida.replace(/!\[\[([^\]]+)\]\]/g, function (_m, dentro) {
+          const partes = partesDe(dentro);
+          const destino = partes[0];
+          const alt = partes[1];
+          const adjunto = muestraloAdjuntoDe(destino, ruta);
+          if (!adjunto) return '![[' + dentro + ']]';
+          const etiqueta = alt || destino.split('/').pop() || destino;
+          return '![' + etiqueta + '](' + muestraloRelativa(ruta, adjunto) + ')';
+        });
+        // 2) Los wikilinks ([[hoja]] o [[hoja|texto]]) salen como enlaces del libro.
+        salida = salida.replace(/\[\[([^\]]+)\]\]/g, function (_m, dentro) {
+          const partes = partesDe(dentro);
+          const destino = partes[0];
+          const etiqueta = partes[1];
+          const trozos = destino.split('#');
+          const hoja = trozos[0];
+          const ancla = trozos[1];
+          const hallada = (hoja.includes('/') ? (hoja.endsWith('.md') ? hoja : hoja + '.md') : muestraloRutaDeNombre(hoja));
+          if (!hallada) return '[[' + dentro + ']]';
+          const url = muestraloRelativa(ruta, hallada) + (ancla ? '#' + ancla : '');
+          return '[' + (etiqueta || hoja.split('/').pop()) + '](' + url + ')';
+        });
+        // 3) El kit del visor lee la clave `Titulo`; en disco la hoja usa `title` (formato Obsidian).
+        const fm = texto.startsWith('---') ? texto.slice(0, texto.length - cuerpo.length) : '';
+        const titulo = meta.title || meta.Titulo || '';
+        const fmKit = titulo && !meta.Titulo ? fm.replace(/^title:/m, 'Titulo:') : fm;
+        // 4) El código vuelve a su sitio: los ejemplos de wikilink se quedan como estaban.
+        return fmKit + salida.replace(/\u0000(\d+)\u0000/g, (_m, n) => codigo.trozos[Number(n)]);
+      }
+
+      // El vault pide las hojas con `fetch`: por ahí entra la traducción.
+      window.fetch = async function (entrada, opciones) {
+        // El kit pide con un objeto URL (no con una cadena): se normaliza. Si la entrada no es una URL
+        // (una petición ajena al libro), se deja pasar tal cual.
+        const crudo = entrada instanceof URL ? entrada.href : (typeof entrada === 'string' ? entrada : entrada && entrada.url);
+        let url = null;
+        try { url = new URL(crudo, document.baseURI); } catch (e) { url = null; }
+        if (!url) return muestraloFetchOriginal(entrada, opciones);
+        const b = muestraloBase();
+        const relativa_ = url.pathname.startsWith(b.pathname) ? url.pathname.slice(b.pathname.length) : '';
+        if (!url.pathname.endsWith('.md') || !muestraloLista().includes(relativa_)) return muestraloFetchOriginal(entrada, opciones);
+        const respuesta = await muestraloFetchOriginal(entrada, opciones);
+        const texto = await respuesta.text();
+        return new Response(muestraloTraducir(texto, relativa_), { status: 200, headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
+      };
+    })();
+  </script>
+  <script type="module">
+    // Tema claro y la paleta por defecto del kit (delfin), mientras el usuario no elija otra cosa.
+    import { initApp } from 'https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@7ebfd622f11afbd0a8708517493d13c0aa8bb117/dist/cdn/core/app-init.min.mjs';
+    initApp({ theme: 'light', palette: 'delfin' });
+  </script>
+  <script type="module" src="https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@7ebfd622f11afbd0a8708517493d13c0aa8bb117/dist/cdn/core/loader.min.mjs"></script>
 </head>
 <body>
-  <h1>muestralo-api · Documentación</h1>
-  <p class="sub">Este repo es **privado** y **no lleva secretos ni datos de clientes**. Es la BASE: lo que es igual en todas las apps vive aquí; lo que es de cada app vive en su API privada (`muestralo-&lt;prefijo&gt;-ap…</p>
-  <h2>General</h2>
-  <ul>
-    <li><a href="docs/010-General/010-Que-es.md"><code>010-Que-es.md</code></a> — Este repo es **privado** y **no lleva secretos ni datos de clientes**. Es la BASE: lo que es igual en todas las apps vive aquí; lo que es de cada app vive en su API privada (`muestralo-&lt;prefijo&gt;-ap…</li>
-  </ul>
-  <h2>Adjuntos</h2>
-  <ul>
-  </ul>
-  <script type="application/json" id="lista">
-  ["docs/010-General/010-Que-es.md"]
+  <!-- Las hojas del libro: rutas relativas a esta carpeta, en orden de lectura. README.md es la vista principal
+       (y el punto de entrada de los agentes que leen el repo). La lista se escribe a mano aquí, en este mismo
+       bloque: si se añade una hoja, se añade también a esta lista. -->
+  <iswc-md-docs-vault id="vault" main="README.md">
+    <div slot="brand" class="marca">
+      <strong>muestralo-api</strong>
+      <span id="hojaActual">Documentación</span>
+    </div>
+    <iswc-prefs-clear slot="actions" scope="cache" color="brand" title="Borrar la caché de esta app y recargar" aria-label="Borrar caché"></iswc-prefs-clear>
+    <iswc-palette-selector slot="actions" scope="root" aria-label="Elegir paleta"></iswc-palette-selector>
+    <iswc-theme-toggle slot="actions" scope="root" dark="true"></iswc-theme-toggle>
+    <!-- Las hojas del libro: rutas relativas a esta carpeta, en orden de lectura. README.md es la vista
+         principal (y el punto de entrada de los agentes que leen el repo). La lista se escribe a mano aquí
+         y el visor la lee de este bloque: si se añade una hoja, se añade también a esta lista. -->
+    <script type="application/json" id="lista">
+[
+  "README.md",
+  "010-General/010-Que-es.md",
+  "010-General/020-Documentar-con-ISWC.md",
+  "010-General/030-Documentos-y-adjuntos.md"
+]
+    </script>
+  </iswc-md-docs-vault>
+
+
+  <script type="module">
+    // El loader del kit se registra al cargar su módulo; el visor lo usa para pedir sus tags.
+    for (let i = 0; i < 100 && !globalThis.iswcLoader; i++) await new Promise((r) => setTimeout(r, 30));
+    const L = globalThis.iswcLoader;
+    if (L) await Promise.all(['iswc-md-docs-vault', 'iswc-theme-toggle', 'iswc-palette-selector', 'iswc-prefs-clear'].map((t) => L.ensure(t).catch(() => false)));
+    // Un diagrama abre su SVG en otra pestaña, para verlo a tamaño completo.
+    document.addEventListener('click', (e) => {
+      const enlace = e.composedPath().find((n) => n instanceof HTMLAnchorElement && /\.svg(\?|$)/.test(n.href));
+      if (!enlace) return;
+      e.preventDefault();
+      e.stopPropagation();
+      open(enlace.href, '_blank', 'noopener');
+    }, true);
+
+    /* ---- El hueco vertical: cada bloque mide lo que su contenido ----
+       Las tablas van en `iswc-scroller` (que se estiraba al alto del contenedor) y el código
+       en `iswc-code` (con un alto mínimo fijo). Esto va dentro del shadow del lector, así que
+       se inyecta una hoja propia en su shadow root. */
+    const CSS_ALTO = `
+      iswc-code.md-code, iswc-code.md-code--inline { --iswc-code-min-height: 0; min-block-size: 0; }
+      iswc-scroller.md-table-wrap { block-size: auto; }
+      iswc-scroller.md-table-wrap::part(viewport) { block-size: auto; }
+      div.md-table-wrap { block-size: auto; }
+      .md-codeblock { block-size: auto; }
+    `;
+    function ajustarAlto() {
+      const vault = document.getElementById('vault');
+      const render = vault?.shadowRoot?.querySelector('iswc-md-render');
+      const sr = render?.shadowRoot;
+      if (!sr || sr.querySelector('style[data-alto]')) return;
+      const st = document.createElement('style');
+      st.dataset.alto = '';
+      st.textContent = CSS_ALTO;
+      sr.append(st);
+    }
+    // El lector se recrea al cambiar de hoja: un observador aplica el ajuste al nuevo (y el
+    // adjustment es idempotente: si la hoja ya está, no hace nada).
+    const vault = document.getElementById('vault');
+    new MutationObserver(() => ajustarAlto()).observe(vault.shadowRoot, { childList: true, subtree: true });
+
+    document.getElementById('vault').addEventListener('iswc-md-docs-vault-page', (e) => {
+      ajustarAlto();
+      document.getElementById('hojaActual').textContent = e.detail.titulo;
+      document.title = e.detail.titulo.startsWith("muestralo-api") ? e.detail.titulo : `${e.detail.titulo} · muestralo-api`;
+    });
   </script>
 </body>
 </html>

@@ -31,14 +31,14 @@
     "useUnknownInCatchVariables": true
   },
   "lint": {
-    "exclude": ["root/", "deploy/"],
+    "exclude": ["root/"],
     "rules": {
       "exclude": ["no-explicit-any"]
     }
   },
   "fmt": {
     "lineWidth": 120,
-    "exclude": ["root/", "deploy/", "deno.lock"]
+    "exclude": ["root/", "deno.lock"]
   },
-  "exclude": ["root/", "deploy/"]
+  "exclude": ["root/"]
 }

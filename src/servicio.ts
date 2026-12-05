@@ -12,7 +12,7 @@
  *   2. **Una tarea lenta no se solapa consigo misma.** Si la anterior sigue viva, la nueva espera.
  *   3. **El worker no depende de nadie.** No usa red, ni servicios externos, ni librerías raras: solo el reloj.
  *   4. **El reinicio automático es del sistema**, no de aquí: el servicio declara `Restart=always` y el watchdog
- *      manda un latido (ver `deploy/systemd/`).
+ *      manda un latido (ver `agents/scripts/instalar.ts`).
  * - **El latido** (`src/sdnotify.ts`): el aviso a systemd (`READY=1`, `WATCHDOG=1`, `STATUS=…`). Si no hay
  *   `NOTIFY_SOCKET`, esto no hace nada: el API sigue igual.
  *

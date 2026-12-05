@@ -74,8 +74,8 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 
 - **WIP antes de tocar**: se reclama en el WIP compartido (`wip_reclamar`) y se cierra con la prueba.
 - **MD obligatorio**: lo que se aprenda se escribe en el `.md` que corresponda, **en el mismo commit**.
-- **No se toca `/opt` ni los servicios en producción**: el corte lo hace el orquestador. `deploy/systemd/instalar.sh`
-  existe, pero sin `--instalar` no hace nada.
+- **No se toca `/opt` ni los servicios en producción**: el corte lo hace el orquestador. `agents/scripts/instalar.ts`
+  existe, pero sin `--instalar` no hace nada (y nunca arranca el servicio).
 - **Un commit, un autor**: nunca un trailer `Co-Authored-By:`.
 
 ## 3. Mapa del repo
@@ -145,6 +145,11 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [root](agents/specs/root.md) — La convención root/: dónde vive cada cosa de una app (datos, contexto, scripts, runbooks y agentes) y qué se monta en el bot.
 - [worker](agents/specs/worker.md) — El worker de la base: salud, tareas y reinicio automático, y cómo garantiza que el servicio no se caiga.
 
+## Skills
+
+- [README](agents/skills/README.md) — Las skills (las reglas que se cargan)
+- [SKILL](agents/skills/documentar-iswc/SKILL.md) — Documentar esta base (o cualquier repo de Muéstralo) con el visor del kit ISWC (iswc-md-docs-vault): las hojas .md con frontmatter, los wikilinks, los embeds, los adjuntos y el pin quemado del kit. Úsala cuando hay que crear, rehacer o ampliar docs/index.html, docs/README.md o las hojas, o cuando hay que quitar un visor escrito a mano. Ningún componente se implementa a mano.
+
 ## Herramientas y scripts
 
 - [README](agents/README.md) — Qué hay en agents/: las specs (el QUÉ), los runbooks (el CÓMO), los scripts de los agentes y los perfiles de asistente.
@@ -154,12 +159,13 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [assistant](agents/assistant-cli/assistant.md) — reglas generales de la personalidad de los asistentes, lo que envuelva tanto al de wpp y el de tg, lo que sea compartido entre ambos para no repetir
 - [](agents/assistant-cli/storage/files/recive/.md) — aqui debe ir bien organizado y folderizado los archivos que se reciban, como imagenes, pdf, audios y demás, todo bien nombrado como
 - [](agents/assistant-cli/storage/files/to-send/.md) — aqui deben ir los archivos en general que se van a mandar a los usuarios, como los que son los menus o catalogos en pdf, imagenes promocionales y cosas generale
-- [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el verificador del pin de DER y los que usan los runbooks de este repo.
+- [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno) y el verificador del pin de DER.
 
 ## Subproyectos
 
-- [README](deploy/systemd/README.md) — La base no se despliega sola: cada app tiene su propio proceso y su propia unidad systemd, y la instalación no toca los servicios en producción.
 - [010-Que-es](docs/010-General/010-Que-es.md) — Qué es la base muestralo-api, qué resuelve y qué NO trae: la lógica de cada app vive en su API privada.
+- [020-Documentar-con-ISWC](docs/010-General/020-Documentar-con-ISWC.md) — Cómo se documenta en Muéstralo: el visor del kit ISWC con el pin quemado, el frontmatter de las hojas, los wikilinks, los embeds y el índice en JSON.
+- [030-Documentos-y-adjuntos](docs/010-General/030-Documentos-y-adjuntos.md) — La convención de carpetas de la documentación (NN-Nombre/ y 999-Adjuntos/), cómo se nombra una hoja y los pasos para añadir una hoja nueva.
 - [README](docs/README.md) — El índice de la documentación de muestralo-api: qué es, cómo se usa y dónde está cada cosa.
 
 ## Documentación

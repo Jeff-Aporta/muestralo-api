@@ -55,6 +55,16 @@ bash agents/runbooks/scripts/base-api-privada-app/verificar.sh --base <ruta-de-l
 
 ### 2. Crear el repo de la app y su archivo de app
 
+Si el repo de la app todavía no existe, su andamiaje (el contenedor, los repos hijos y los ficheros base) lo crea el
+**create-app**, que es un script de CDN:
+
+```bash
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/create-app.ts \
+  --simular --nombre "<nombre de la app>" --prefijo <prefijo> --destino <raiz>
+```
+
+Después, el archivo de app de la API:
+
 ```bash
 mkdir -p <ruta-de-la-api>/root/{db,md,rag,scripts,runbooks,agentes}
 cat > <ruta-de-la-api>/app.json <<'JSON'
@@ -114,11 +124,14 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:<puerto>/api/salud/lis
 
 ### 6. El servicio (reinicio automático)
 
+La unidad de servicio se instala con un **script de CDN** (no hay scripts de shell que se desincronicen):
+
 ```bash
-bash <ruta-de-la-base>/deploy/systemd/instalar.sh --simular --app <prefijo> --puerto <puerto>
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/instalar.ts \
+  --simular --app <prefijo> --puerto <puerto>
 ```
 
-- **Verificación**: el script imprime el plan y **no toca nada** (es el modo por defecto).
+- **Verificación**: el script imprime el plan y la unidad que se generaría, y **no toca nada** (es el modo por defecto).
 - **Si falla**: `--instalar` requiere root; el corte de producción lo hace el orquestador, no este runbook.
 
 ### 7. El cierre
