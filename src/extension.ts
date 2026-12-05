@@ -18,81 +18,13 @@
  * | `tareas`    | Las tareas programadas de la app (las corre el worker).          |
  *
  * Lo que la app NO hace aquí: tocar el servidor, el worker, la salud ni los plugins genéricos. Eso es de la base.
+ *
+ * Los TIPOS de la extensión están en `src/schemas.ts`: aquí solo la lógica.
  */
 
-import type { Entity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
-import type { ExtraRouteInput, ServerCtx, ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
-import type { HttpMethod, SecurityInput, SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
+import type { ExtensionApp } from "./schemas.ts";
 
-/** Quién es la sesión y en qué ámbito (tenant) actúa. El `iambito` es lo que aísla los datos de la app. */
-export type ContextoApp = {
-  /** Id del usuario de la sesión (vacío si no hay sesión). */
-  iusuario: string;
-  /** Ámbito activo: el isolation key de la app (vacío = un solo ámbito). */
-  iambito: string;
-  /** Rol declarado por la app (vacío si la app no usa roles propios). */
-  rol: string;
-};
-
-/** Una regla de negocio, con nombre: la base la publica (no la ejecuta: la ejecuta la app). */
-export type ReglaApp = {
-  /** Nombre único de la regla (`[a-z0-9._-]`). */
-  nombre: string;
-  /** Qué hace la regla, en una frase. */
-  descripcion: string;
-  /** Ámbito al que aplica (vacío = todos). */
-  ambito?: string;
-};
-
-/** Una ruta de negocio de la app (la que no es el CRUD de una entidad). */
-export type RutaApp = {
-  /** Verbo HTTP. */
-  method: HttpMethod;
-  /** Ruta relativa a `/api` (sin barra inicial). */
-  path: string;
-  /** Puerta: `"public"` (sin sesión), `"protected"` (con sesión) o `true` (sesión + permisos). */
-  security?: SecurityInput;
-  /** El manejador: recibe la entrada de la ruta y el contexto de la petición. */
-  handler: (input: ExtraRouteInput, ctx: ServerCtx) => unknown;
-};
-
-/** Una tarea programada de la app: la corre el worker de la base. */
-export type TareaApp = {
-  /** Nombre de la tarea (único). */
-  nombre: string;
-  /** Cron de 5 campos en UTC (igual que el de DER). */
-  cron: string;
-  /** Lo que hace. Si lanza, el worker lo anota y sigue: una tarea rota no tumba el API. */
-  handler: () => unknown | Promise<unknown>;
-};
-
-/** Lo que la app entrega a la base: su punto de extensión. */
-export type ExtensionApp = {
-  /** Las entidades de la app: se publican por el CRUD de DER. */
-  entidades?: Entity<any>[];
-  /** Las reglas de negocio con nombre. */
-  reglas?: ReglaApp[];
-  /** Las rutas de negocio. */
-  rutas?: RutaApp[];
-  /** Plugins de DER que la app además necesita. */
-  plugins?: ServerPlugin[];
-  /** Quién es la sesión y en qué ámbito actúa. Sin esto, la app es de un solo ámbito. */
-  contexto?: (req: Request, sesion: SessionInfo | null | undefined) => Promise<ContextoApp> | ContextoApp;
-  /** La siembra de la app (idempotente): se corre después de sembrar la base. */
-  seed?: (ctx: ContextoSeed) => void | Promise<void>;
-  /** Las tareas programadas de la app. */
-  tareas?: TareaApp[];
-};
-
-/** Lo que la base le da a la siembra de la app. */
-export type ContextoSeed = {
-  /** La base de datos de la app (la de `root/db/app.sqlite`). */
-  db: unknown;
-  /** Los plugins genéricos ya armados (por si la app necesita alguno). */
-  plugins: Record<string, ServerPlugin>;
-  /** La app (nombre y prefijo). */
-  app: { nombre: string; prefijo: string };
-};
+export type { ContextoApp, ContextoSeed, ExtensionApp, ReglaApp, RutaApp, TareaApp } from "./schemas.ts";
 
 /** La extensión vacía: la base funciona sola, sin app. */
 export const EXTENSION_VACIA: ExtensionApp = {};

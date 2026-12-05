@@ -12,8 +12,6 @@
  */
 
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
-import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/database.ts";
-import type { ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import {
   archivosServer,
@@ -26,49 +24,10 @@ import {
   urlServer,
 } from "@Jeff-Aporta/DER/src/03-plugins/index.ts";
 import { discoAlmacen } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disco.ts";
-import type { ArchivoApp } from "./config.ts";
-import type { Entorno, Secretos } from "./entorno.ts";
-import { buscarSecreto, secretoEfimero } from "./entorno.ts";
-import type { RutasRoot } from "./root.ts";
+import { buscarSecreto, secretoEfimero } from "./config.ts";
+import type { OpcionesPlugins, PluginsBase } from "./schemas.ts";
 
-/** Los plugins genéricos, ya armados. */
-export type PluginsBase = {
-  /** Identidad: login, sesiones, JWT, auditoría de intentos. */
-  auth: ServerPlugin;
-  /** Permisos: roles, catálogo de acciones y matriz (todo en la base). */
-  permisos: ServerPlugin;
-  /** Tiquetes: el tablero y el tiquete de negocio (catálogo declarativo por ámbito). */
-  tiquetes: ServerPlugin;
-  /** Mensajes: hilos comentados sobre cualquier entidad. */
-  mensajes: ServerPlugin;
-  /** Archivos: subidas, caducidad y almacén en disco. */
-  archivos: ServerPlugin;
-  /** Notificaciones: la campana (avisos por usuario). */
-  notificaciones: ServerPlugin;
-  /** URLs: enlaces cortos con caducidad. */
-  urls: ServerPlugin;
-  /** Errores: la bandeja de lo que falló (nada se pierde en silencio). */
-  errores: ServerPlugin;
-};
-
-/** Lo que necesita la base para armar los plugins genéricos. */
-export type OpcionesPlugins = {
-  /** La base de datos de la app. */
-  db: Database;
-  /** El entorno del proceso. */
-  env: Entorno;
-  /** Los secretos de `root/secrets.json`. */
-  secretos: Secretos;
-  /** La configuración de la app. */
-  config: ArchivoApp;
-  /** Las rutas de `root/`. */
-  rutas: RutasRoot;
-  /** Quién es la sesión y en qué ámbito actúa (lo da la extensión de la app; si no, un solo ámbito). */
-  contexto: (
-    req: Request,
-    sesion: SessionInfo | null | undefined,
-  ) => Promise<{ iusuario: string; iambito: string; rol: string }>;
-};
+export type { OpcionesPlugins, PluginsBase } from "./schemas.ts";
 
 /** Los plugins genéricos, con el nombre de cada uno (para el log y para `/api/info`). */
 export const NOMBRES_PLUGINS_BASE = [

@@ -132,6 +132,48 @@ Deno.test("la extensión de la app registra su ruta, su regla y su entidad", asy
   assertEquals(sinSesion.status, 401);
 });
 
+Deno.test("el catálogo dice qué sistemas hay, qué tablas y qué acciones expone", async () => {
+  // sin sesión, la puerta responde 401 (el catálogo describe la app: pide sesión)
+  const sinSesion = await pedir("/api/catalogo");
+  assertEquals(sinSesion.status, 401);
+
+  const login = await api.router.fetch(
+    new Request("http://127.0.0.1/api/usuarios/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ usuario: "root", password: "clave-de-prueba-123" }),
+    }),
+  );
+  assertEquals(login.status, 200, "el administrador no pudo entrar");
+  const sesion = await login.json() as { token: string };
+
+  const respuesta = await pedir("/api/catalogo", sesion.token);
+  assertEquals(respuesta.status, 200);
+  const catalogo = await respuesta.json() as {
+    sistemas: { clave: string }[];
+    tablas: { nombre: string; tabla: string; campos: { nombre: string }[]; acciones: { verbo: string }[] }[];
+    relaciones: { nombre: string }[];
+    acciones: { verbo: string; ruta: string }[];
+  };
+
+  // los sistemas de la base están
+  for (const clave of ["auth", "permisos", "mensajes", "errores"]) {
+    assert(catalogo.sistemas.some((s) => s.clave === clave), `falta el sistema ${clave}`);
+  }
+
+  // la entidad de la app está, con sus campos y sus acciones de CRUD
+  const cosa = catalogo.tablas.find((t) => t.nombre === "cosa");
+  assert(cosa, "la entidad de la app no está en el catálogo");
+  assert(cosa.campos.some((c) => c.nombre === "nombre"), "el campo «nombre» no está en el catálogo");
+  assert(cosa.acciones.some((a) => a.verbo === "listar"), "falta la acción «listar»");
+  assert(cosa.acciones.some((a) => a.verbo === "consultar"), "falta la acción «consultar»");
+  assert(cosa.acciones.some((a) => a.verbo === "crear"), "falta la acción «crear»");
+
+  // las acciones del sistema están (con su ruta)
+  assert(catalogo.acciones.length > 0, "el catálogo no trae acciones");
+  assert(catalogo.acciones.every((a) => a.verbo.length > 0 && a.ruta.length > 0), "una acción sin verbo o sin ruta");
+});
+
 Deno.test("una tarea de la app que falla no tumba el worker", async () => {
   assert(api.supervisor.nombres.includes("app:rota"), "la tarea de la app no está registrada");
   await api.supervisor.ejecutar("app:rota");

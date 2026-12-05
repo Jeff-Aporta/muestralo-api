@@ -70,11 +70,11 @@ El reinicio **no lo hace la base**: lo hace el sistema. La base solo se lo deja 
 
 ### El watchdog (detectar que el proceso se cuelga): NO está, y por qué
 
-La idea era poner `WatchdogSec=60` y que el proceso latiera cada 20 s (`src/sdnotify.ts`). **En este runtime no
+La idea era poner `WatchdogSec=60` y que el proceso latiera cada 20 s (`src/servicio.ts`). **En este runtime no
 funciona**, y se comprobó en producción (el 2-dic-2026, en el canario del VPS):
 
 - systemd recibe los avisos por un socket Unix de **DATAGRAMAS** (`SOCK_DGRAM`).
-- `src/sdnotify.ts` abría ese socket con `node:net`, que es de **stream**: la conexión se hacía y los avisos **no
+- `src/servicio.ts` (el bloque del latido) abría ese socket con `node:net`, que es de **stream**: la conexión se hacía y los avisos **no
   llegaban** (el proceso no avisaba de nada).
 - Con `WatchdogSec` declarado y `Type=simple`, systemd **mataba el proceso cada minuto** («Watchdog timeout (limit
   1min)!» + SIGABRT) y era un bucle de reinicios (44 reinicios en 20 minutos).

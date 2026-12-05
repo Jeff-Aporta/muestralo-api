@@ -173,17 +173,13 @@ muestralo-api/
   main.ts              el proceso (HTTP + worker + watchdog)
   mod.ts               la API pública de la base (lo que importa una app)
   src/
-    api.ts             el armado: base + extensión = API
-    config.ts          el archivo de app
-    extension.ts       el punto de extensión (sus tipos)
-    plugins.ts         los plugins genéricos
-    root.ts            la convención root/
-    rutas.ts           las rutas genéricas (info, salud, salud/listo, reglas)
-    salud.ts           el estado de salud
-    worker.ts          el supervisor de tareas
-    entorno.ts         el entorno y los secretos
-    sdnotify.ts        el latido para el watchdog de systemd
-    cargar.ts          cargar la app (archivo + extensión)
+    schemas.ts         LA FORMA: todos los tipos y el JSON de esquema (tablas, campos, relaciones, acciones)
+    der.ts             LA LÓGICA DE DER: la base de datos, los controllers del servidor y las semillas
+    api.ts             el armado: base + extensión = API (y las rutas genéricas)
+    config.ts          la configuración: el archivo de app, el entorno, los secretos, root/ y su carga
+    extension.ts       el punto de extensión de la app
+    plugins.ts         el init: los plugins genéricos que monta la base
+    servicio.ts        el servicio: la salud, las tareas y el latido
   tests/               el humo (sin red, SQLite en memoria)
   deploy/systemd/      la unidad de servicio y su instalador
   agents/              el material de los agentes (specs, runbooks, scripts y las raíces)
@@ -192,6 +188,27 @@ muestralo-api/
     scripts/           las herramientas que ejecutan los agentes (verificadores, pins)
     raices/<slug>/     la raíz de cada app (la carpeta que monta el bot de WhatsApp)
 ```
+
+### Las dos reglas de `src/`
+
+1. **Un fichero, una responsabilidad.** `src/` está aplanado: cada fichero tiene una sola tarea y su nombre la dice.
+2. **La FORMA va en `src/schemas.ts`; la LÓGICA, en su sitio.** Todos los tipos (y el JSON de esquema: sistemas,
+   tablas, campos, relaciones y acciones) están en `schemas.ts`, que no tiene ni una línea de lógica. `src/der.ts` es
+   la lógica de DER: la base de datos, los controllers del servidor (listar, consultar, crear, modificar y relacionar)
+   y las semillas.
+
+### El catálogo del sistema
+
+`GET /api/catalogo` (con sesión) dice **qué puede hacer el API**: los sistemas montados, las tablas con sus campos y
+sus relaciones, y las acciones con su verbo y su ruta. Las partes también van sueltas: `/api/catalogo/sistemas`,
+`/api/catalogo/tablas`, `/api/catalogo/relaciones` y `/api/catalogo/acciones`. Es la forma fidedigna de lo que el API
+expone: si algo no está en el catálogo, no existe.
+
+### Un plugin, un fichero
+
+Un plugin declara **su definición (tipos + JSON) y sus controllers** en un solo fichero, al estilo de
+`der/src/03-plugins/com-mensajes/index.ts`. En esta base, el que se arma es `src/plugins.ts` (los plugins genéricos
+que monta en cualquier app); el de una app concreta va en su API privada.
 
 ## 10. El material de los agentes
 

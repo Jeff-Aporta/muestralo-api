@@ -14,9 +14,9 @@
  */
 
 import { construirApi } from "./src/api.ts";
-import { cargarApp, carpetaDeApp, configModoBase, hayArchivoDeApp } from "./src/cargar.ts";
-import type { AppCargada } from "./src/cargar.ts";
-import { arrancarLatido, crearNotificador } from "./src/sdnotify.ts";
+import { cargarApp, carpetaDeApp, configModoBase, hayArchivoDeApp } from "./src/config.ts";
+import type { AppCargada } from "./src/schemas.ts";
+import { arrancarLatido, crearNotificador } from "./src/servicio.ts";
 
 /** Qué app se sirve: la del entorno, la de este directorio o la base pelada. */
 async function appDelProceso(): Promise<AppCargada> {

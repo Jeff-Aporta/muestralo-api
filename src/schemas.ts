@@ -1,0 +1,484 @@
+/**
+ * schemas.ts — LA FORMA DE LA BASE: todos los TIPOS y los JSON de esquema, en un SOLO fichero.
+ *
+ * Aquí **no hay lógica**: solo la forma. Cada módulo de `src/` tiene su lógica; las definiciones (los tipos y el
+ * JSON de esquema) viven todas aquí, para que se lean de un vistazo y no se repitan por los módulos.
+ *
+ * Qué hay dentro:
+ *
+ * | Sección   | Qué define                                                                    |
+ * |-----------|------------------------------------------------------------------------------|
+ * | `app`     | El archivo de app (la configuración por app) y su versión cruda.             |
+ * | `entorno` | El entorno del proceso y los secretos de la app.                             |
+ * | `root`    | La convención `root/` (las rutas de las carpetas de la app).                  |
+ * | `extension` | El punto de extensión de la app (entidades, reglas, rutas y tareas).        |
+ * | `plugins` | Los plugins genéricos de la base (los que monta en cualquier app).            |
+ * | `der`     | El catálogo DER: sistemas, tablas, campos, relaciones y acciones.             |
+ * | `rutas`   | Las rutas genéricas de la base.                                               |
+ * | `servicio`| La salud del servicio, las tareas y el aviso al watchdog de systemd.          |
+ * | `api`     | El API armado (lo que `src/api.ts` devuelve).                                |
+ *
+ * El JSON de esquema de las TABLAS, CAMPOS, RELACIONES y ACCIONES de cada sistema **no se copia aquí**: lo declara
+ * su plugin (en DER, por CDN) y `src/der.ts` lo reúne en el catálogo. Aquí está su FORMA (los tipos) y la parte
+ * estática de la base: los sistemas que la base monta (`SISTEMAS_BASE`).
+ */
+
+import type { Entity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
+import type { HttpMethod, SecurityInput, SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
+import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/database.ts";
+import type { Router } from "@Jeff-Aporta/DER/src/02-controllers/server/router.ts";
+import type { ExtraRouteInput, ServerCtx, ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
+import type { Monitor, Supervisor } from "./servicio.ts";
+
+// ===================================================================================== app (el archivo de app)
+
+/** El archivo de app: lo mínimo que la base necesita para montar el API de una app. */
+export type ArchivoApp = {
+  /** Cómo se llama la app. */
+  nombre: string;
+  /** Identificador corto y único en la familia (`[a-z0-9-]`). */
+  prefijo: string;
+  /** Carpeta `root/` de la app (relativa al repo de la API, o absoluta). */
+  root: string;
+  /** Módulo de extensión de la app (relativo al repo de la API, o absoluto). */
+  extension?: string;
+  /** Puerto HTTP del API. */
+  puerto: number;
+  /** Nombre del usuario administrador inicial. */
+  adminUsuario: string;
+  /** URL pública del API (la usa el acortador de URLs). */
+  basePublica: string;
+};
+
+/** Lo que se lee del archivo, antes de aplicar los valores por defecto. */
+export type ArchivoAppCrudo = {
+  nombre?: unknown;
+  prefijo?: unknown;
+  root?: unknown;
+  extension?: unknown;
+  puerto?: unknown;
+  adminUsuario?: unknown;
+  basePublica?: unknown;
+};
+
+// ===================================================================================== entorno y secretos
+
+/** El entorno del proceso (los valores que no están, valen `undefined`). */
+export type Entorno = Record<string, string | undefined>;
+
+/** Los secretos de una app, tal como están en `root/secrets.json`. */
+export type Secretos = Record<string, string | undefined>;
+
+// ===================================================================================== root (la convención de la app)
+
+/** Las subcarpetas de `root/`, en el orden en que se crean. */
+export const SUBCARPETAS_ROOT = ["db", "md", "rag", "scripts", "runbooks", "agentes"] as const;
+
+/** Una subcarpeta de `root/`. */
+export type SubcarpetaRoot = (typeof SUBCARPETAS_ROOT)[number];
+
+/** Las rutas de `root/` de una app. */
+export type RutasRoot = { root: string } & Record<SubcarpetaRoot, string>;
+
+/** Una app cargada: su configuración y su extensión. */
+export type AppCargada = {
+  /** La configuración (el archivo de app, ya validado). */
+  config: ArchivoApp;
+  /** La extensión de la app (la vacía si no la hay). */
+  extension: ExtensionApp;
+  /** La carpeta del repo de la API de la app (la base del `root/` relativo). */
+  dir: string;
+  /** Si el proceso está en modo base (sin app). */
+  modoBase: boolean;
+};
+
+// ===================================================================================== extension (el punto de extensión)
+
+/** Quién es la sesión y en qué ámbito (tenant) actúa. El `iambito` es lo que aísla los datos de la app. */
+export type ContextoApp = {
+  /** Id del usuario de la sesión (vacío si no hay sesión). */
+  iusuario: string;
+  /** Ámbito activo: el isolation key de la app (vacío = un solo ámbito). */
+  iambito: string;
+  /** Rol declarado por la app (vacío si la app no usa roles propios). */
+  rol: string;
+};
+
+/** Una regla de negocio, con nombre: la base la publica (no la ejecuta: la ejecuta la app). */
+export type ReglaApp = {
+  /** Nombre único de la regla (`[a-z0-9._-]`). */
+  nombre: string;
+  /** Qué hace la regla, en una frase. */
+  descripcion: string;
+  /** Ámbito al que aplica (vacío = todos). */
+  ambito?: string;
+};
+
+/** Una ruta de negocio de la app (la que no es el CRUD de una entidad). */
+export type RutaApp = {
+  /** Verbo HTTP. */
+  method: HttpMethod;
+  /** Ruta relativa a `/api` (sin barra inicial). */
+  path: string;
+  /** Puerta: `"public"` (sin sesión), `"protected"` (con sesión) o `true` (sesión + permisos). */
+  security?: SecurityInput;
+  /** El manejador: recibe la entrada de la ruta y el contexto de la petición. */
+  handler: (input: ExtraRouteInput, ctx: ServerCtx) => unknown;
+};
+
+/** Una tarea programada de la app: la corre el worker de la base. */
+export type TareaApp = {
+  /** Nombre de la tarea (único). */
+  nombre: string;
+  /** Cron de 5 campos en UTC (igual que el de DER). */
+  cron: string;
+  /** Lo que hace. Si lanza, el worker lo anota y sigue: una tarea rota no tumba el API. */
+  handler: () => unknown | Promise<unknown>;
+};
+
+/** Lo que la app entrega a la base: su punto de extensión. */
+export type ExtensionApp = {
+  /** Las entidades de la app: se publican por el CRUD de DER. */
+  entidades?: Entity<any>[];
+  /** Las reglas de negocio con nombre. */
+  reglas?: ReglaApp[];
+  /** Las rutas de negocio. */
+  rutas?: RutaApp[];
+  /** Plugins de DER que la app además necesita. */
+  plugins?: ServerPlugin[];
+  /** Quién es la sesión y en qué ámbito actúa. Sin esto, la app es de un solo ámbito. */
+  contexto?: (req: Request, sesion: SessionInfo | null | undefined) => Promise<ContextoApp> | ContextoApp;
+  /** La siembra de la app (idempotente): se corre después de sembrar la base. */
+  seed?: (ctx: ContextoSeed) => void | Promise<void>;
+  /** Las tareas programadas de la app. */
+  tareas?: TareaApp[];
+};
+
+/** Lo que la base le da a la siembra de la app. */
+export type ContextoSeed = {
+  /** La base de datos de la app (la de `root/db/app.sqlite`). */
+  db: unknown;
+  /** Los plugins genéricos ya armados (por si la app necesita alguno). */
+  plugins: Record<string, ServerPlugin>;
+  /** La app (nombre y prefijo). */
+  app: { nombre: string; prefijo: string };
+};
+
+// ===================================================================================== plugins (los genéricos de la base)
+
+/** Los plugins genéricos, ya armados. */
+export type PluginsBase = {
+  /** Identidad: login, sesiones, JWT, auditoría de intentos. */
+  auth: ServerPlugin;
+  /** Permisos: roles, catálogo de acciones y matriz (todo en la base). */
+  permisos: ServerPlugin;
+  /** Tiquetes: el tablero y el tiquete de negocio (catálogo declarativo por ámbito). */
+  tiquetes: ServerPlugin;
+  /** Mensajes: hilos comentados sobre cualquier entidad. */
+  mensajes: ServerPlugin;
+  /** Archivos: subidas, caducidad y almacén en disco. */
+  archivos: ServerPlugin;
+  /** Notificaciones: la campana (avisos por usuario). */
+  notificaciones: ServerPlugin;
+  /** URLs: enlaces cortos con caducidad. */
+  urls: ServerPlugin;
+  /** Errores: la bandeja de lo que falló (nada se pierde en silencio). */
+  errores: ServerPlugin;
+};
+
+/** Lo que necesita la base para armar los plugins genéricos. */
+export type OpcionesPlugins = {
+  /** La base de datos de la app. */
+  db: Database;
+  /** El entorno del proceso. */
+  env: Entorno;
+  /** Los secretos de `root/secrets.json`. */
+  secretos: Secretos;
+  /** La configuración de la app. */
+  config: ArchivoApp;
+  /** Las rutas de `root/`. */
+  rutas: RutasRoot;
+  /** Quién es la sesión y en qué ámbito actúa (lo da la extensión de la app; si no, un solo ámbito). */
+  contexto: (
+    req: Request,
+    sesion: SessionInfo | null | undefined,
+  ) => Promise<{ iusuario: string; iambito: string; rol: string }>;
+};
+
+// ===================================================================================== der (el catálogo del sistema)
+
+/** Un CAMPO (columna) de una tabla, tal como lo declara su esquema. */
+export type CampoDer = {
+  /** El nombre de la columna. */
+  nombre: string;
+  /** El tipo (`string`, `int`, `bool`, `datetime`…). */
+  tipo: string;
+  /** Si forma parte de la llave primaria. */
+  pk: boolean;
+  /** Si puede quedar vacío (las pks, no). */
+  nullable: boolean;
+  /** La longitud (si el tipo la tiene). */
+  longitud?: number | undefined;
+  /** Si sale en el listado. */
+  listar: boolean;
+  /** Si es única. */
+  unica: boolean;
+  /** Si no se persiste (la calcula el servidor). */
+  virtual: boolean;
+  /** Los valores permitidos (si el campo es una enumeración). */
+  valores?: readonly (string | number)[] | undefined;
+};
+
+/** Una RELACIÓN entre dos tablas (la declara la entidad que la tiene). */
+export type RelacionDer = {
+  /** El sistema (plugin) que declara la relación. */
+  sistema: string;
+  /** La entidad que la declara. */
+  entidad: string;
+  /** El nombre de la relación (la clave en `relations`). */
+  nombre: string;
+  /** `one` (1:1 / N:1) o `many` (1:N). */
+  tipo: "one" | "many";
+  /** La entidad destino. */
+  destino: string;
+  /** Qué columnas se emparejan (`columna local` → `columna del detalle`). */
+  por: Record<string, string>;
+};
+
+/** Una ACCIÓN: un verbo que el sistema expone sobre una tabla. */
+export type AccionDer = {
+  /** El verbo (`listar`, `consultar`, `crear`, `modificar`, `eliminar`, `relacionar` o el id de un path). */
+  verbo: string;
+  /** El método HTTP. */
+  metodo: HttpMethod;
+  /** La ruta (relativa a `/api`). */
+  ruta: string;
+  /** El sistema (plugin) que la expone. */
+  sistema: string;
+  /** La tabla sobre la que actúa (si es de una tabla). */
+  tabla?: string | undefined;
+  /** Si es pública (no pide sesión). */
+  publica: boolean;
+};
+
+/** Una TABLA (una entidad) con sus campos, sus relaciones y sus acciones. */
+export type TablaDer = {
+  /** El sistema (plugin) al que pertenece. */
+  sistema: string;
+  /** La clave de la entidad dentro de su sistema. */
+  clave: string;
+  /** El nombre lógico (`mensajes.mensaje`). */
+  nombre: string;
+  /** El singular (para las rutas de un registro). */
+  singular: string;
+  /** El plural (para las rutas del listado). */
+  plural: string;
+  /** El nombre de la tabla en la base de datos. */
+  tabla: string;
+  /** Si se publica por API. */
+  expuesta: boolean;
+  /** Si admite escrituras por el CRUD. */
+  administrable: boolean;
+  /** Sus campos. */
+  campos: CampoDer[];
+  /** Sus relaciones. */
+  relaciones: RelacionDer[];
+  /** Sus acciones. */
+  acciones: AccionDer[];
+};
+
+/** Un SISTEMA: un plugin montado (un bloque de tablas, relaciones y acciones). */
+export type SistemaDer = {
+  /** La clave del sistema (la del plugin). */
+  clave: string;
+  /** Cómo se llama. */
+  nombre: string;
+  /** Qué hace, en una frase. */
+  que: string;
+  /** Las tablas que trae (sus claves). */
+  tablas: string[];
+};
+
+/** EL CATÁLOGO del sistema: qué hay, cómo se relaciona y qué se puede hacer. */
+export type CatalogoDer = {
+  /** Los sistemas montados. */
+  sistemas: SistemaDer[];
+  /** Las tablas. */
+  tablas: TablaDer[];
+  /** Las relaciones entre las tablas. */
+  relaciones: RelacionDer[];
+  /** Las acciones que el sistema expone. */
+  acciones: AccionDer[];
+};
+
+/** Un sistema declarado por la base (la parte estática del catálogo). */
+export type SistemaDeclarado = {
+  /** La clave del sistema. */
+  clave: string;
+  /** Cómo se llama. */
+  nombre: string;
+  /** Qué hace, en una frase. */
+  que: string;
+};
+
+/**
+ * Los SISTEMAS que la base monta en cualquier app (los plugins genéricos de DER).
+ *
+ * Es la parte estática del catálogo: qué bloques de tablas trae la base. Las tablas, los campos, las relaciones y
+ * las acciones de cada sistema los declara su plugin (en DER, por CDN) y `src/der.ts` los reúne en el catálogo.
+ */
+export const SISTEMAS_BASE: readonly SistemaDeclarado[] = [
+  { clave: "auth", nombre: "Identidad", que: "Login, sesiones, JWT y auditoría de intentos." },
+  { clave: "permisos", nombre: "Permisos", que: "Roles, catálogo de acciones y matriz de permisos." },
+  {
+    clave: "tiquetes",
+    nombre: "Tiquetes",
+    que: "El tablero y el tiquete de negocio (catálogo declarativo por ámbito).",
+  },
+  { clave: "mensajes", nombre: "Mensajes", que: "Hilos comentados sobre cualquier entidad." },
+  { clave: "archivos", nombre: "Archivos", que: "Subidas, caducidad y almacén en disco." },
+  { clave: "notificaciones", nombre: "Notificaciones", que: "La campana: avisos por usuario." },
+  { clave: "urls", nombre: "URLs", que: "Enlaces cortos con caducidad." },
+  { clave: "errores", nombre: "Errores", que: "La bandeja de lo que falló (nada se pierde en silencio)." },
+] as const;
+
+// ===================================================================================== rutas (las genéricas de la base)
+
+/** Lo que necesitan las rutas genéricas. */
+export type OpcionesRutas = {
+  /** La configuración de la app. */
+  config: ArchivoApp;
+  /** El monitor de salud. */
+  monitor: Monitor;
+  /** El supervisor de tareas (para el estado). */
+  supervisor: Supervisor;
+  /** La versión de la base. */
+  version: string;
+  /** Los plugins genéricos montados. */
+  plugins: string[];
+  /** Las reglas que registró la app. */
+  reglas: ReglaApp[];
+  /** El catálogo del sistema (sistemas, tablas, relaciones y acciones). */
+  catalogo: () => CatalogoDer;
+};
+
+// ===================================================================================== servicio (salud, tareas y watchdog)
+
+/** El estado de una tarea programada. */
+export type EstadoTarea = {
+  /** Nombre de la tarea. */
+  nombre: string;
+  /** Cron de 5 campos en UTC. */
+  cron: string;
+  /** Cuándo se corrió por última vez (ISO) o `null` si nunca. */
+  ultimo: string | null;
+  /** Si la última corrida salió bien (`null` si nunca corrió). */
+  ultimoOk: boolean | null;
+  /** Cuántas veces ha corrido. */
+  ejecuciones: number;
+  /** Cuántas veces ha fallado. */
+  fallos: number;
+  /** El último error (texto corto) o `null`. */
+  ultimoError: string | null;
+};
+
+/** El estado de salud del servicio. */
+export type EstadoSalud = {
+  /** `true` si el proceso está vivo (siempre, si esta respuesta llegó). */
+  ok: boolean;
+  /** `true` si el servicio está listo para recibir trabajo. */
+  listo: boolean;
+  /** La app a la que sirve este API. */
+  app: { nombre: string; prefijo: string };
+  /** La versión de la base. */
+  version: string;
+  /** Cuándo arrancó el proceso (ISO). */
+  arranque: string;
+  /** Cuánto lleva vivo, en segundos. */
+  uptimeSeg: number;
+  /** Avisos de arranque (por ejemplo, que falta un secreto). No son errores: son avisos. */
+  avisos: string[];
+  /** El estado de las tareas programadas. */
+  tareas: EstadoTarea[];
+};
+
+/** Una tarea programada. */
+export type Tarea = {
+  /** Nombre único de la tarea. */
+  nombre: string;
+  /** Cron de 5 campos en UTC (el mismo formato que el de DER). */
+  cron: string;
+  /** Lo que hace. */
+  handler: () => unknown | Promise<unknown>;
+};
+
+/** Las opciones del supervisor. */
+export type OpcionesSupervisor = {
+  /** Las tareas a correr. */
+  tareas: Tarea[];
+  /** Cada cuánto se mira el reloj (ms). Por defecto 30 000 (la mitad de un minuto). */
+  intervaloMs?: number;
+  /** El reloj (para las pruebas). Por defecto `Date.now`. */
+  ahora?: () => number;
+  /** Aviso de que una tarea terminó (se usa para el log). */
+  alTerminar?: (tarea: Tarea, ok: boolean, error: string | null) => void;
+};
+
+/** Lo que se puede mandar a systemd. */
+export type AvisoSd = "READY" | "WATCHDOG" | "STATUS" | "STOPPING";
+
+/** El que escribe los avisos a systemd: se queda con la conexión abierta. */
+export type Notificador = {
+  /** Manda un aviso (`WATCHDOG=1`, `READY=1`, `STATUS=lo que sea`...). */
+  avisar(aviso: AvisoSd, valor?: string): void;
+  /** Cierra el socket. */
+  cerrar(): void;
+  /** Si el watchdog está activo de verdad. */
+  readonly activo: boolean;
+};
+
+// ===================================================================================== api (lo que se arma)
+
+/** Las opciones para armar el API. */
+export type OpcionesApi = {
+  /** La configuración de la app (el archivo de app). */
+  config: ArchivoApp;
+  /** El punto de extensión de la app (opcional). */
+  extension?: ExtensionApp;
+  /** La base de datos (si no se pasa, se abre `root/db/app.sqlite`). */
+  db?: Database;
+  /** El entorno del proceso (si no se pasa, se lee del proceso). */
+  env?: Entorno;
+  /** La carpeta desde la que se resuelve un `root/` relativo (la raíz del repo de la API de la app). */
+  base?: string;
+  /** El monitor de salud (si no se pasa, se crea uno). */
+  monitor?: Monitor;
+};
+
+/** El API armado: lo que el proceso sirve y lo que el worker corre. */
+export type Api = {
+  /** La configuración de la app. */
+  config: ArchivoApp;
+  /** Las rutas de `root/`. */
+  rutas: RutasRoot;
+  /** La base de datos de la app. */
+  db: Database;
+  /** El router (el que se sirve). */
+  router: Router;
+  /** Los plugins genéricos. */
+  plugins: PluginsBase;
+  /** La extensión de la app (la que registró). */
+  extension: ExtensionApp;
+  /** El monitor de salud. */
+  monitor: Monitor;
+  /** El supervisor de tareas. */
+  supervisor: Supervisor;
+  /** Siembra las tablas y la semilla de la app. */
+  seed(): Promise<void>;
+  /** Las tareas que el worker corre (las de la base y las de la app). */
+  tareas(): Tarea[];
+  /** El estado de salud. */
+  salud(): EstadoSalud;
+  /** El catálogo del sistema (sistemas, tablas, relaciones y acciones). */
+  catalogo(): CatalogoDer;
+};
