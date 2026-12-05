@@ -77,6 +77,46 @@ export const extension: ExtensionApp = {
 
 El detalle está en [`agents/specs/extension.md`](agents/specs/extension.md).
 
+### El init: quién monta los plugins
+
+El **init** es [`src/plugins.ts`](src/plugins.ts) y arma **todos** los plugins de una app:
+
+| Qué                                            | De dónde sale                                                        |
+| ---------------------------------------------- | -------------------------------------------------------------------- |
+| Los **genéricos** de la base (`auth`, `permisos`, `tiquetes`, `mensajes`, `archivos`, `notificaciones`, `urls`, `errores`) | De DER, por CDN con el SHA quemado. |
+| Los **transversales** (`whatsapp`, …)          | De `muestralo-api-utils`, por CDN con el SHA quemado. Se **consumen**, no se reimplementan. |
+| El de la **propia app**                         | Lo registra la app en su extensión (`plugins`).                     |
+
+La app pide un transversal **por su clave** (no lo copia):
+
+```ts
+export const extension: ExtensionApp = {
+  transversales: ["whatsapp"],
+  plugins: [miPlugin],
+};
+```
+
+Cada plugin queda registrado con **su definición** (sus tipos y su JSON de esquema) y **sus controllers**.
+
+### Otra app que quiera interactuar
+
+El **punto de acceso único** es [`src/index.ts`](src/index.ts) (la API pública del paquete es `mod.ts`, que solo
+re-exporta el index). Ahí está el init (`armarPlugins`), los controllers del server (`controllersDe`) y las
+**definiciones de una vez** (`definiciones`: los plugins, sus definiciones, sus controllers y el catálogo).
+
+```ts
+import { definiciones } from "@jeff-aporta/muestralo-api";
+
+const { controllers, defs, catalogo } = definiciones({ plugins });
+const productos = controllers["miapp"]?.["producto"];
+await productos?.post({ nombre: "Pan" });
+const listado = await productos?.list();
+```
+
+**Ninguna app toca la base de datos por su cuenta**: la base no se expone (ni se abre) desde el index; todo pasa por
+los controllers de DER. El ejemplo real, que arranca la app y llama a un controller, está en
+[`examples/otra-app-por-el-index.ts`](examples/otra-app-por-el-index.ts) (`deno task ejemplo`).
+
 **3. Arrancar**:
 
 ```bash
@@ -125,8 +165,12 @@ El detalle está en [`agents/specs/root.md`](agents/specs/root.md).
 | `urls`           | Enlaces cortos con caducidad.                                               | `dat_urls`, …                   |
 | `errores`        | La bandeja de lo que falló (nada se pierde en silencio).                    | `ops_errores`, …                |
 
-Se arman en [`src/plugins.ts`](src/plugins.ts). Lo que **no** está aquí (catálogos, textos, precios, flujos de negocio)
-está en [`agents/specs/limites.md`](agents/specs/limites.md), con su origen.
+Se arman en [`src/plugins.ts`](src/plugins.ts) (el init, que además monta los transversales y el plugin de la app). Lo
+que **no** está aquí (catálogos, textos, precios, flujos de negocio) está en
+[`agents/specs/limites.md`](agents/specs/limites.md), con su origen.
+
+Los **transversales** (los que usan más de una app y son iguales en todas: hoy, el canal de WhatsApp) viven en
+`muestralo-api-utils`, se **consumen** con su SHA quemado y la app los pide por su clave (`transversales`).
 
 ## 5. El worker
 
@@ -141,9 +185,10 @@ El detalle está en [`agents/specs/worker.md`](agents/specs/worker.md).
 ## 6. Comandos
 
 ```bash
-deno task check     # comprueba los tipos de todo (main, mod, src, tests, raíces)
+deno task check     # comprueba los tipos de todo (main, mod, src, tests, examples, raíces)
 deno task test      # humo: sin red, con SQLite en memoria (y las pruebas de las raíces)
 deno task serve     # arranca el proceso (HTTP + worker)
+deno task ejemplo   # el ejemplo real: arranca la app y llama a un controller por el index
 deno task pin:der   # el SHA de DER es el MISMO en todos los deno.json del repo
 deno task test:all  # check + lint + test + pin:der
 ```
@@ -171,15 +216,17 @@ Nunca se escriben secretos en un `.md`, ni en el código, ni en el log: el log d
 ```
 muestralo-api/
   main.ts              el proceso (HTTP + worker + watchdog)
-  mod.ts               la API pública de la base (lo que importa una app)
+  mod.ts               la API pública de la base (solo re-exporta el index)
   src/
+    index.ts           EL PUNTO DE ACCESO ÚNICO: el init, los controllers del server y las definiciones
     schemas.ts         LA FORMA: todos los tipos y el JSON de esquema (tablas, campos, relaciones, acciones)
     der.ts             LA LÓGICA DE DER: la base de datos, los controllers del servidor y las semillas
     api.ts             el armado: base + extensión = API (y las rutas genéricas)
     config.ts          la configuración: el archivo de app, el entorno, los secretos, root/ y su carga
     extension.ts       el punto de extensión de la app
-    plugins.ts         el init: los plugins genéricos que monta la base
+    plugins.ts         el init: los plugins genéricos, los transversales y el de la propia app
     servicio.ts        el servicio: la salud, las tareas y el latido
+  examples/            el ejemplo real (otra app usa SOLO el index)
   tests/               el humo (sin red, SQLite en memoria)
   deploy/systemd/      la unidad de servicio y su instalador
   agents/              el material de los agentes (specs, runbooks, scripts y las raíces)

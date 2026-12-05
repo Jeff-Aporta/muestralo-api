@@ -1,10 +1,17 @@
 /**
- * plugins.ts — LOS PLUGINS GENÉRICOS (la parte transversal que la base monta siempre).
+ * plugins.ts — EL INIT: arma TODOS los plugins.
  *
- * Estos son los plugins de DER que serves a CUALQUIER app y que son IGUALES en todas: identidad (login y
- * sesiones), permisos (RBAC), tiquetes (el tablero y el tiquete de negocio), mensajes (hilos sobre cualquier
- * entidad), archivos (subidas y caducidad), notificaciones (la campana), URLs (enlaces cortos) y errores (la
- * bandeja de lo que falló).
+ * Aquí se inicializan los plugins de una app, sin excepción:
+ *
+ * 1. **Los genéricos de la base** (los de DER, iguales en todas las apps): identidad (login y sesiones), permisos
+ *    (RBAC), tiquetes (el tablero y el tiquete de negocio), mensajes (hilos sobre cualquier entidad), archivos
+ *    (subizadas y caducidad), notificaciones (la campana), URLs (enlaces cortos) y errores (la bandeja de lo que falló).
+ * 2. **Los transversales** (los de `base/muestralo-api-utils`): se CONSUMEN, no se reimplementan. Hoy es el canal de
+ *    WhatsApp; mañana, el que venga. La app los pide por su clave y el init los monta.
+ * 3. **El de la propia app**: los plugins que la app registró en su extensión (`src/extension.ts`).
+ *
+ * Cada plugin se registra con su **definición** (sus tipos y su JSON de esquema) y con sus **controllers**: eso es
+ * lo que el punto de acceso único expone (`src/index.ts`).
  *
  * Lo que NO está aquí y por qué: catálogos de productos, textos de marketing, precios, flujos de pedido,
  * cobros de una pasarela concreta, reglas de una industria. Eso es de cada app y va en SU extensión
@@ -13,6 +20,7 @@
 
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import type { SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
+import type { ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import {
   archivosServer,
   erroresServer,
@@ -24,10 +32,12 @@ import {
   urlServer,
 } from "@Jeff-Aporta/DER/src/03-plugins/index.ts";
 import { discoAlmacen } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disco.ts";
+import { registry } from "@Jeff-Aporta/DER/src/01-objects/registry.ts";
+import { whatsappServer } from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/server.ts";
 import { buscarSecreto, secretoEfimero } from "./config.ts";
-import type { OpcionesPlugins, PluginsBase } from "./schemas.ts";
+import type { OpcionesPlugins, PluginsMontados } from "./schemas.ts";
 
-export type { OpcionesPlugins, PluginsBase } from "./schemas.ts";
+export type { OpcionesPlugins, PluginsBase, PluginsMontados } from "./schemas.ts";
 
 /** Los plugins genéricos, con el nombre de cada uno (para el log y para `/api/info`). */
 export const NOMBRES_PLUGINS_BASE = [
@@ -42,12 +52,50 @@ export const NOMBRES_PLUGINS_BASE = [
 ] as const;
 
 /**
- * Arma los plugins genéricos.
+ * Los plugins TRANSVERSALES: los de `base/muestralo-api-utils`.
+ *
+ * La base no los reimplementa: los consume (por CDN, con el pin quemado en `deno.json`). La app los pide por su
+ * clave (`extension.transversales`) y el init los monta. Si la app no pide ninguno, no se monta ninguno: una app
+ * que no habla con un canal no tiene las tablas de ese canal.
+ */
+export const NOMBRES_PLUGINS_TRANSVERSALES = ["whatsapp"] as const;
+
+/** Los transversales que la base sabe montar: su definición (la del transversal, no una copia). */
+const TRANSVERSALES: Record<string, ServerPluginDef> = {
+  whatsapp: whatsappServer,
+};
+
+/**
+ * Le da un nombre propio a la entidad de un transversal cuando su plural choca con el de otro plugin montado.
+ *
+ * DER tiene un registro GLOBAL por plural: dos entidades con el mismo plural no pueden vivir en el mismo proceso
+ * (el plugin de WhatsApp declara «mensajes», como el de mensajes de la base). Aquí se le añade el sufijo del
+ * transversal SOLO a la entidad que chocaba: el transversal no se reimplementa (usa su definición tal cual), pero
+ * su entidad interna no pisa la de otro plugin. Como las entidades de los transversales son privadas (el plugin
+ * las sirve por sus rutas, no por el CRUD), esto no cambia su contrato.
+ */
+function sinChoque(def: ServerPluginDef, sufijo: string): ServerPluginDef {
+  const entidades = def.entities ?? {};
+  const ajustadas: Record<string, (typeof entidades)[string]> = {};
+  for (const [clave, entidad] of Object.entries(entidades)) {
+    const pluralSuffix = entidad.pluralSuffix ?? (entidad.singular === entidad.plural ? "s" : undefined);
+    const claveRegistro = [entidad.plural, pluralSuffix].filter(Boolean).join("/");
+    const nombre = entidad.name ?? `${def.name}.${clave}`;
+    if (!registry.has(claveRegistro) || registry.entity(claveRegistro).name === nombre) continue;
+    ajustadas[clave] = { ...entidad, pluralSuffix: entidad.pluralSuffix ?? sufijo };
+  }
+  if (Object.keys(ajustadas).length === 0) return def;
+  return { ...def, entities: { ...entidades, ...ajustadas } };
+}
+
+/**
+ * Arma TODOS los plugins.
  *
  * Ninguno puede impedir el arranque: si falta un secreto se genera uno efímero y se avisa; si falta la
- * contraseña del administrador, el API arranca SIN administrador (la app lo crea cuando pueda).
+ * contraseña del administrador, el API arranca SIN administrador (la app lo crea cuando pueda); si la app pide un
+ * transversal que la base no conoce, se avisa y se sigue.
  */
-export function armarPlugins(o: OpcionesPlugins): PluginsBase {
+export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
   const { config, env, secretos, rutas } = o;
 
   const secretoJwt = buscarSecreto("JWT_SECRET", env, secretos, "jwt_secret");
@@ -142,5 +190,31 @@ export function armarPlugins(o: OpcionesPlugins): PluginsBase {
     env,
   } as never);
 
-  return { auth, permisos, tiquetes, mensajes, archivos, notificaciones, urls, errores };
+  const plugins: PluginsMontados = {
+    auth,
+    permisos,
+    tiquetes,
+    mensajes,
+    archivos,
+    notificaciones,
+    urls,
+    errores,
+  };
+
+  // Los TRANSVERSALES (los de `muestralo-api-utils`): se montan, no se reimplementan.
+  for (const clave of o.transversales ?? []) {
+    const def = TRANSVERSALES[clave];
+    if (!def) {
+      console.warn(`[muestralo-api] AVISO: el plugin transversal «${clave}» no lo conoce la base: se ignora.`);
+      continue;
+    }
+    plugins[clave] = createServer(sinChoque(def, clave), { db: o.db, cfg: {}, env });
+  }
+
+  // El de la PROPIA APP: los plugins que registró en su extensión.
+  for (const plugin of o.pluginsApp ?? []) {
+    plugins[plugin.name] = plugin;
+  }
+
+  return plugins;
 }

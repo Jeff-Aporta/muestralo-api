@@ -6,6 +6,9 @@
  * - el API se arma con los plugins genéricos y responde `info` y `salud`;
  * - `salud/listo` dice 503 antes de sembrar y 200 después;
  * - el punto de extensión funciona: la app registra una entidad, una regla, una ruta y una tarea, y todo aparece;
+ * - el init instala TODOS los plugins: los transversales (los de `muestralo-api-utils`) y el de la propia app;
+ * - el index expone las definiciones (tipos, esquemas y controllers) de una vez, y las acciones van por los
+ *   controllers de DER (nunca por la base de datos);
  * - la puerta de las reglas pide sesión;
  * - una tarea de la app que falla no tumba el worker.
  *
@@ -17,12 +20,14 @@
 import { assert, assertEquals } from "@std/assert";
 import { defineEntity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
 import { defineSchema } from "@Jeff-Aporta/DER/src/01-objects/meta.ts";
-import { autoincrement, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
+import { autoincrement, listar, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
+import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import { construirApi } from "../src/api.ts";
 import type { Api } from "../src/api.ts";
 import { validarArchivoApp } from "../src/config.ts";
 import type { ExtensionApp } from "../src/extension.ts";
+import { definiciones } from "../src/index.ts";
 
 /** La entidad de la app de prueba (la aporta la app, no la base). */
 const CosaSchema = defineSchema({
@@ -33,7 +38,31 @@ const CosaSchema = defineSchema({
 });
 const Cosa = defineEntity({ schema: CosaSchema, singular: "cosa", plural: "cosas" });
 
-/** La extensión de la app de prueba: entidades, reglas, rutas y tareas. */
+/** La base de datos de la prueba (en memoria): la usan el API y el plugin de la app. */
+const db = sqliteDatabase(":memory:");
+
+/** El plugin de la PROPIA APP: lo crea la app y lo registra en su extensión. */
+const pluginTienda = createServer({
+  name: "tienda",
+  entities: {
+    producto: {
+      name: "tienda.producto",
+      singular: "producto",
+      plural: "productos",
+      table: "tienda_productos",
+      exposed: true,
+      administrable: true,
+      schema: {
+        columns: {
+          id: { type: "int", pk, autoincrement },
+          nombre: { type: "string", length: 80, nullable: false, listar },
+        },
+      },
+    },
+  },
+} as never, { db, env: {} });
+
+/** La extensión de la app de prueba: entidades, reglas, rutas, tareas, transversales y su plugin. */
 const extension: ExtensionApp = {
   entidades: [Cosa],
   reglas: [{ nombre: "cosas.todas", descripcion: "La app de prueba lista sus cosas." }],
@@ -50,6 +79,8 @@ const extension: ExtensionApp = {
       throw new Error("la tarea de la app está rota");
     },
   }],
+  transversales: ["whatsapp"],
+  plugins: [pluginTienda],
 };
 
 /** El API de prueba: en memoria, sin red, con su `root/` en una carpeta temporal. */
@@ -58,7 +89,7 @@ const api: Api = await construirApi({
   config: validarArchivoApp({ nombre: "App de prueba", prefijo: "prueba", root: "./root" }),
   extension,
   base,
-  db: sqliteDatabase(":memory:"),
+  db,
   env: {
     JWT_SECRET: "secreto-de-prueba-que-no-sirve-para-nada-1234567890",
     ADMIN_PASSWORD: "clave-de-prueba-123",
@@ -172,6 +203,33 @@ Deno.test("el catálogo dice qué sistemas hay, qué tablas y qué acciones expo
   // las acciones del sistema están (con su ruta)
   assert(catalogo.acciones.length > 0, "el catálogo no trae acciones");
   assert(catalogo.acciones.every((a) => a.verbo.length > 0 && a.ruta.length > 0), "una acción sin verbo o sin ruta");
+});
+
+Deno.test("el init instala los transversales y el plugin de la app, y el index los expone", async () => {
+  // el init montó el transversal (el de `muestralo-api-utils`) y el plugin de la propia app
+  const info = await pedir("/api/info");
+  const cuerpo = await info.json() as { plugins: string[] };
+  assert(cuerpo.plugins.includes("whatsapp"), "el plugin transversal whatsapp no está montado");
+  assert(cuerpo.plugins.includes("tienda"), "el plugin de la app no está montado");
+
+  // el index da las definiciones DE UNA VEZ: tipos, esquemas y controllers
+  const defs = definiciones({ plugins: api.plugins });
+  assert(defs.defs["whatsapp"], "el transversal no trae su definición");
+  assert(
+    Object.keys(defs.defs["whatsapp"]?.entities ?? {}).includes("mensajes"),
+    "la definición del transversal no trae sus entidades",
+  );
+  assert(defs.controllers["whatsapp"]?.["mensajes"], "el transversal no trae sus controllers");
+  assert(defs.controllers["tienda"]?.["producto"], "el plugin de la app no trae sus controllers");
+  assert(defs.catalogo.sistemas.some((s) => s.clave === "whatsapp"), "el catálogo no ve el transversal");
+  assert(defs.catalogo.sistemas.some((s) => s.clave === "tienda"), "el catálogo no ve el plugin de la app");
+
+  // la acción va por los controllers de DER: ni SQL, ni la base de datos
+  const productos = defs.controllers["tienda"]!["producto"]!;
+  await productos.post({ nombre: "Pan" });
+  const listado = await productos.list();
+  assertEquals(listado.length, 1);
+  assertEquals((listado[0] as { nombre: string }).nombre, "Pan");
 });
 
 Deno.test("una tarea de la app que falla no tumba el worker", async () => {

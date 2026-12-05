@@ -155,6 +155,9 @@
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@3c955e463a072aa691bb4370c78681b742cf450c/src/03-plugins/sis-websocket/protocolo.ts": "3ace2f5a40242e7f5b909e799ca945507b09110af25a328e571f7b2bf710cda3",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@3c955e463a072aa691bb4370c78681b742cf450c/src/03-plugins/sis-websocket/schemas.ts": "893e09d27d55cee1e36c4ff3f6671fdd9d4739f200e97189640c0991388be5ec",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@3c955e463a072aa691bb4370c78681b742cf450c/src/03-plugins/sis-websocket/server.ts": "6f7bdbd3ee30cdbca915cdc49a16b32fa4d0dabc972dc8a3bd2fabc1eb53a23b",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api-utils@111684c036a8d9c5d89e7461916612fcc72a759a/plugins/whatsapp/index.ts": "204df59e0e3bee7ac009fa7274ad02d9f757a8444b4788cf1db3fcc8323df2ff",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api-utils@111684c036a8d9c5d89e7461916612fcc72a759a/plugins/whatsapp/schemas.ts": "2f49d110b224b3a8b0facba43df74602a0aaeb2974a436412ebe6ec017c71686",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api-utils@111684c036a8d9c5d89e7461916612fcc72a759a/plugins/whatsapp/server.ts": "55d588fd33191597d6c9bfc3d83c64600ea13fb81e87df10ad0f68d5ddd4199a",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/components/diagrams/schemas/diagram-types.schemas.ts": "38e21f341f0e856b27c1ed9696fef072753ffd2b110963ce3cbb37be7ba25229",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/lib/obj.ts": "78066151a12c053c7419d085c1cda22333b5534d8c6e3a423361c040b6d549e9",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/schemas.ts": "d2537fe6089c7eec5af83af6f31efa0d4559287b5ed93e43fe21fde6f40f6f2c"

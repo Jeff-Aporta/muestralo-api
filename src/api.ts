@@ -5,8 +5,8 @@
  *
  * 1. Se calculan las rutas de `root/` y se preparan (la base de datos de la app vive en `root/db/`).
  * 2. Se abre la base (`root/db/app.sqlite`; en las pruebas, una en memoria).
- * 3. Se arman los plugins GENÉRICOS de DER (identidad, permisos, tiquetes, mensajes, archivos, notificaciones,
- *    URLs y errores) y se montan las entidades de la app (sus controllers: ver `src/der.ts`).
+ * 3. Se arman TODOS los plugins (los genéricos de DER, los transversales de `muestralo-api-utils` y el de la propia
+ *    app: ver `src/plugins.ts`) y se montan las entidades de la app (sus controllers: ver `src/der.ts`).
  * 4. Se arma el router con las rutas genéricas de la base (`info`, `salud`, `salud/listo`, `reglas`, `catalogo`).
  * 5. Se siembran las tablas y la semilla de la app (ver `src/der.ts`).
  *
@@ -24,8 +24,8 @@ import { entornoActual, leerSecretos, prepararRoot, rutaSecretos, rutaSqlite, ru
 import { abrirBase, catalogoDe, controllersDe, sembrar } from "./der.ts";
 import type { ContextoApp } from "./extension.ts";
 import { normalizarExtension } from "./extension.ts";
-import type { PluginsBase } from "./plugins.ts";
-import { armarPlugins, NOMBRES_PLUGINS_BASE } from "./plugins.ts";
+import type { PluginsMontados } from "./plugins.ts";
+import { armarPlugins } from "./plugins.ts";
 import { Monitor, Supervisor } from "./servicio.ts";
 import type { Api, CatalogoDer, OpcionesApi, OpcionesRutas, RutasRoot, Tarea } from "./schemas.ts";
 
@@ -73,7 +73,17 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
     return { iusuario, iambito: o.config.prefijo, rol: "" };
   };
 
-  const plugins: PluginsBase = armarPlugins({ db, env, secretos, config: o.config, rutas, contexto });
+  // El init: TODOS los plugins (los genéricos, los transversales y el de la propia app).
+  const plugins: PluginsMontados = armarPlugins({
+    db,
+    env,
+    secretos,
+    config: o.config,
+    rutas,
+    contexto,
+    transversales: extension.transversales,
+    pluginsApp: extension.plugins ?? [],
+  });
 
   /** Los plugins del plugin de errores traen sus propias tareas (la purga de lo atendido). */
   const tareasErrores = (() => {
@@ -116,21 +126,21 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
     catalogoDe({
       plugins,
       entidades: extension.entidades ?? [],
-      pluginsApp: extension.plugins ?? [],
+      pluginsApp: (extension.plugins ?? []).map((p) => p.name),
     });
 
   const router = createRouter(controllers, {
     basePath: "/api",
     cors: { origin: "*", headers: "content-type, authorization, accept" },
     exposeErrors: false,
-    plugins: [...Object.values(plugins), ...(extension.plugins ?? [])],
+    plugins: Object.values(plugins),
     routes: [
       ...rutasGenericas({
         config: o.config,
         monitor,
         supervisor,
         version: VERSION_BASE,
-        plugins: [...NOMBRES_PLUGINS_BASE, ...(extension.plugins ?? []).map((p) => p.name)],
+        plugins: Object.keys(plugins),
         reglas: extension.reglas ?? [],
         catalogo,
       }),

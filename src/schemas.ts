@@ -27,7 +27,8 @@ import type { Entity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
 import type { HttpMethod, SecurityInput, SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/database.ts";
 import type { Router } from "@Jeff-Aporta/DER/src/02-controllers/server/router.ts";
-import type { ExtraRouteInput, ServerCtx, ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
+import type { ExtraRouteInput, ServerCtx, ServerPlugin, ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
+import type { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/controller.ts";
 import type { Monitor, Supervisor } from "./servicio.ts";
 
 // ===================================================================================== app (el archivo de app)
@@ -146,6 +147,13 @@ export type ExtensionApp = {
   rutas?: RutaApp[];
   /** Plugins de DER que la app además necesita. */
   plugins?: ServerPlugin[];
+  /**
+   * Los plugins TRANSVERSALES que la app además necesita (por su clave: los de `muestralo-api-utils`).
+   *
+   * La app NO los reimplementa: los pide por su clave y los monta el init de la base (`src/plugins.ts`). Si no se
+   * dice nada, se montan todos los transversales que la base conoce.
+   */
+  transversales?: string[];
   /** Quién es la sesión y en qué ámbito actúa. Sin esto, la app es de un solo ámbito. */
   contexto?: (req: Request, sesion: SessionInfo | null | undefined) => Promise<ContextoApp> | ContextoApp;
   /** La siembra de la app (idempotente): se corre después de sembrar la base. */
@@ -164,7 +172,7 @@ export type ContextoSeed = {
   app: { nombre: string; prefijo: string };
 };
 
-// ===================================================================================== plugins (los genéricos de la base)
+// ===================================================================================== plugins (el init de la base)
 
 /** Los plugins genéricos, ya armados. */
 export type PluginsBase = {
@@ -186,7 +194,14 @@ export type PluginsBase = {
   errores: ServerPlugin;
 };
 
-/** Lo que necesita la base para armar los plugins genéricos. */
+/**
+ * TODOS los plugins montados: los genéricos de la base, los transversales (`muestralo-api-utils`) y los de la app.
+ *
+ * Cada plugin lleva su definición (tipos + JSON) y sus controllers: eso es lo que el index expone.
+ */
+export type PluginsMontados = PluginsBase & { [nombre: string]: ServerPlugin };
+
+/** Lo que necesita la base para armar los plugins (el init). */
 export type OpcionesPlugins = {
   /** La base de datos de la app. */
   db: Database;
@@ -203,6 +218,31 @@ export type OpcionesPlugins = {
     req: Request,
     sesion: SessionInfo | null | undefined,
   ) => Promise<{ iusuario: string; iambito: string; rol: string }>;
+  /**
+   * Los plugins TRANSVERSALES que se montan (por su clave: los de `muestralo-api-utils`).
+   *
+   * Si no se dice nada, se montan TODOS los que la base conoce. La app puede pedir solo los que necesita.
+   */
+  transversales?: string[];
+  /** Los plugins de la app (los que registró en su extensión): se registran con su nombre. */
+  pluginsApp?: ServerPlugin[];
+};
+
+/**
+ * LAS DEFINICIONES: los tipos, los esquemas y los controllers de todo lo montado, DE UNA VEZ.
+ *
+ * Es lo que el index expone (`src/index.ts`): otra app que quiera interactuar con esta toma el index, pide las
+ * definiciones y hace sus acciones por los controllers de DER (nunca por la base de datos).
+ */
+export type Definiciones = {
+  /** Los plugins montados (por su clave). */
+  plugins: Record<string, ServerPlugin>;
+  /** Los controllers del server (por plugin y por entidad): los verbos de DER. */
+  controllers: Record<string, Record<string, ServerController<any>>>;
+  /** La definición de cada plugin (sus tipos y su JSON de esquema). */
+  defs: Record<string, ServerPluginDef>;
+  /** El catálogo del sistema (sistemas, tablas, relaciones y acciones). */
+  catalogo: CatalogoDer;
 };
 
 // ===================================================================================== der (el catálogo del sistema)

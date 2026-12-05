@@ -17,11 +17,12 @@ import { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/con
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/database.ts";
 import type { Entity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
-import type { ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
+import type { ServerPlugin, ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type {
   AccionDer,
   CampoDer,
   CatalogoDer,
+  Definiciones,
   ExtensionApp,
   RelacionDer,
   SistemaDeclarado,
@@ -77,8 +78,8 @@ export function catalogoDe(o: {
   plugins: Record<string, ServerPlugin>;
   /** Las entidades que registró la app. */
   entidades?: Entity<any>[];
-  /** Los plugins que la app además montó (los de la app extension). */
-  pluginsApp?: ServerPlugin[];
+  /** Los plugins que la app además montó (por su nombre: los de la extensión de la app). */
+  pluginsApp?: string[];
 }): CatalogoDer {
   const sistemas: SistemaDer[] = [];
   const tablas: TablaDer[] = [];
@@ -132,7 +133,8 @@ export function catalogoDe(o: {
 
   // La app: sus entidades (las que registró en su extensión) y sus plugins.
   const entidadesApp = o.entidades ?? [];
-  if (entidadesApp.length || (o.pluginsApp ?? []).length) {
+  const pluginsApp = (o.pluginsApp ?? []).map((nombre) => o.plugins[nombre]).filter((p): p is ServerPlugin => !!p);
+  if (entidadesApp.length || pluginsApp.length) {
     const sistema: SistemaDer = {
       clave: "app",
       nombre: "La app",
@@ -153,10 +155,46 @@ export function catalogoDe(o: {
       relaciones.push(...tabla.relaciones);
       acciones.push(...tabla.acciones);
     }
-    for (const plugin of o.pluginsApp ?? []) sumarPlugin(plugin.name, plugin);
+    for (const plugin of pluginsApp) sumarPlugin(plugin.name, plugin);
   }
 
   return { sistemas, tablas, relaciones, acciones };
+}
+
+/**
+ * LAS DEFINICIONES: los tipos, los esquemas y los controllers de todo lo montado, DE UNA VEZ.
+ *
+ * Es lo que expone el punto de acceso único (`src/index.ts`): los plugins montados, la definición de cada uno
+ * (sus tipos y su JSON de esquema), sus controllers (los verbos de DER) y el catálogo del sistema.
+ *
+ * Con esto, otra app que quiera interactuar toma SOLO el index, pide las definiciones y hace sus acciones por
+ * los controllers de DER. Nunca por la base de datos: eso no se expone.
+ */
+export function definicionesDe(o: {
+  /** Los plugins montados (por su clave). */
+  plugins: Record<string, ServerPlugin>;
+  /** Las entidades que registró la app. */
+  entidades?: Entity<any>[];
+  /** Los plugins que la app además montó (por su nombre). */
+  pluginsApp?: string[];
+}): Definiciones {
+  const controllers: Record<string, Record<string, ServerController<any>>> = {};
+  const defs: Record<string, ServerPluginDef> = {};
+  for (const [clave, plugin] of Object.entries(o.plugins ?? {})) {
+    defs[clave] = plugin.def;
+    controllers[clave] = plugin.controllers ?? {};
+  }
+
+  return {
+    plugins: o.plugins ?? {},
+    controllers,
+    defs,
+    catalogo: catalogoDe({
+      plugins: o.plugins ?? {},
+      entidades: o.entidades ?? [],
+      pluginsApp: o.pluginsApp ?? [],
+    }),
+  };
 }
 
 /** La tabla (entidad) de una entidad, con sus campos, sus relaciones y sus acciones. */
