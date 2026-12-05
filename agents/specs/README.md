@@ -1,0 +1,24 @@
+---
+title: Las specs (el QUÉ)
+description: "Las especificaciones de la base muestralo-api: qué hace, qué garantiza y qué contrato cumple."
+Estado: vigente
+Autor: Jeff Aporta
+tags: [agents, specs]
+aliases: [specs]
+---
+
+# Las specs (el QUÉ)
+
+Las **specs** describen el QUÉ: el comportamiento observable, los contratos y los criterios de aceptación. Sobreviven a los refactors.
+
+> El estándar completo: `dsh-agentes/agents/ESTANDAR-AGENTES.md` (§3: qué va en cada carpeta).
+
+## Las specs de esta API
+
+| Documento | Para qué sirve |
+|---|---|
+| [extension.md](extension.md) | El módulo `extension.ts` de la app exporta un objeto (`export const extension` o `export default`): |
+| [limites.md](limites.md) | La base se armó con lo **genérico** que había en el API de CRM (`api-crm`), no con el API entero. |
+| [root.md](root.md) | La API de una app (su repo privado `muestralo-<prefijo>-api`) tiene esta forma: |
+| [worker.md](worker.md) | Las dos son **públicas** (un watchdog no tiene usuario) y **no dicen nada del negocio**: ni nombres de clientes, ni cifras, ni secretos. |
+| [raiz-de-app.md](raiz-de-app.md) | La raíz de una app: qué ficheros la forman, cómo declara su runtime y qué salida JSON espera el bot. |

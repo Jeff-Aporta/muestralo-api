@@ -1,0 +1,55 @@
+[Unit]
+# Unidad de plantilla: una instancia por app (el %i es el prefijo de la app).
+Description=API de Muéstralo (%i) — backend base muestralo-api
+Documentation=file:/opt/muestralo/muestralo-api/README.md
+After=network-online.target
+Wants=network-online.target
+# Si el arranque falla 5 veces en 5 minutos, systemd deja de insistir (y el `status` lo dice).
+# Sin esto, un fallo de configuración sería un bucle de reinicios.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+# El usuario del servicio (sin shell, sin home): lo crea el instalador.
+User=muestralo
+Group=muestralo
+WorkingDirectory=/opt/muestralo/muestralo-api
+
+# Dónde vive la API de la app (ahí está su app.json y su root/).
+Environment=MUESTRALO_APP_DIR=/opt/muestralo/muestralo-%i-api
+# Puerto y host: los puede fijar la app con su propio app.json.
+Environment=HOST=127.0.0.1
+Environment=PUERTO=8431
+# Los secretos vienen del entorno (o de root/secrets.json de la app).
+EnvironmentFile=-/opt/muestralo/muestralo-%i-api/root/secrets.env
+
+ExecStart=/usr/bin/deno run -A --config=/opt/muestralo/muestralo-api/deno.json /opt/muestralo/muestralo-api/main.ts
+
+# EL REINICIO AUTOMÁTICO: si el proceso muere, vuelve a los 5 segundos.
+Restart=always
+RestartSec=5
+# EL WATCHDOG (detectar que el proceso se CUELGA) NO está declarado, a propósito:
+# systemd usa un socket de DATAGRAMAS para los avisos y Deno 2.9 no tiene API de datagramas unix
+# (`Deno.UnixDatagramSocket` ya no existe y `node:dgram` no trae `unixgram`), así que el latido no
+# llega. Con `WatchdogSec` declarado, systemd mataba el proceso cada minuto ("Watchdog timeout") y
+# era un bucle de reinicios. El reinicio por MUERTE (este `Restart=always`) sí funciona; para detectar
+# que el proceso se cuelga hace falta una vía de avisos que funcione en este runtime.
+# Ver agents/specs/worker.md §"El watchdog".
+
+# El proceso no necesita casi nada: que no le den más.
+MemoryMax=1G
+TasksMax=256
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/muestralo/muestralo-%i-api/root
+
+# Los logs van al journal (se ven con `journalctl -u 'muestralo-api@*'`).
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=muestralo-api-%i
+
+[Install]
+WantedBy=multi-user.target

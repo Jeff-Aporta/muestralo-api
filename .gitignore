@@ -1,0 +1,23 @@
+# La `root/` de esta instancia (si alguien arranca la base pelada aquí): datos, secretos y nada más.
+root/
+
+# Bases SQLite (vivas o de copia): nunca se versionan.
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+# EXCEPCIÓN: la copia del catálogo de cada raíz sí se versiona (el bot monta la raíz sola y
+# necesita los precios: la deja `herramientas/exportar.mjs` desde la API de la app).
+!agents/raices/*/datos/catalogo.sqlite
+
+# Secretos.
+secrets.json
+.env
+.env.*
+
+# Temporales y herramientas.
+.tmp/
+.tmp-probe/
+coverage/
+*.log

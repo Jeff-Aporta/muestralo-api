@@ -1,0 +1,145 @@
+/**
+ * api.test.ts — HUMO DEL API (sin red, con SQLite en memoria).
+ *
+ * Lo que se comprueba (lo mínimo que corresponde a este encargo):
+ *
+ * - el API se arma con los plugins genéricos y responde `info` y `salud`;
+ * - `salud/listo` dice 503 antes de sembrar y 200 después;
+ * - el punto de extensión funciona: la app registra una entidad, una regla, una ruta y una tarea, y todo aparece;
+ * - la puerta de las reglas pide sesión;
+ * - una tarea de la app que falla no tumba el worker.
+ *
+ * IMPORTANTE (por qué hay un solo API en este archivo): el registro de seguridad de DER es GLOBAL por proceso.
+ * El `extract` que se registra es el del PRIMER API armado en el proceso, así que un segundo API con otra base
+ * no reconocería las sesiones del primero. Por eso: un proceso, una app (y un solo API por archivo de pruebas).
+ */
+
+import { assert, assertEquals } from "@std/assert";
+import { defineEntity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
+import { defineSchema } from "@Jeff-Aporta/DER/src/01-objects/meta.ts";
+import { autoincrement, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
+import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
+import { construirApi } from "../src/api.ts";
+import type { Api } from "../src/api.ts";
+import { validarArchivoApp } from "../src/config.ts";
+import type { ExtensionApp } from "../src/extension.ts";
+
+/** La entidad de la app de prueba (la aporta la app, no la base). */
+const CosaSchema = defineSchema({
+  columns: {
+    icosa: { type: "int", pk, autoincrement },
+    nombre: { type: "string", length: 80, nullable: false },
+  },
+});
+const Cosa = defineEntity({ schema: CosaSchema, singular: "cosa", plural: "cosas" });
+
+/** La extensión de la app de prueba: entidades, reglas, rutas y tareas. */
+const extension: ExtensionApp = {
+  entidades: [Cosa],
+  reglas: [{ nombre: "cosas.todas", descripcion: "La app de prueba lista sus cosas." }],
+  rutas: [{
+    method: "GET",
+    path: "cosas/hola",
+    security: "public",
+    handler: () => ({ hola: "mundo" }),
+  }],
+  tareas: [{
+    nombre: "app:rota",
+    cron: "*/5 * * * *",
+    handler: () => {
+      throw new Error("la tarea de la app está rota");
+    },
+  }],
+};
+
+/** El API de prueba: en memoria, sin red, con su `root/` en una carpeta temporal. */
+const base = await Deno.makeTempDir({ prefix: "muestralo-api-humo-" });
+const api: Api = await construirApi({
+  config: validarArchivoApp({ nombre: "App de prueba", prefijo: "prueba", root: "./root" }),
+  extension,
+  base,
+  db: sqliteDatabase(":memory:"),
+  env: {
+    JWT_SECRET: "secreto-de-prueba-que-no-sirve-para-nada-1234567890",
+    ADMIN_PASSWORD: "clave-de-prueba-123",
+  },
+});
+
+/** Pide una ruta al API. */
+function pedir(ruta: string, token?: string): Promise<Response> {
+  const cabeceras: Record<string, string> = {};
+  if (token) cabeceras["authorization"] = `Bearer ${token}`;
+  return api.router.fetch(new Request(`http://127.0.0.1${ruta}`, { headers: cabeceras }));
+}
+
+Deno.test("el API se arma, siembra y responde", async () => {
+  // antes de sembrar, el servicio todavía no está listo
+  const antesDeSembrar = await pedir("/api/salud/listo");
+  assertEquals(antesDeSembrar.status, 503);
+
+  await api.seed();
+
+  const info = await pedir("/api/info");
+  assertEquals(info.status, 200);
+  const cuerpo = await info.json() as { app: { nombre: string; prefijo: string }; plugins: string[] };
+  assertEquals(cuerpo.app.nombre, "App de prueba");
+  assertEquals(cuerpo.app.prefijo, "prueba");
+  for (const plugin of ["auth", "permisos", "tiquetes", "mensajes", "archivos", "notificaciones", "urls", "errores"]) {
+    assert(cuerpo.plugins.includes(plugin), `falta el plugin ${plugin}`);
+  }
+
+  const salud = await pedir("/api/salud");
+  assertEquals(salud.status, 200);
+  const estado = await salud.json() as { ok: boolean; listo: boolean; uptimeSeg: number };
+  assertEquals(estado.ok, true);
+  assertEquals(estado.listo, true);
+  assert(estado.uptimeSeg >= 0);
+
+  const listo = await pedir("/api/salud/listo");
+  assertEquals(listo.status, 200);
+});
+
+Deno.test("la extensión de la app registra su ruta, su regla y su entidad", async () => {
+  // la ruta de negocio de la app
+  const ruta = await pedir("/api/cosas/hola");
+  assertEquals(ruta.status, 200);
+  assertEquals(await ruta.json(), { hola: "mundo" });
+
+  // la entidad de la app (el CRUD de DER)
+  const listado = await pedir("/api/cosas");
+  assert(listado.status === 200 || listado.status === 401, `estado raro: ${listado.status}`);
+
+  // las reglas: con sesión
+  const login = await api.router.fetch(
+    new Request("http://127.0.0.1/api/usuarios/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ usuario: "root", password: "clave-de-prueba-123" }),
+    }),
+  );
+  assertEquals(login.status, 200, "el administrador no pudo entrar");
+  const sesion = await login.json() as { token: string };
+  assert(sesion.token.length > 10);
+
+  const reglas = await pedir("/api/reglas", sesion.token);
+  assertEquals(reglas.status, 200);
+  const cuerpo = await reglas.json() as { reglas: { nombre: string }[] };
+  assertEquals(cuerpo.reglas.length, 1);
+  assertEquals(cuerpo.reglas[0]?.nombre, "cosas.todas");
+
+  // las reglas: sin sesión, la puerta responde 401
+  const sinSesion = await pedir("/api/reglas");
+  assertEquals(sinSesion.status, 401);
+});
+
+Deno.test("una tarea de la app que falla no tumba el worker", async () => {
+  assert(api.supervisor.nombres.includes("app:rota"), "la tarea de la app no está registrada");
+  await api.supervisor.ejecutar("app:rota");
+  const estado = api.supervisor.estado().find((t) => t.nombre === "app:rota");
+  assertEquals(estado?.fallos, 1);
+  assertEquals(estado?.ultimoOk, false);
+});
+
+Deno.test("limpieza: la carpeta temporal de la prueba se borra", async () => {
+  await Deno.remove(base, { recursive: true });
+});

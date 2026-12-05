@@ -1,0 +1,158 @@
+---
+title: AGENTS.md — Cerebro de agentes para muestralo-api
+tags: [muestralo-api, agents]
+aliases: [AGENTS, agents]
+---
+
+# AGENTS.md — Cerebro de agentes para `muestralo-api`
+
+> **Lee este archivo ANTES de tocar nada.** Es la BASE del backend de las apps de la familia Muéstralo: aquí vive lo que
+> es **igual en todas**. Lo que es de **una app concreta** no entra aquí, ni por un ejemplo, ni por un «es que solo es
+> un texto».
+>
+> El plan que manda: `muestralo-full/specs/PLAN-REORGANIZACION.md` (si algo de aquí choca con él, gana él).
+
+## 1. Qué es este repo
+
+|             |                                                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------------------------------- |
+| Qué         | La base privada del backend: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión. |
+| Para quién  | Las APIs privadas de cada app (`muestralo-<prefijo>-api`), que la extienden.                                         |
+| Dónde       | `D:/VPS/transversales/muestralo-api` (VPS) y su equivalente en el PC.                                                |
+| Visibilidad | **Privado**. Aun así: sin secretos y sin datos de clientes.                                                          |
+
+## 2. Las reglas que no se rompen
+
+### 2.1 Aquí no entra lógica de negocio
+
+Si algo nombra una app, una industria, un producto, un precio, un texto de marketing o un flujo de una empresa concreta,
+**no va aquí**. Va en la API privada de esa app (su `extension.ts`), y si esa app todavía no existe, se anota en
+`muestralo-full/specs/PENDIENTES-NEGOCIO.md` del meta repo.
+
+La prueba es la del gate: el `grep` de nombres de apps concretas (el del encargo `mf-02-api` y el del plan) tiene que
+salir vacío en este repo. Si alguna vez hace falta un ejemplo, va marcado como tal en `agents/specs/limites.md` y con la
+marca visible en la línea.
+
+**La excepción, y es una sola**: `agents/raices/<slug>/` — la **raíz de cada app**: la carpeta que el bot de WhatsApp
+monta en solo lectura para que el agente de esa app sepa quién es, qué vende y cómo se le pregunta. Cada raíz es de
+**una** app y lo dice (el slug es el nombre de la carpeta). El resto del repo (`src/`, `agents/specs/`,
+`agents/runbooks/`) sigue siendo genérico: una raíz no es lógica de negocio de la base, es el **contexto del agente**
+de esa app, y vive aislada en su carpeta.
+
+### 2.2 Lo transversal sí entra, pero con el pelo corto
+
+Un plugin de DER entra en la base si lo usan **más de una** app y es **igual en todas**. Si solo lo usa una, vive en esa
+app.
+
+### 2.3 Secretos y datos
+
+- Los secretos: entorno o `root/secrets.json` de la app. **Nunca** en el repo, ni en un `.md`, ni en el log.
+- Los datos de clientes: solo en `root/db/` de la app.
+- El log dice **qué** falta, nunca su valor.
+
+### 2.4 El servicio no se cae
+
+- Ninguna variable opcional puede impedir el arranque: si falta, se genera un valor efímero o se deja la función fuera,
+  y se avisa.
+- Ninguna tarea puede tumbar el proceso: el supervisor aísla los errores.
+- La salud (`/api/salud`, `/api/salud/listo`) es pública y no dice nada del negocio.
+
+### 2.5 El gate
+
+```bash
+deno task check     # tipos (la base y las raíces)
+deno task test      # humo (sin red, SQLite en memoria) + las pruebas de las raíces
+deno task pin:der   # el SHA de DER es el MISMO en todos los deno.json del repo
+deno task test:all  # check + lint + test + pin:der
+```
+
+Los dos en verde antes de decir que está. Si una prueba se rompe por un cambio de estructura, se **borra** (no se adapta
+una a una) y se siembran solo las pruebas mínimas del encargo.
+
+### 2.6 El proceso
+
+- **WIP antes de tocar**: se reclama en el WIP compartido (`wip_reclamar`) y se cierra con la prueba.
+- **MD obligatorio**: lo que se aprenda se escribe en el `.md` que corresponda, **en el mismo commit**.
+- **No se toca `/opt` ni los servicios en producción**: el corte lo hace el orquestador. `deploy/systemd/instalar.sh`
+  existe, pero sin `--instalar` no hace nada.
+- **Un commit, un autor**: nunca un trailer `Co-Authored-By:`.
+
+## 3. Mapa del repo
+
+| Documento                                              | Qué responde                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------- |
+| [`README.md`](README.md)                               | Cómo se usa la base (archivo de app, extensión, worker, despliegue). |
+| [`agents/README.md`](agents/README.md)                 | Qué hay en `agents/`: el material de los agentes y las raíces.        |
+| [`agents/specs/root.md`](agents/specs/root.md)         | La convención `root/` (dónde vive cada cosa de la app).              |
+| [`agents/specs/extension.md`](agents/specs/extension.md) | El punto de extensión (qué puede registrar una app).                 |
+| [`agents/specs/worker.md`](agents/specs/worker.md)       | El worker: salud, tareas y reinicio automático.                      |
+| [`agents/specs/limites.md`](agents/specs/limites.md)     | Qué NO trae la base, y de dónde salió lo que sí trae.                |
+| [`agents/specs/raiz-de-app.md`](agents/specs/raiz-de-app.md) | La raíz de una app: qué ficheros la forman y qué espera el bot.    |
+| [`agents/runbooks/base-api-privada-app.md`](agents/runbooks/base-api-privada-app.md) | Crear la API privada de una app sobre esta base. |
+| [`agents/runbooks/raiz-de-app-para-el-bot.md`](agents/runbooks/raiz-de-app-para-el-bot.md) | Montar y refrescar la raíz en el bot. |
+
+## 4. El DER se consume por CDN con SHA fijo
+
+`deno.json` fija el SHA de DER y el del kit `iswc`. **Nunca** `@main`, nunca una etiqueta: un SHA es una decisión, no un
+efecto secundario. Al subir de SHA se cambian los dos a la vez y se vuelve a pasar el gate.
+
+Cada **raíz** (`agents/raices/<slug>/`) lleva su propio `deno.json`: el bot monta la raíz sola y usa su config para
+saber con qué runtime correr sus herramientas (si hay `deno.json`, Deno). Por eso el SHA aparece en más de un
+fichero: el gate `deno task pin:der` comprueba que **todos** los `deno.json` del repo declaren el mismo SHA de 40
+hex. Un SHA distinto en una raíz = rojo.
+
+Si el gate falla por una descarga, no es un fallo del código: mira la red antes de tocar nada.
+
+## 5. Un proceso, una app
+
+El registro de seguridad de DER es global por proceso. Si en el mismo proceso se arman dos APIs, el segundo hereda las
+puertas del primero y sus sesiones no se reconocen. Por eso cada app tiene su propio proceso (y su unidad systemd). No
+lo intentes arreglar en la base: es la forma de DER.
+
+## 6. La raíz de cada app
+
+Cada app que habla por WhatsApp tiene una **raíz**: la carpeta con sus reglas de conversación, sus datos y sus
+herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el agente dentro de ella.
+
+- Vive en **este repo**: `agents/raices/<slug>/`. Antes era un repo aparte (`riogo24-raiz`, hoy `zz-vacio-riogo24-raiz`:
+  **apartado**, no borrado): una
+  app concreta no necesita su propio repo, y el bot la monta igual.
+- Cada raíz es **autónoma** (el bot la copia sola: `AGENTS.md`, `herramientas/`, `datos/`, `deno.json`).
+- El contrato con el bot (ficheros, runtime, salida JSON) está en `agents/specs/raiz-de-app.md`; el procedimiento de
+  montaje y refresco, en `agents/runbooks/raiz-de-app-para-el-bot.md`.
+- La raíz **no** escribe en el catálogo: la copia la deja `exportar.mjs` desde la API de la app.
+
+<!-- INICIO ÍNDICE GENERADO POR migrar-agents.mjs -->
+## Runbooks
+
+- [README](agents/runbooks/README.md) — Los procedimientos repetibles de este repo, uno por archivo, con su disparador y su script.
+- [base-api-privada-app](agents/runbooks/base-api-privada-app.md) — Crear la API privada de una app (muestralo-<prefijo>-api) sobre la base muestralo-api, con su archivo de app, su extensión, su root/ y su despliegue que no se cae.
+- [raiz-de-app-para-el-bot](agents/runbooks/raiz-de-app-para-el-bot.md) — Montar, refrescar y desplegar la raiz de una app (la carpeta que el bot de WhatsApp monta en solo lectura): actualizar el catalogo desde la API, precalentar los vectores, apuntar la tabla de raices al sitio nuevo, instalar la copia de solo lectura y comprobar que el bot responde.
+
+## Especificaciones
+
+- [README](agents/specs/README.md) — Las especificaciones de la base muestralo-api: qué hace, qué garantiza y qué contrato cumple.
+- [extension](agents/specs/extension.md) — El contrato que cumple la extension.ts de una API privada de una app para registrar su extensión sobre esta base.
+- [limites](agents/specs/limites.md) — Qué NO trae la base muestralo-api y de dónde sale lo que sí trae: la lógica de la app, sus datos y su raíz.
+- [raiz-de-app](agents/specs/raiz-de-app.md) — Que es la raiz de una app (la carpeta que el bot monta para el agente de WhatsApp), que ficheros la forman, como declara su runtime, que salida JSON espera el bot y donde vive.
+- [root](agents/specs/root.md) — La convención root/: dónde vive cada cosa de una app (datos, contexto, scripts, runbooks y agentes) y qué se monta en el bot.
+- [worker](agents/specs/worker.md) — El worker de la base: salud, tareas y reinicio automático, y cómo garantiza que el servicio no se caiga.
+
+## Herramientas y scripts
+
+- [README](agents/README.md) — Qué hay en agents/: las specs (el QUÉ), los runbooks (el CÓMO), los scripts de los agentes y las raíces de cada app.
+- [AGENTS](agents/raices/riogo24/AGENTS.md) — La guía del agente de WhatsApp de Rio Go 24: personalidad, reglas de seguridad, runbooks y el formato de la marca de cotización.
+- [README](agents/raices/riogo24/README.md) — Qué es la raíz de Rio Go 24, qué ficheros la forman y cómo el bot de WhatsApp la monta en solo lectura para contextualizar al agente.
+- [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el verificador del pin de DER y los que usan los runbooks de este repo.
+
+## Subproyectos
+
+- [README](deploy/systemd/README.md) — La base no se despliega sola: cada app tiene su propio proceso y su propia unidad systemd, y la instalación no toca los servicios en producción.
+- [010-Que-es](docs/010-General/010-Que-es.md) — Qué es la base muestralo-api, qué resuelve y qué NO trae: la lógica de cada app vive en su API privada.
+- [README](docs/README.md) — El índice de la documentación de muestralo-api: qué es, cómo se usa y dónde está cada cosa.
+
+## Documentación
+
+- [README](README.md) — La base privada del backend de las apps de la familia Muéstralo: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión.
+
+<!-- FIN ÍNDICE GENERADO POR migrar-agents.mjs -->

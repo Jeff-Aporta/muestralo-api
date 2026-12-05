@@ -1,0 +1,25 @@
+# Avisa al VPS en cada push para que haga pull al momento (sin esperar el timer de 30 min).
+# Plantilla única: la instala herramientas/gh-triggers.mjs en cada repo (.github/workflows/avisar-vps.yml).
+# Secretos del repo (los pone gh-triggers.mjs): VPS_SYNC_KEY (llave privada con comando forzado dsh-gh-pull) y VPS_SYNC_HOST.
+name: avisar-vps
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch: {}
+concurrency:
+  group: avisar-vps
+  cancel-in-progress: true
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Pedir pull al VPS
+        env:
+          KEY: ${{ secrets.VPS_SYNC_KEY }}
+          HOST: ${{ secrets.VPS_SYNC_HOST }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$HOST" ]; then echo "sin secretos VPS_SYNC_*: nada que avisar"; exit 0; fi
+          umask 077; printf '%s\n' "$KEY" > k
+          ssh -i k -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=20 "$HOST" "${GITHUB_REPOSITORY#*/}"
+          rm -f k

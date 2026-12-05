@@ -1,0 +1,136 @@
+/**
+ * worker.test.ts — EL WORKER (el que no se cae).
+ *
+ * Pruebas sin red y sin base de datos: solo el reloj y el supervisor de tareas.
+ */
+
+import { assert, assertEquals } from "@std/assert";
+import { Supervisor } from "../src/worker.ts";
+
+/** Un reloj controlable. */
+function reloj(inicial: number): { ahora: () => number; avanzar(ms: number): void } {
+  let t = inicial;
+  return {
+    ahora: () => t,
+    avanzar: (ms: number) => {
+      t += ms;
+    },
+  };
+}
+
+Deno.test("una tarea que falla no tumba el worker", async () => {
+  const supervisor = new Supervisor({
+    tareas: [{
+      nombre: "rota",
+      cron: "*/5 * * * *",
+      handler: () => {
+        throw new Error("esta tarea está rota");
+      },
+    }],
+  });
+  const salida = await supervisor.ejecutar("rota");
+  assertEquals(salida, undefined);
+  const estado = supervisor.estado();
+  assertEquals(estado.length, 1);
+  assertEquals(estado[0]?.fallos, 1);
+  assertEquals(estado[0]?.ultimoOk, false);
+  assertEquals(estado[0]?.ultimoError, "esta tarea está rota");
+});
+
+Deno.test("una tarea que va bien se anota", async () => {
+  const supervisor = new Supervisor({
+    tareas: [{ nombre: "buena", cron: "*/5 * * * *", handler: () => "hecho" }],
+  });
+  assertEquals(await supervisor.ejecutar("buena"), "hecho");
+  const estado = supervisor.estado()[0];
+  assertEquals(estado?.ejecuciones, 1);
+  assertEquals(estado?.fallos, 0);
+  assertEquals(estado?.ultimoOk, true);
+  assertEquals(estado?.ultimoError, null);
+});
+
+Deno.test("el cron dispara la tarea una vez por minuto", async () => {
+  const r = reloj(Date.parse("2026-01-01T10:00:00Z"));
+  let veces = 0;
+  const supervisor = new Supervisor({
+    ahora: r.ahora,
+    tareas: [{
+      nombre: "cada-minuto",
+      cron: "*/1 * * * *",
+      handler: () => {
+        veces++;
+      },
+    }],
+  });
+  await supervisor.revisar();
+  assertEquals(veces, 1);
+  // el mismo minuto: no se repite
+  await supervisor.revisar();
+  assertEquals(veces, 1);
+  // el minuto siguiente: sí
+  r.avanzar(60_000);
+  await supervisor.revisar();
+  assertEquals(veces, 2);
+});
+
+Deno.test("una tarea que no toca su cron no corre", async () => {
+  const r = reloj(Date.parse("2026-01-01T10:00:00Z"));
+  let veces = 0;
+  const supervisor = new Supervisor({
+    ahora: r.ahora,
+    tareas: [{
+      nombre: "a-las-tres",
+      cron: "0 3 * * *",
+      handler: () => {
+        veces++;
+      },
+    }],
+  });
+  await supervisor.revisar();
+  assertEquals(veces, 0);
+});
+
+Deno.test("una tarea lenta no se solapa consigo misma", async () => {
+  let soltar!: () => void;
+  const espera = new Promise<void>((res) => {
+    soltar = res;
+  });
+  const supervisor = new Supervisor({
+    tareas: [{ nombre: "lenta", cron: "*/1 * * * *", handler: () => espera }],
+  });
+  const primera = supervisor.ejecutar("lenta");
+  const segunda = await supervisor.ejecutar("lenta");
+  assertEquals(segunda, undefined);
+  soltar();
+  await primera;
+  assertEquals(supervisor.estado()[0]?.ejecuciones, 1);
+});
+
+Deno.test("el supervisor avisa de las tareas repetidas y de los crones inválidos", () => {
+  assert(
+    (() => {
+      try {
+        new Supervisor({
+          tareas: [{ nombre: "a", cron: "* * * * *", handler: () => undefined }, {
+            nombre: "a",
+            cron: "* * * * *",
+            handler: () => undefined,
+          }],
+        });
+        return false;
+      } catch {
+        return true;
+      }
+    })(),
+  );
+  assert(
+    (() => {
+      try {
+        new Supervisor({ tareas: [{ nombre: "a", cron: "no es cron", handler: () => undefined }] });
+        return false;
+      } catch {
+        return true;
+      }
+    })(),
+  );
+});
