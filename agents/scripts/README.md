@@ -21,6 +21,7 @@ Los **scripts** son las herramientas: escaneos, verificadores y pins. Con `--ayu
 | [create-app.ts](create-app.ts) | El **create-app**: crea una app completa (el contenedor y sus cuatro repos hijos) con sus ficheros base. Script de CDN, determinista, con los pins **quemados** dentro. |
 | [instalar.ts](instalar.ts) | La **instalación**: genera la unidad systemd `muestralo-api@.service` de una app. Script de CDN, determinista, con la plantilla **quemada** dentro. Por defecto **simula**. |
 | [verificar-errores.mjs](verificar-errores.mjs) | La **bandeja por consulta**: abre la base de la app (`root/db/app.sqlite`) en **solo lectura** y dice qué errores hay **pendientes**, agrupados por `huella` (con su `repeticiones`, `tipo`, `severidad`, `ruta`, `titulo` y `fhcre`). No escribe ni borra (borrar es «atendido»). |
+| [verificar-autonomia.mjs](verificar-autonomia.mjs) | El **gate de autonomía** de la app: comprueba las capacidades que declara `agents/autonomia.json` (la salud local, la bandeja de errores, que cada runbook tenga su script y que ninguna tarea periódica dependa de un agente) y escribe un JSON. Sin red: ni HTTP ni SSH. |
 
 ## La bandeja por consulta (los errores de la app)
 

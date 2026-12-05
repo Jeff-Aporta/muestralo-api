@@ -21,7 +21,7 @@
 //
 // CODIGOS: 0 todas las capacidades en verde · 1 algun FALLO · 2 uso malo.
 
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -108,7 +108,9 @@ function referenciasScript(texto) {
   for (let i = 0; i < lineas.length; i++) {
     const l = lineas[i];
     for (const m of l.matchAll(/\]\(([^)\s]+)\)/g)) meter(m[1], i + 1);
-    for (const m of l.matchAll(/[A-Za-z0-9_.@/-]*[A-Za-z0-9_.-]+\.(?:mjs|js|ts|sh|ps1|py|cjs|bat)(?![A-Za-z0-9])/g)) meter(m[0], i + 1);
+    for (const m of l.matchAll(/[A-Za-z0-9_.@/-]*[A-Za-z0-9_.-]+\.(?:mjs|js|ts|sh|ps1|py|cjs|bat)(?![A-Za-z0-9])/g)) {
+      meter(m[0], i + 1);
+    }
   }
   return out;
 }
@@ -130,7 +132,9 @@ const fallo = (id, titulo, motivo, extra = {}) => ({ id, titulo, ok: false, moti
 function comprobarSaludLocal(cap) {
   const ficheros = cap.fichero ? [cap.fichero] : [];
   const faltan = ficheros.filter((f) => !existsSync(join(RAIZ, f)));
-  if (faltan.length) return fallo(cap.id, cap.titulo, `no esta: ${faltan.join(", ")}`, { fichero: join(RAIZ, cap.fichero ?? "") });
+  if (faltan.length) {
+    return fallo(cap.id, cap.titulo, `no esta: ${faltan.join(", ")}`, { fichero: join(RAIZ, cap.fichero ?? "") });
+  }
   return ok(cap.id, cap.titulo, `en pie (${ficheros.join(", ") || "sin fichero declarado"})`);
 }
 
@@ -147,9 +151,14 @@ function comprobarErrores(cap) {
     timeout: 120000,
   });
   if (r.error || r.status !== 0) {
-    return fallo(cap.id, cap.titulo, `${cap.script} termino con codigo ${r.status}: ${recortar(r.stderr ?? r.error?.message)}`, {
-      fichero: ruta,
-    });
+    return fallo(
+      cap.id,
+      cap.titulo,
+      `${cap.script} termino con codigo ${r.status}: ${recortar(r.stderr ?? r.error?.message)}`,
+      {
+        fichero: ruta,
+      },
+    );
   }
   const json = parsearJson(r.stdout);
   if (!json) return fallo(cap.id, cap.titulo, `${cap.script} no devolvio JSON`, { fichero: ruta });
@@ -167,7 +176,9 @@ function comprobarRunbooks(cap, patrones) {
   const carpeta = join(RAIZ, cap.carpeta ?? "agents/runbooks");
   const excluir = new Set(cap.excluir ?? ["README.md", "PLANTILLA.md"]);
   const runbooks = listar(carpeta, (n) => n.endsWith(".md")).filter((f) => !excluir.has(basename(f)));
-  if (!runbooks.length) return fallo(cap.id, cap.titulo, `no hay runbooks en ${cap.carpeta ?? "agents/runbooks"}`, { fichero: carpeta });
+  if (!runbooks.length) {
+    return fallo(cap.id, cap.titulo, `no hay runbooks en ${cap.carpeta ?? "agents/runbooks"}`, { fichero: carpeta });
+  }
   const problemas = [];
   for (const f of runbooks) {
     const texto = leerTexto(f);
@@ -191,11 +202,16 @@ function comprobarRunbooks(cap, patrones) {
   }
   if (!problemas.length) return ok(cap.id, cap.titulo, `${runbooks.length} runbooks, todos con su script`);
   const p = problemas[0];
-  return fallo(cap.id, cap.titulo, `${problemas.length} de ${runbooks.length} runbooks sin script propio: ${p.motivo}`, {
-    fichero: p.fichero,
-    linea: p.linea,
-    detalle: problemas,
-  });
+  return fallo(
+    cap.id,
+    cap.titulo,
+    `${problemas.length} de ${runbooks.length} runbooks sin script propio: ${p.motivo}`,
+    {
+      fichero: p.fichero,
+      linea: p.linea,
+      detalle: problemas,
+    },
+  );
 }
 
 /** Ninguna tarea periodica depende de un agente. */
@@ -207,7 +223,11 @@ function comprobarEscaneo(cap, patrones) {
   }
   const hits = buscarPatrones(ficheros, patrones);
   if (!hits.length) {
-    return ok(cap.id, cap.titulo, `ninguna tarea periodica depende de un agente (${ficheros.length} ficheros revisados)`);
+    return ok(
+      cap.id,
+      cap.titulo,
+      `ninguna tarea periodica depende de un agente (${ficheros.length} ficheros revisados)`,
+    );
   }
   const h = hits[0];
   return fallo(cap.id, cap.titulo, `${hits.length} tarea(s) dependen de un agente: «${h.patron}»`, {

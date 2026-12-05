@@ -39,6 +39,13 @@ quién es, qué vende y cómo se le pregunta (su perfil de asistente, sus datos 
 | [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md) | El turno del admin de una app: salud, bandeja de errores, handoff y dormir. |
 | [`agents/assistant-cli/assistant-app.md`](assistant-cli/assistant-app.md) | El patrón del **perfil de asistente** de una app. |
 
+## La autonomía
+
+| Documento | Qué es |
+|---|---|
+| [`agents/specs/autonomia.md`](agents/specs/autonomia.md) | Qué capacidades de esta base tiene que poder hacer un **script** sin nadie, y cuál ya lo hace. |
+| [`agents/scripts/verificar-autonomia.mjs`](agents/scripts/verificar-autonomia.mjs) | El verificador (Deno, **sin red**): una línea por capacidad y un JSON. |
+
 ## Los comandos
 
 ```bash
