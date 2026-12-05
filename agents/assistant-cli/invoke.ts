@@ -6,7 +6,7 @@
  * ambos deben usar el profile de chat asistnant de dsh pero amarrado a que actue unicamente dentro de la app ien definida
  */
 
-function invoke_wpp(){
+export function invoke_wpp(){
     /**
      * usar el perfil de * usar el perfil de D:\VPS\transversales\muestralo-full\base\muestralo-api\agents\assistant-cli\assistant.md y 
      * concatenarlo con D:\VPS\transversales\muestralo-full\base\muestralo-api\agents\assistant-cli\assistant-wpp.md para poner todas 
@@ -20,7 +20,7 @@ function invoke_wpp(){
 }
 
 // una app de wpp siempre debe ir enlazada a un grupo, desde ahi se le da mantenimiento, nunca debe ir directo por inbox
-function invoke_tg(){
+export function invoke_tg(){
     // similar al de wpp pero adaptado a tg, modelo M3.1 flash, effort low y además si se piden trabajos de dev se pueden encolar 
     // en el sistema dee colas de 4399, para que eventualmente se puedan completar los desarrollos, hacer push y avisar siempre por notificación
 

@@ -203,21 +203,17 @@ Todo lo que un agente necesita para **administrar esta API** y para **atender lo
 | [`agents/specs/`](agents/specs/) | El **QUÉ**: el comportamiento observable y los contratos. |
 | [`agents/runbooks/`](agents/runbooks/) | El **CÓMO**: los encargos repetibles, con pasos numerados y verificación por paso. |
 | [`agents/scripts/`](agents/scripts/) | Las herramientas que ejecutan los agentes (verificadores, pins). |
-| [`agents/raices/`](agents/raices/) | La **raíz de cada app**: la carpeta que el bot de WhatsApp monta en solo lectura. |
+| [`agents/assistant-cli/`](agents/assistant-cli/) | Los **perfiles de asistente**: la personalidad común, las reglas de cada canal y el patrón del perfil de una app. |
 
 ### La raíz de una app
 
-La raíz es lo que el bot (`muestralo-wpp`) monta: las reglas de conversación del agente, sus datos y las herramientas
-que le dejan consultar precios y productos. Antes vivía en un repo aparte (`riogo24-raiz`, hoy `zz-vacio-riogo24-raiz`:
-apartado, no borrado); ahora es
-una unidad más de esta API:
+La **raíz** de una app es la carpeta que el bot (`muestralo-wpp`) monta en solo lectura: las reglas de conversación del
+agente, sus datos y las herramientas que le dejan consultar precios y productos.
 
-| Slug | App | Carpeta |
-| ---- | --- | ------- |
-| `riogo24` | Rio Go 24 S.A.S. (Armenia, Quindío) | [`agents/raices/riogo24/`](agents/raices/riogo24/) |
-
-El contrato con el bot está en [`agents/specs/raiz-de-app.md`](agents/specs/raiz-de-app.md) y el procedimiento para
-montarla y refrescarla, en [`agents/runbooks/raiz-de-app-para-el-bot.md`](agents/runbooks/raiz-de-app-para-el-bot.md).
+**En esta base no hay ninguna raíz**: la raíz es de **una** app y vive en el repo de la API privada de esa app (su
+`root/`). Aquí quedan el **contrato** ([`agents/specs/raiz-de-app.md`](agents/specs/raiz-de-app.md)) y los
+**procedimientos** ([`agents/runbooks/raiz-de-app-para-el-bot.md`](agents/runbooks/raiz-de-app-para-el-bot.md) ·
+[`agents/runbooks/catalogo-de-la-raiz.md`](agents/runbooks/catalogo-de-la-raiz.md)).
 
 ## 11. Licencia
 

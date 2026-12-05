@@ -18,19 +18,23 @@ perfil: dsh-chat-assistant
 > Encargo repetible: dejar la raíz de una app lista para el bot (precio, catálogo y herramientas) y comprobar que
 > el agente contesta con los datos verificados.
 >
-> La raíz vive en **este repo**, en `agents/raices/<slug>/`. El bot la monta en solo lectura.
+> La raíz vive en el **repo de la API privada de la app** (su `root/`), no en la base: la base guarda el contrato y
+> este procedimiento, no los datos ni las herramientas de ninguna app. El bot la monta en solo lectura.
+>
+> Lo que el agente hace con el catálogo (exportar, calentar, buscar, cotizar) está en
+> [`catalogo-de-la-raiz.md`](catalogo-de-la-raiz.md).
 
 ## Rutas por equipo
 
 | Qué | PC | VPS |
 |---|---|---|
-| Este repo (la API, con las raíces) | `D:/VPS/transversales/muestralo-api` | `/root/work/transversales/muestralo-api` |
-| La raíz de la app | `D:/VPS/transversales/muestralo-api/agents/raices/<slug>` | lo mismo (el repo se despliega) |
+| Este repo (la API, la base) | `D:/VPS/transversales/muestralo-api` | `/root/work/transversales/muestralo-api` |
+| La raíz de la app | `<repo de la API privada de la app>/root` | lo mismo (el repo se despliega) |
 | El repo del bot | `D:/VPS/transversales/whatsapp-bot` | `/opt/muestralo-wpp` |
 | Copia de solo lectura (la que usa el bot) | — | `/var/lib/wa-dsh/raices/<slug>` |
 | Tabla de raíces | `datos/raices.json` del bot | `/var/lib/whatsapp-bot/raices.json` |
 | Variables del bot | `env/local.env` | `/etc/whatsapp-bot/whatsapp.env` (se lee, no se copia) |
-| API de la app (de donde sale el catálogo) | `http://127.0.0.1:8431/api` | la misma (el CRM) |
+| API de la app (de donde sale el catálogo) | `http://127.0.0.1:8431/api` | la misma |
 | Embebedor (vectores por significado) | `http://127.0.0.1:8087/embeber` | la misma |
 
 ## Reglas que no se rompen
@@ -51,19 +55,19 @@ cd D:/VPS/transversales/muestralo-api
 deno task test:all
 ```
 
-**Verifica:** `check`, `lint`, `test` y `pin:der` en verde; el test de la raíz corre también.
+**Verifica:** `check`, `lint`, `test` y `pin:der` en verde.
 
 **Si falla:** se para. No se despliega con el gate en rojo.
 
 ### 2. Actualizar el catálogo (la copia que lee la raíz)
 
-La copia vive en la raíz (`datos/catalogo.sqlite`) y la deja `exportar.mjs` desde la API de la app.
+La copia vive en la raíz (`datos/catalogo.sqlite`) y la deja la herramienta de exportación desde la API de la app.
 
 ```bash
-deno task exportar            # usa WA_CRM_API (o http://127.0.0.1:8431/api) y el token del entorno
+deno run -A <ruta-de-la-raiz>/herramientas/exportar.ts   # usa WA_CRM_API (o http://127.0.0.1:8431/api) y el token del entorno
 ```
 
-**Verifica:** `datos/catalogo.sqlite` cambia de fecha y `deno task buscar --categorias` lista las categorías del
+**Verifica:** `datos/catalogo.sqlite` cambia de fecha y la herramienta de búsqueda lista las categorías del
 menú.
 
 **Si falla:** se comprueba `WA_CRM_API` y `WA_CRM_TOKEN` (el token va en el entorno, nunca en la raíz) y que la API
@@ -76,7 +80,7 @@ Con el embebedor local, el primer mensaje de un cliente tardaría un par de minu
 idioma. Se calcula antes.
 
 ```bash
-deno task calentar            # deja datos/catalogo-vectores.json al día (no se versiona)
+deno run -A <ruta-de-la-raiz>/herramientas/calentar.ts   # deja datos/catalogo-vectores.json al día (no se versiona)
 ```
 
 **Verifica:** el archivo `datos/catalogo-vectores.json` existe en la raíz (o el instalador del bot lo calcula al
@@ -91,7 +95,7 @@ El bot solo monta lo que dice su tabla (`WA_RAICES`). La raíz vive en la API, a
 ```bash
 # en el repo del bot: el instalador copia cada raíz en solo lectura a /var/lib/wa-dsh/raices/<slug>
 cd D:/VPS/transversales/whatsapp-bot
-RAICES="riogo24=/opt/muestralo-api/agents/raices/riogo24" bash infra/instalar-dsh-publico.sh
+RAICES="<slug>=<ruta-de-la-raiz>" bash infra/instalar-dsh-publico.sh
 ```
 
 **Verifica:** `/var/lib/wa-dsh/raices/<slug>/AGENTS.md` existe y la tabla `/var/lib/whatsapp-bot/raices.json`
@@ -116,8 +120,10 @@ catálogo (paso 2) o el runtime de la raíz (paso 1).
 
 ### 6. Commit, push y aviso al VPS
 
+La raíz es de la app: el commit va en el **repo de la API privada de la app**, no en la base.
+
 ```bash
-git add agents/ && git commit -m "raiz: <que cambio>" && git push
+cd <repo-de-la-api-de-la-app> && git add root/ && git commit -m "raiz: <que cambio>" && git push
 gh run list -w avisar-vps.yml -R Jeff-Aporta/muestralo-api -L 3
 ```
 
@@ -128,7 +134,7 @@ gh run list -w avisar-vps.yml -R Jeff-Aporta/muestralo-api -L 3
 | Síntoma | Causa | Qué hacer |
 |---|---|---|
 | El bot no ve la raíz | la tabla `WA_RAICES` no apunta a la carpeta de la API | corregir la tabla y reinstalar las raíces (paso 4) |
-| `herramientas/turno.mjs` no corre | la raíz no declara su runtime | la raíz tiene `deno.json`; si no, sus herramientas son de Node |
+| la herramienta de turno no corre | la raíz no declara su runtime | la raíz tiene `deno.json`; si no, sus herramientas son de Node |
 | El catálogo sale viejo | el paso 2 no pudo hablar con la API | revisar `WA_CRM_API`/`WA_CRM_TOKEN`; la raíz sigue con la copia anterior |
 | El pin de DER falla | hay dos SHA distintos | `deno task pin:der` dice cuáles; se deja **un** SHA en todos los `deno.json` |
 | El bot inventa cantidades | el modelo no vio los datos verificados | el paso 5 debe traer el bloque de datos verificados; si no, se revisa el runtime |

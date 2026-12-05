@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // verificar-pin-der.mjs — EL PIN DE DER ES EL MISMO EN TODO EL REPO (gate de la raiz de cada app).
 //
-// POR QUE: la raiz de cada app (agents/raices/<slug>/) es una UNIDAD AUTONOMA que el bot monta en solo lectura y
+// POR QUE: la raiz de cada app es una UNIDAD AUTONOMA que el bot monta en solo lectura y
 // ejecuta con el runtime que DECLARA la raiz (si tiene deno.json, la corre con Deno: consume DER por CDN con SHA
 // fijo). Eso obliga a que cada raiz lleve su propio deno.json con el import map de DER... y entonces el SHA
 // aparece en dos sitios. Este gate es el que garantiza que los dos digan LO MISMO.

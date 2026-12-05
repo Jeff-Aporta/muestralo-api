@@ -7,10 +7,6 @@ root/
 *.db
 *.db-*
 
-# EXCEPCIÓN: la copia del catálogo de cada raíz sí se versiona (el bot monta la raíz sola y
-# necesita los precios: la deja `herramientas/exportar.mjs` desde la API de la app).
-!agents/raices/*/datos/catalogo.sqlite
-
 # Secretos.
 secrets.json
 .env

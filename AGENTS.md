@@ -33,11 +33,12 @@ La prueba es la del gate: el `grep` de nombres de apps concretas (el del encargo
 salir vacío en este repo. Si alguna vez hace falta un ejemplo, va marcado como tal en `agents/specs/limites.md` y con la
 marca visible en la línea.
 
-**La excepción, y es una sola**: `agents/raices/<slug>/` — la **raíz de cada app**: la carpeta que el bot de WhatsApp
-monta en solo lectura para que el agente de esa app sepa quién es, qué vende y cómo se le pregunta. Cada raíz es de
-**una** app y lo dice (el slug es el nombre de la carpeta). El resto del repo (`src/`, `agents/specs/`,
-`agents/runbooks/`) sigue siendo genérico: una raíz no es lógica de negocio de la base, es el **contexto del agente**
-de esa app, y vive aislada en su carpeta.
+**La excepción, y es una sola**: la **raíz de cada app** — la carpeta que el bot de WhatsApp monta en solo lectura para
+que el agente de esa app sepa quién es, qué vende y cómo se le pregunta. Cada raíz es de **una** app y lo dice (el slug
+es el nombre de la carpeta). **En esta base no hay ninguna**: la raíz vive en el repo de la API privada de esa app (su
+`root/`); aquí solo quedan el **contrato** (`agents/specs/raiz-de-app.md`) y los **procedimientos**
+(`agents/runbooks/`). El resto del repo (`src/`, `agents/specs/`, `agents/runbooks/`) es genérico: una raíz no es
+lógica de negocio de la base, es el **contexto del agente** de esa app.
 
 ### 2.2 Lo transversal sí entra, pero con el pelo corto
 
@@ -60,8 +61,8 @@ app.
 ### 2.5 El gate
 
 ```bash
-deno task check     # tipos (la base y las raíces)
-deno task test      # humo (sin red, SQLite en memoria) + las pruebas de las raíces
+deno task check     # tipos (la base)
+deno task test      # humo (sin red, SQLite en memoria)
 deno task pin:der   # el SHA de DER es el MISMO en todos los deno.json del repo
 deno task test:all  # check + lint + test + pin:der
 ```
@@ -82,21 +83,23 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 | Documento                                              | Qué responde                                                         |
 | ------------------------------------------------------ | -------------------------------------------------------------------- |
 | [`README.md`](README.md)                               | Cómo se usa la base (archivo de app, extensión, worker, despliegue). |
-| [`agents/README.md`](agents/README.md)                 | Qué hay en `agents/`: el material de los agentes y las raíces.        |
+| [`agents/README.md`](agents/README.md)                 | Qué hay en `agents/`: el material de los agentes y los perfiles.      |
 | [`agents/specs/root.md`](agents/specs/root.md)         | La convención `root/` (dónde vive cada cosa de la app).              |
 | [`agents/specs/extension.md`](agents/specs/extension.md) | El punto de extensión (qué puede registrar una app).                 |
 | [`agents/specs/worker.md`](agents/specs/worker.md)       | El worker: salud, tareas y reinicio automático.                      |
 | [`agents/specs/limites.md`](agents/specs/limites.md)     | Qué NO trae la base, y de dónde salió lo que sí trae.                |
 | [`agents/specs/raiz-de-app.md`](agents/specs/raiz-de-app.md) | La raíz de una app: qué ficheros la forman y qué espera el bot.    |
+| [`agents/assistant-cli/assistant-app.md`](agents/assistant-cli/assistant-app.md) | El patrón del perfil de asistente de una app. |
 | [`agents/runbooks/base-api-privada-app.md`](agents/runbooks/base-api-privada-app.md) | Crear la API privada de una app sobre esta base. |
 | [`agents/runbooks/raiz-de-app-para-el-bot.md`](agents/runbooks/raiz-de-app-para-el-bot.md) | Montar y refrescar la raíz en el bot. |
+| [`agents/runbooks/catalogo-de-la-raiz.md`](agents/runbooks/catalogo-de-la-raiz.md) | El catálogo de la raíz: exportar, calentar, buscar y cotizar. |
 
 ## 4. El DER se consume por CDN con SHA fijo
 
 `deno.json` fija el SHA de DER y el del kit `iswc`. **Nunca** `@main`, nunca una etiqueta: un SHA es una decisión, no un
 efecto secundario. Al subir de SHA se cambian los dos a la vez y se vuelve a pasar el gate.
 
-Cada **raíz** (`agents/raices/<slug>/`) lleva su propio `deno.json`: el bot monta la raíz sola y usa su config para
+Cada **raíz** (la carpeta de una app) lleva su propio `deno.json`: el bot monta la raíz sola y usa su config para
 saber con qué runtime correr sus herramientas (si hay `deno.json`, Deno). Por eso el SHA aparece en más de un
 fichero: el gate `deno task pin:der` comprueba que **todos** los `deno.json` del repo declaren el mismo SHA de 40
 hex. Un SHA distinto en una raíz = rojo.
@@ -114,19 +117,23 @@ lo intentes arreglar en la base: es la forma de DER.
 Cada app que habla por WhatsApp tiene una **raíz**: la carpeta con sus reglas de conversación, sus datos y sus
 herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el agente dentro de ella.
 
-- Vive en **este repo**: `agents/raices/<slug>/`. Antes era un repo aparte (`riogo24-raiz`, hoy `zz-vacio-riogo24-raiz`:
-  **apartado**, no borrado): una
-  app concreta no necesita su propio repo, y el bot la monta igual.
+- Vive en el **repo de la API privada de esa app** (su `root/`), **no en la base**: una app concreta no necesita su
+  propio repo y su raíz tampoco está en la base. Aquí solo están el contrato y los procedimientos.
 - Cada raíz es **autónoma** (el bot la copia sola: `AGENTS.md`, `herramientas/`, `datos/`, `deno.json`).
 - El contrato con el bot (ficheros, runtime, salida JSON) está en `agents/specs/raiz-de-app.md`; el procedimiento de
-  montaje y refresco, en `agents/runbooks/raiz-de-app-para-el-bot.md`.
-- La raíz **no** escribe en el catálogo: la copia la deja `exportar.mjs` desde la API de la app.
+  montaje y refresco, en `agents/runbooks/raiz-de-app-para-el-bot.md`; lo que el agente hace con el catálogo, en
+  `agents/runbooks/catalogo-de-la-raiz.md`; el patrón del perfil de asistente, en
+  `agents/assistant-cli/assistant-app.md`.
+- Las herramientas de una raíz son **TypeScript** y se apoyan en los **controllers de DER del servidor** (el punto de
+  acceso único es `src/index.ts`): en `agents/` no hay código suelto.
+- La raíz **no** escribe en el catálogo: la copia la deja la herramienta de exportación desde la API de la app.
 
 <!-- INICIO ÍNDICE GENERADO POR migrar-agents.mjs -->
 ## Runbooks
 
 - [README](agents/runbooks/README.md) — Los procedimientos repetibles de este repo, uno por archivo, con su disparador y su script.
 - [base-api-privada-app](agents/runbooks/base-api-privada-app.md) — Crear la API privada de una app (muestralo-<prefijo>-api) sobre la base muestralo-api, con su archivo de app, su extensión, su root/ y su despliegue que no se cae.
+- [catalogo-de-la-raiz](agents/runbooks/catalogo-de-la-raiz.md) — El catalogo de una app en la raiz que monta el bot: exportarlo desde la API, leerlo con los controllers de DER en solo lectura, Preheat los vectores y cotizar un pedido sin que el modelo calcule nada.
 - [raiz-de-app-para-el-bot](agents/runbooks/raiz-de-app-para-el-bot.md) — Montar, refrescar y desplegar la raiz de una app (la carpeta que el bot de WhatsApp monta en solo lectura): actualizar el catalogo desde la API, precalentar los vectores, apuntar la tabla de raices al sitio nuevo, instalar la copia de solo lectura y comprobar que el bot responde.
 
 ## Especificaciones
@@ -140,9 +147,13 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 
 ## Herramientas y scripts
 
-- [README](agents/README.md) — Qué hay en agents/: las specs (el QUÉ), los runbooks (el CÓMO), los scripts de los agentes y las raíces de cada app.
-- [AGENTS](agents/raices/riogo24/AGENTS.md) — La guía del agente de WhatsApp de Rio Go 24: personalidad, reglas de seguridad, runbooks y el formato de la marca de cotización.
-- [README](agents/raices/riogo24/README.md) — Qué es la raíz de Rio Go 24, qué ficheros la forman y cómo el bot de WhatsApp la monta en solo lectura para contextualizar al agente.
+- [README](agents/README.md) — Qué hay en agents/: las specs (el QUÉ), los runbooks (el CÓMO), los scripts de los agentes y los perfiles de asistente.
+- [assistant-app](agents/assistant-cli/assistant-app.md) — Qué es el perfil de asistente de una app (el AGENTS.md que el bot monta en su raíz), qué reglas tiene y dónde vive.
+- [assistant-tg](agents/assistant-cli/assistant-tg.md) — reglas del asistente de wpp, lo que puede y no puede hacer en general para las apis, aqui deben estar enlazados los runbooks de lo que el agente puede usar
+- [assistant-wpp](agents/assistant-cli/assistant-wpp.md) — reglas del asistente de wpp, lo que puede y no puede hacer para las apis, aqui deben estar enlazados los runbooks de lo que el agente puede usar
+- [assistant](agents/assistant-cli/assistant.md) — reglas generales de la personalidad de los asistentes, lo que envuelva tanto al de wpp y el de tg, lo que sea compartido entre ambos para no repetir
+- [](agents/assistant-cli/storage/files/recive/.md) — aqui debe ir bien organizado y folderizado los archivos que se reciban, como imagenes, pdf, audios y demás, todo bien nombrado como
+- [](agents/assistant-cli/storage/files/to-send/.md) — aqui deben ir los archivos en general que se van a mandar a los usuarios, como los que son los menus o catalogos en pdf, imagenes promocionales y cosas generale
 - [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el verificador del pin de DER y los que usan los runbooks de este repo.
 
 ## Subproyectos
