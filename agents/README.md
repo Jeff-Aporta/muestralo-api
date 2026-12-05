@@ -32,6 +32,7 @@ quién es, qué vende y cómo se le pregunta (su perfil de asistente, sus datos 
 | [`agents/specs/raiz-de-app.md`](agents/specs/raiz-de-app.md) | El contrato: qué ficheros forman una raíz, qué JSON espera el bot, cómo declara su runtime. |
 | [`agents/runbooks/raiz-de-app-para-el-bot.md`](agents/runbooks/raiz-de-app-para-el-bot.md) | Montar, refrescar y desplegar la raíz en el bot. |
 | [`agents/runbooks/catalogo-de-la-raiz.md`](agents/runbooks/catalogo-de-la-raiz.md) | El catálogo de la raíz: exportarlo, calentar los vectores, buscar y cotizar. |
+| [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md) | El turno del admin de una app: salud, bandeja de errores, handoff y dormir. |
 | [`agents/assistant-cli/assistant-app.md`](assistant-cli/assistant-app.md) | El patrón del **perfil de asistente** de una app. |
 
 ## Los comandos

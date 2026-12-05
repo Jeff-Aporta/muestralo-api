@@ -15,6 +15,7 @@
 
 import { construirApi } from "./src/api.ts";
 import { cargarApp, carpetaDeApp, configModoBase, hayArchivoDeApp } from "./src/config.ts";
+import { falloDeSistema, registrarFallo } from "./src/errores.ts";
 import type { AppCargada } from "./src/schemas.ts";
 import { arrancarLatido, crearNotificador } from "./src/servicio.ts";
 
@@ -40,22 +41,33 @@ async function principal(): Promise<void> {
   const pararLatido = arrancarLatido(20, notificador.avisar);
 
   // Una promesa suelta sin capturar se anota (y Deno termina el proceso: systemd lo vuelve a levantar).
+  // Además queda en la tabla de errores: el fallo no se pierde en silencio (la bandeja no invoca a nadie).
   globalThis.addEventListener("unhandledrejection", (e: PromiseRejectionEvent) => {
+    const mensaje = e.reason instanceof Error ? e.reason.message : String(e.reason);
     console.error(JSON.stringify({
       evento: "promesa_sin_capturar",
       app: app.config.prefijo,
-      mensaje: e.reason instanceof Error ? e.reason.message : String(e.reason),
+      mensaje,
     }));
+    void registrarFallo(
+      api.plugins,
+      falloDeSistema("proceso", mensaje, app.config.prefijo, { ruta: "promesa_sin_capturar" }),
+    );
   });
   globalThis.addEventListener(
     "error",
     ((e: Event) => {
       const error = (e as ErrorEvent).error;
+      const mensaje = error instanceof Error ? error.message : String(error);
       console.error(JSON.stringify({
         evento: "excepcion_sin_capturar",
         app: app.config.prefijo,
-        mensaje: error instanceof Error ? error.message : String(error),
+        mensaje,
       }));
+      void registrarFallo(
+        api.plugins,
+        falloDeSistema("proceso", mensaje, app.config.prefijo, { ruta: "excepcion_sin_capturar" }),
+      );
     }) as EventListener,
   );
 

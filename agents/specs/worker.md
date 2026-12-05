@@ -51,7 +51,7 @@ La carga de `salud`:
 
 | #      | Regla                                                                                                                                                                                                   |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `T-01` | Una tarea que lanza **no** tumba el proceso: el error se anota (`fallos`, `ultimoError`), se avisa por log y se sigue.                                                                                  |
+| `T-01` | Una tarea que lanza **no** tumba el proceso: el error se anota (`fallos`, `ultimoError`), se avisa por log y se sigue. Además, el fallo queda en la **bandeja de errores** (la tabla `ops_errores`), que se llena sola y no invoca a nadie. |
 | `T-02` | Una tarea que sigue viva **no** se solapa consigo misma: la nueva se salta y se avisa.                                                                                                                  |
 | `T-03` | El cron es de 5 campos en **UTC** (el de DER: `*`, número, lista `a,b`, rango `a-b`, paso `a-b/n`; día de la semana 0–6 con domingo = 0).                                                               |
 | `T-04` | Una tarea se corre **una vez por minuto**, como máximo.                                                                                                                                                 |

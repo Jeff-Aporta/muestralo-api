@@ -172,6 +172,18 @@ que **no** está aquí (catálogos, textos, precios, flujos de negocio) está en
 Los **transversales** (los que usan más de una app y son iguales en todas: hoy, el canal de WhatsApp) viven en
 `muestralo-api-utils`, se **consumen** con su SHA quemado y la app los pide por su clave (`transversales`).
 
+### La bandeja: los errores se acumulan solos
+
+La tabla `ops_errores` (la del plugin `errores` de DER) **se llena sola**: el `onError` del router es el del plugin
+(`onErrorRegistrando`), así que cada fallo ≥ 500 del server deja su fila con su `huella` y su contador de `repeticiones`;
+las tareas que fallan y las promesas sin capturar también dejan la suya (ver [`src/errores.ts`](src/errores.ts)). Los
+4xx no entran (son de quien llama).
+
+Y la bandeja **no invoca a nadie**: en esta base no hay triggers ni lanzadores de admins. La consulta es de quien
+vigila, y tiene dos formas: por el controller del servidor (`GET /api/errores/cola`, con sesión) o con el script de
+solo lectura ([`agents/scripts/verificar-errores.mjs`](agents/scripts/verificar-errores.mjs)). El turno de quien la
+consulta está en [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md).
+
 ## 5. El worker
 
 - Corre las tareas de la base (`salud:latido`, `archivos:purgar-vencidos`, la purga de errores atendidos) y las que
@@ -192,6 +204,13 @@ deno task ejemplo   # el ejemplo real: arranca la app y llama a un controller po
 deno task pin:der   # el SHA de DER es el MISMO en todos los deno.json del repo
 deno task test:all  # check + lint + test + pin:der
 ```
+
+> **El lock y el BOM de DER**: el fichero de DER `src/03-plugins/ops-errores/index.ts` lleva BOM (los tres bytes de
+> orden de marcas al principio del fichero). Deno **escribe** en `deno.lock` el hash de ese URL **sin** el BOM, pero lo
+> **verifica** **con** el BOM: por eso `deno task test` se caía con «Integrity check failed for remote specifier». El
+> `deno.lock` de este repo lleva ese hash **con** el BOM (el que verifica). Si alguien regenera el lock entero, ese
+> hash hay que volver a ponerlo con el BOM (`sha256sum` del fichero servido por el CDN), o el `deno task test` se cae
+> otra vez.
 
 ### Crear una app (script de CDN)
 

@@ -29,6 +29,7 @@ import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/databa
 import type { Router } from "@Jeff-Aporta/DER/src/02-controllers/server/router.ts";
 import type { ExtraRouteInput, ServerCtx, ServerPlugin, ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/controller.ts";
+import type { FalloRegistrable } from "@Jeff-Aporta/DER/src/03-plugins/ops-errores/schemas.ts";
 import type { Monitor, Supervisor } from "./servicio.ts";
 
 // ===================================================================================== app (el archivo de app)
@@ -200,6 +201,16 @@ export type PluginsBase = {
  * Cada plugin lleva su definición (tipos + JSON) y sus controllers: eso es lo que el index expone.
  */
 export type PluginsMontados = PluginsBase & { [nombre: string]: ServerPlugin };
+
+/**
+ * El plugin de errores: el que TIENE la tabla (`ops_errores`) y el que REGISTRA los fallos.
+ *
+ * La tabla no es de la base: es de DER (el plugin `errores`). La base la consulta y la llena; no la reimplementa.
+ */
+export type PluginErrores = ServerPlugin & {
+  /** Registra un fallo a mano en la tabla (con `tipo: "sistema"`, su `huella` y su contador de `repeticiones`). */
+  registrarFallo?: (fallo: FalloRegistrable) => Promise<unknown>;
+};
 
 /** Lo que necesita la base para armar los plugins (el init). */
 export type OpcionesPlugins = {

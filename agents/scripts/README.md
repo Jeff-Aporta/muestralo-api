@@ -1,6 +1,6 @@
 ---
 title: Los scripts (las herramientas)
-description: "Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno) y el verificador del pin de DER."
+description: "Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno), el verificador del pin de DER y el verificador de los errores de la app (solo lectura)."
 Estado: vigente
 Autor: Jeff Aporta
 tags: [agents, scripts]
@@ -20,6 +20,32 @@ Los **scripts** son las herramientas: escaneos, verificadores y pins. Con `--ayu
 | [verificar-pin-der.mjs](verificar-pin-der.mjs) | El gate del pin de DER: comprueba que **todos** los `deno.json` del repo (el del repo y el de cada raíz) declaren el mismo SHA de 40 hex. Rojo (código 1) si hay dos SHA distintos, si el pin no es un SHA o si alguna raíz no declara pin. Se corre con `deno task pin:der`. |
 | [create-app.ts](create-app.ts) | El **create-app**: crea una app completa (el contenedor y sus cuatro repos hijos) con sus ficheros base. Script de CDN, determinista, con los pins **quemados** dentro. |
 | [instalar.ts](instalar.ts) | La **instalación**: genera la unidad systemd `muestralo-api@.service` de una app. Script de CDN, determinista, con la plantilla **quemada** dentro. Por defecto **simula**. |
+| [verificar-errores.mjs](verificar-errores.mjs) | La **bandeja por consulta**: abre la base de la app (`root/db/app.sqlite`) en **solo lectura** y dice qué errores hay **pendientes**, agrupados por `huella` (con su `repeticiones`, `tipo`, `severidad`, `ruta`, `titulo` y `fhcre`). No escribe ni borra (borrar es «atendido»). |
+
+## La bandeja por consulta (los errores de la app)
+
+La tabla de errores de la app (`ops_errores`, la de DER) **se llena sola** (cada fallo ≥ 500 del server deja su fila) y
+**no invoca a nadie**: es un buzón, no un botón. Este script es la consulta más simple, sin red y sin sesión:
+
+```bash
+# la bandeja de la app (su base, en solo lectura): lo pendiente, agrupado por huella
+deno run -A agents/scripts/verificar-errores.mjs --app.sqlite /ruta/de/la/app/root/db/app.sqlite
+```
+
+Qué hace:
+
+- Abre la base en **solo lectura** (`readOnly: true`): no escribe, no borra y no cambia el mtime.
+- Saca lo **pendiente** (`estado` ∈ `recibiendo|pendiente|en_proceso`) y lo agrupa por `huella` (el mismo fallo no se
+  multiplica: se cuenta en `repeticiones`).
+- Imprime un JSON por stdout (por defecto; `--json` lo dice igual).
+- **Nunca borra**: borrar es «atendido» y lo hace quien atiende (o la purga de medianoche del plugin).
+
+Opciones: `--app.sqlite <ruta>` (la base que se consulta; por defecto `root/db/app.sqlite`), `--json` (por defecto),
+`--ayuda`.
+
+La otra forma de consultar la bandeja es el **controller del servidor** (la API viva): `GET /api/errores/cola` con la
+sesión del administrador. El turno de quien consulta está en
+[`../runbooks/admin-muestralo-api.md`](../runbooks/admin-muestralo-api.md).
 
 ## Los scripts de CDN (sin clonar nada)
 

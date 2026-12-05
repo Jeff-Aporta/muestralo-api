@@ -93,6 +93,7 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 | [`agents/runbooks/base-api-privada-app.md`](agents/runbooks/base-api-privada-app.md) | Crear la API privada de una app sobre esta base. |
 | [`agents/runbooks/raiz-de-app-para-el-bot.md`](agents/runbooks/raiz-de-app-para-el-bot.md) | Montar y refrescar la raíz en el bot. |
 | [`agents/runbooks/catalogo-de-la-raiz.md`](agents/runbooks/catalogo-de-la-raiz.md) | El catálogo de la raíz: exportar, calentar, buscar y cotizar. |
+| [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md) | El turno del admin de una app: salud, bandeja de errores, handoff y dormir. |
 
 ## 4. El DER se consume por CDN con SHA fijo
 
@@ -132,6 +133,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 ## Runbooks
 
 - [README](agents/runbooks/README.md) — Los procedimientos repetibles de este repo, uno por archivo, con su disparador y su script.
+- [admin-muestralo-api](agents/runbooks/admin-muestralo-api.md) — El turno del administrador de una app: la salud, la bandeja de errores (que se llena sola y no invoca a nadie), las dos formas de consultarla, qué hacer con cada tipo de error, el handoff y qué hacer cuando no hay nada.
 - [base-api-privada-app](agents/runbooks/base-api-privada-app.md) — Crear la API privada de una app (muestralo-<prefijo>-api) sobre la base muestralo-api, con su archivo de app, su extensión, su root/ y su despliegue que no se cae.
 - [catalogo-de-la-raiz](agents/runbooks/catalogo-de-la-raiz.md) — El catalogo de una app en la raiz que monta el bot: exportarlo desde la API, leerlo con los controllers de DER en solo lectura, Preheat los vectores y cotizar un pedido sin que el modelo calcule nada.
 - [raiz-de-app-para-el-bot](agents/runbooks/raiz-de-app-para-el-bot.md) — Montar, refrescar y desplegar la raiz de una app (la carpeta que el bot de WhatsApp monta en solo lectura): actualizar el catalogo desde la API, precalentar los vectores, apuntar la tabla de raices al sitio nuevo, instalar la copia de solo lectura y comprobar que el bot responde.

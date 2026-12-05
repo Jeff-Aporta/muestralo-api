@@ -19,5 +19,6 @@ Los procedimientos de esta base son «a prueba de modelo»: un comando por acci�
 
 | Runbook | Cuándo usarlo | Scripts |
 |---|---|---|
+| [admin-muestralo-api.md](admin-muestralo-api.md) | El turno del administrador de una app: la salud, la bandeja de errores (que se llena sola y no invoca a nadie), las dos formas de consultarla, qué hacer con cada tipo de error, el handoff y qué hacer cuando no hay nada. | [scripts/verificar-errores.mjs](../scripts/verificar-errores.mjs) |
 | [base-api-privada-app.md](base-api-privada-app.md) | Crear la API privada de una app (`muestralo-<prefijo>-api`) sobre esta base: archivo de app, extensión, `root/`, salud y despliegue que no se cae. | [scripts/base-api-privada-app/](scripts/base-api-privada-app/) |
 | [raiz-de-app-para-el-bot.md](raiz-de-app-para-el-bot.md) | Montar y refrescar la raíz de una app en el bot de WhatsApp: catálogo, vectores, tabla de raíces y prueba de humo. | — |

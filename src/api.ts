@@ -10,6 +10,10 @@
  * 4. Se arma el router con las rutas genéricas de la base (`info`, `salud`, `salud/listo`, `reglas`, `catalogo`).
  * 5. Se siembran las tablas y la semilla de la app (ver `src/der.ts`).
  *
+ * Los errores del server se acumulan SOLOS en la tabla de errores de DER (`ops_errores`): el `onError` del router es
+ * el del plugin de errores, y las tareas que fallan también dejan su fila (ver `src/errores.ts`).
+ * La tabla es un buzón: no invoca a nadie.
+ *
  * Lo que la app aporta es SOLO su extensión. Si no hay extensión, el API es la base pelada: sirve, responde
  * `salud` y no tiene nada de negocio. Eso es lo que se prueba en las pruebas de humo.
  *
@@ -20,8 +24,10 @@ import { createRouter } from "@Jeff-Aporta/DER/src/02-controllers/server/router.
 import type { ExtraRoute } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import { purgarDisco } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disco.ts";
+import { onErrorRegistrando as onErrorDelPlugin } from "@Jeff-Aporta/DER/src/03-plugins/ops-errores/server.ts";
 import { entornoActual, leerSecretos, prepararRoot, rutaSecretos, rutaSqlite, rutasRoot } from "./config.ts";
 import { abrirBase, catalogoDe, controllersDe, sembrar } from "./der.ts";
+import { falloDeSistema, registrarFallo } from "./errores.ts";
 import type { ContextoApp } from "./extension.ts";
 import { normalizarExtension } from "./extension.ts";
 import type { PluginsMontados } from "./plugins.ts";
@@ -116,7 +122,17 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
     handler: async () => await t.handler(),
   }));
 
-  const supervisor = new Supervisor({ tareas: [...tareasBase, ...tareasApp] });
+  const supervisor = new Supervisor({
+    tareas: [...tareasBase, ...tareasApp],
+    /**
+     * Una tarea que falla NO tumba el API (eso lo aísla el supervisor), pero el fallo tampoco se pierde en silencio:
+     * queda en la tabla de errores (la bandeja). Y la bandeja no invoca a nadie.
+     */
+    alTerminar(tarea, ok, error) {
+      if (ok || !error) return;
+      void registrarFallo(plugins, falloDeSistema("tarea", error, o.config.prefijo, { ruta: tarea.nombre }));
+    },
+  });
 
   // Los controllers del servidor de las entidades de la app (listar, consultar, crear, modificar, relacionar).
   const controllers = controllersDe(extension.entidades ?? [], db);
@@ -128,6 +144,14 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
       entidades: extension.entidades ?? [],
       pluginsApp: (extension.plugins ?? []).map((p) => p.name),
     });
+
+  /**
+   * LA BANDEJA: el `onError` del router es el del plugin de errores de DER.
+   *
+   * Cada fallo ≥ 500 deja su fila en la tabla `ops_errores` (con `tipo: "sistema"`, su `huella` y su contador de
+   * `repeticiones`). La tabla se llena SOLA y NO invoca a nadie: la consulta quien vigila.
+   */
+  const registrarError = onErrorDelPlugin(plugins.errores, o.config.prefijo);
 
   const router = createRouter(controllers, {
     basePath: "/api",
@@ -150,12 +174,20 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
     async context(req: Request) {
       return { state: { iusuario: await usuarioDe(req) } };
     },
-    onError(error: unknown) {
+    /**
+     * EL `onError` DEL PLUGIN: cada fallo ≥ 500 deja su fila en la tabla de errores (la `ops_errores` de DER), con su
+     * `huella` y su contador de `repeticiones`.
+     *
+     * El log se queda (el log ayuda a quien mira el servicio); la tabla, además, ACUMULA: lo que se repite se cuenta.
+     * Los 4xx no se registran (son del que llama, no del servidor) y la tabla NO invoca a nadie: es un buzón.
+     */
+    onError(error, req, info, ctx) {
       console.error(JSON.stringify({
         evento: "error_peticion",
         app: o.config.prefijo,
         mensaje: error instanceof Error ? error.message : String(error),
       }));
+      registrarError(error, req, info, ctx);
     },
   });
 
