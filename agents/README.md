@@ -8,6 +8,10 @@ description: "Qué hay en agents/: las specs (el QUÉ), los runbooks (el CÓMO),
 > Todo lo que un agente necesita para **administrar esta API** y para **atender lo que llega por WhatsApp** vive aquí.
 > El resto del repo es el producto: la base de la API (`src/`), sus pruebas (`tests/`) y su documentación
 > (`docs/`, servida con el visor del kit ISWC).
+>
+> El **contrato de los administradores** de esta app está en
+> [`OBJETIVO-COMUN-ADMINS.md`](OBJETIVO-COMUN-ADMINS.md): el objetivo común que lee todo agente (dejar el sistema
+> autónomo, no que dependa de los agentes).
 
 ## Qué hay aquí
 

@@ -13,6 +13,9 @@ perfil: dsh-agente-cola
 
 # RUNBOOK: el turno del administrador de una app (salud, bandeja, handoff, dormir)
 
+> **Lo primero que hay que leer**: [`OBJETIVO-COMUN-ADMINS.md`](../OBJETIVO-COMUN-ADMINS.md) — el **contrato de los
+> administradores** de esta app (el objetivo común y las reglas no negociables). Ningún turno se empieza sin él.
+>
 > Encargo repetible: el turno de quien administra una app sobre esta base. **La tabla de errores es un BUZÓN, no un
 > botón**: se llena sola y NO invoca a nadie. Quien viene aquí es el que la consulta (el vigilante, o el
 > admin al que el vigilante le dejó un turno con su evidencia).

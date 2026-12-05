@@ -72,6 +72,8 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 
 ### 2.6 El proceso
 
+- **El contrato de los administradores**: [`agents/OBJETIVO-COMUN-ADMINS.md`](agents/OBJETIVO-COMUN-ADMINS.md) es el
+  objetivo común de los administradores de esta app: **lo lee todo agente** que la toque.
 - **WIP antes de tocar**: se reclama en el WIP compartido (`wip_reclamar`) y se cierra con la prueba.
 - **MD obligatorio**: lo que se aprenda se escribe en el `.md` que corresponda, **en el mismo commit**.
 - **No se toca `/opt` ni los servicios en producción**: el corte lo hace el orquestador. `agents/scripts/instalar.ts`
@@ -84,6 +86,7 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 | ------------------------------------------------------ | -------------------------------------------------------------------- |
 | [`README.md`](README.md)                               | Cómo se usa la base (archivo de app, extensión, worker, despliegue). |
 | [`agents/README.md`](agents/README.md)                 | Qué hay en `agents/`: el material de los agentes y los perfiles.      |
+| [`agents/OBJETIVO-COMUN-ADMINS.md`](agents/OBJETIVO-COMUN-ADMINS.md) | El contrato de los administradores de esta app: el objetivo común (dejar el sistema autónomo). |
 | [`agents/specs/root.md`](agents/specs/root.md)         | La convención `root/` (dónde vive cada cosa de la app).              |
 | [`agents/specs/extension.md`](agents/specs/extension.md) | El punto de extensión (qué puede registrar una app).                 |
 | [`agents/specs/worker.md`](agents/specs/worker.md)       | El worker: salud, tareas y reinicio automático.                      |
@@ -133,7 +136,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 ## Runbooks
 
 - [README](agents/runbooks/README.md) — Los procedimientos repetibles de este repo, uno por archivo, con su disparador y su script.
-- [admin-muestralo-api](agents/runbooks/admin-muestralo-api.md) — El turno del administrador de una app: la salud, la bandeja de errores (que se llena sola y no invoca a nadie), las dos formas de consultarla, qué hacer con cada tipo de error, el handoff y qué hacer cuando no hay nada.
+- [admin-muestralo-api](agents/runbooks/admin-muestralo-api.md) — El turno del administrador de una app sobre esta base: mirar la salud, vaciar la bandeja de errores (la tabla que se llena sola), escribir el handoff y dormir cuando no hay nada.
 - [base-api-privada-app](agents/runbooks/base-api-privada-app.md) — Crear la API privada de una app (muestralo-<prefijo>-api) sobre la base muestralo-api, con su archivo de app, su extensión, su root/ y su despliegue que no se cae.
 - [catalogo-de-la-raiz](agents/runbooks/catalogo-de-la-raiz.md) — El catalogo de una app en la raiz que monta el bot: exportarlo desde la API, leerlo con los controllers de DER en solo lectura, Preheat los vectores y cotizar un pedido sin que el modelo calcule nada.
 - [raiz-de-app-para-el-bot](agents/runbooks/raiz-de-app-para-el-bot.md) — Montar, refrescar y desplegar la raiz de una app (la carpeta que el bot de WhatsApp monta en solo lectura): actualizar el catalogo desde la API, precalentar los vectores, apuntar la tabla de raices al sitio nuevo, instalar la copia de solo lectura y comprobar que el bot responde.
@@ -154,6 +157,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 
 ## Herramientas y scripts
 
+- [OBJETIVO-COMUN-ADMINS](agents/OBJETIVO-COMUN-ADMINS.md) — Contrato de los administradores de todas las APIs con admin. Lo lee **todo** agente que toque esta app.
 - [README](agents/README.md) — Qué hay en agents/: las specs (el QUÉ), los runbooks (el CÓMO), los scripts de los agentes y los perfiles de asistente.
 - [assistant-app](agents/assistant-cli/assistant-app.md) — Qué es el perfil de asistente de una app (el AGENTS.md que el bot monta en su raíz), qué reglas tiene y dónde vive.
 - [assistant-tg](agents/assistant-cli/assistant-tg.md) — reglas del asistente de wpp, lo que puede y no puede hacer en general para las apis, aqui deben estar enlazados los runbooks de lo que el agente puede usar
@@ -161,7 +165,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [assistant](agents/assistant-cli/assistant.md) — reglas generales de la personalidad de los asistentes, lo que envuelva tanto al de wpp y el de tg, lo que sea compartido entre ambos para no repetir
 - [](agents/assistant-cli/storage/files/recive/.md) — aqui debe ir bien organizado y folderizado los archivos que se reciban, como imagenes, pdf, audios y demás, todo bien nombrado como
 - [](agents/assistant-cli/storage/files/to-send/.md) — aqui deben ir los archivos en general que se van a mandar a los usuarios, como los que son los menus o catalogos en pdf, imagenes promocionales y cosas generale
-- [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno) y el verificador del pin de DER.
+- [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno), el verificador del pin de DER y el verificador de los errores de la app (solo lectura).
 
 ## Subproyectos
 
