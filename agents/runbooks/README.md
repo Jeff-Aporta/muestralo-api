@@ -21,3 +21,4 @@ Los procedimientos de esta base son «a prueba de modelo»: un comando por acci�
 |---|---|---|
 | [base-api-privada-app.md](base-api-privada-app.md) | Crear la API privada de una app (`muestralo-<prefijo>-api`) sobre esta base: archivo de app, extensión, `root/`, salud y despliegue que no se cae. | [scripts/base-api-privada-app/](scripts/base-api-privada-app/) |
 | [raiz-de-app-para-el-bot.md](raiz-de-app-para-el-bot.md) | Montar y refrescar la raíz de una app en el bot de WhatsApp: catálogo, vectores, tabla de raíces y prueba de humo. | — |
+| [repos-al-dia.md](repos-al-dia.md) | Poner al día los repos de la app (la base y luego la app) con el script `repos-al-dia.mjs`: fetch, `pull --rebase --autostash` y push, sin tocar un working tree con cambios sin commitear y sin resolver conflictos a lo bruto. | `dsh-agentes/herramientas/repos-al-dia.mjs` |
