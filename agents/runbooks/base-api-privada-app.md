@@ -25,7 +25,7 @@ disparadores:
 | La base (backend base)             | `D:/VPS/transversales/muestralo-api`                    | `/opt/muestralo/muestralo-api`            |
 | La API de la app                   | `D:/VPS/transversales/muestralo-<prefijo>-api`          | `/opt/moustralo/muestralo-<prefijo>-api`  |
 | El meta repo (el plan y las specs) | `D:/VPS/transversales/muestralo-full`                   | `/root/work/transversales/muestralo-full` |
-| El perfil dsh de este runbook      | `~/.dsh/repos/dsh-perfiles/profiles/dsh-iswc/runbooks/` | el mismo                                  |
+| El perfil dsh de este runbook      | `D:/VPS/transversales/dsh-perfiles/profiles/dsh-iswc/runbooks/` | el mismo                                  |
 
 > Ojo con la ruta del VPS: la que vale es la que tenga el `muestralo-<prefijo>-api` desplegado. Confírmala con `ls /opt`
 > antes de escribir nada (esta tabla es una guía, no la verdad).

@@ -23,7 +23,7 @@ perfil: dsh-agente-cola
 
 | Qué | PC | VPS |
 |---|---|---|
-| El script (la herramienta) | `C:/Users/jeffr/.dsh/repos/dsh-agentes/herramientas/repos-al-dia.mjs` | `/root/.dsh/repos/dsh-agentes/herramientas/repos-al-dia.mjs` |
+| El script (la herramienta) | `D:/VPS/transversales/dsh-agentes/herramientas/repos-al-dia.mjs` | `/root/.dsh/repos/dsh-agentes/herramientas/repos-al-dia.mjs` |
 | **1. La base** (el backend que consume la app) | `D:/VPS/transversales/muestralo-api` | `/root/work/transversales/muestralo-api` |
 | **2. La app** (su repo propio, si lo tiene) | `D:/VPS/transversales/muestralo-<prefijo>-api` | `/opt/muestralo/muestralo-<prefijo>-api` |
 | El meta repo (el que fija los punteros de las bases) | `D:/VPS/transversales/muestralo-full` | `/root/work/transversales/muestralo-full` |
@@ -50,7 +50,7 @@ perfil: dsh-agente-cola
 
 ```bash
 # PC
-node C:/Users/jeffr/.dsh/repos/dsh-agentes/herramientas/repos-al-dia.mjs \
+node D:/VPS/transversales/dsh-agentes/herramientas/repos-al-dia.mjs \
   --repo D:/VPS/transversales/muestralo-api --repo D:/VPS/transversales/muestralo-<prefijo>-api
 # VPS
 node /root/.dsh/repos/dsh-agentes/herramientas/repos-al-dia.mjs \
@@ -67,7 +67,7 @@ node /root/.dsh/repos/dsh-agentes/herramientas/repos-al-dia.mjs \
 ### 2. Simular (opcional, antes de tocar nada)
 
 ```bash
-node C:/Users/jeffr/.dsh/repos/dsh-agentes/herramientas/repos-al-dia.mjs --repo <ruta> --simular
+node D:/VPS/transversales/dsh-agentes/herramientas/repos-al-dia.mjs --repo <ruta> --simular
 ```
 
 - **Verificación**: el estado `git status --porcelain` y `git rev-parse HEAD` del repo son **exactamente los mismos**
