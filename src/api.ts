@@ -132,6 +132,16 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
       if (ok || !error) return;
       void registrarFallo(plugins, falloDeSistema("tarea", error, o.config.prefijo, { ruta: tarea.nombre }));
     },
+    /**
+     * El RELOJ del supervisor falló (no es una tarea: es que las tareas ya no corren). También queda en la tabla.
+     */
+    alFallar(error) {
+      const mensaje = error instanceof Error ? error.message : String(error);
+      void registrarFallo(
+        plugins,
+        falloDeSistema("supervisor", mensaje, o.config.prefijo, { ruta: "supervisor:revisar" }),
+      );
+    },
   });
 
   // Los controllers del servidor de las entidades de la app (listar, consultar, crear, modificar, relacionar).

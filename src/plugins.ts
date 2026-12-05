@@ -184,6 +184,17 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
     env,
   } as never);
 
+  /**
+   * LA BANDEJA DE ERRORES.
+   *
+   * OJO (por qué aquí NO hay triggers): la tabla de errores es un **BUZÓN, no un botón**. Se llena sola y **no
+   * invoca a nadie**: ni a un admin, ni a un agente. El que la consulta es el vigilante (y el admin, en su turno).
+   *
+   * El plugin de DER trae un disparador de verdad (el que lanza el comando de agentes cuando se acumulan N
+   * errores), pero solo corre si la app lo declara en la lista `triggers` de su configuración. Esta app **no lo
+   * declara**: por eso el `onError` del router puede llenar la tabla sin que nadie se despierte. Si algún día esta
+   * app quiere que sus errores disparen algo, se declara aquí (y con qué umbral), nunca por la cuenta de atrás.
+   */
   const errores = createServer(erroresServer, {
     db: o.db,
     cfg: { secret: secreto },

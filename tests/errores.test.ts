@@ -194,6 +194,10 @@ Deno.test("la tabla NO invoca a nadie: en esta app no hay triggers ni lanzadores
   assert(!/dshTrigger|triggers:|dsh-trigger/.test(fuente), "la app monta un trigger de agentes");
   const plugins = await Deno.readTextFile(new URL("../src/plugins.ts", import.meta.url));
   assert(!/dshTrigger|triggers:|dsh-trigger/.test(plugins), "la app declara triggers de agentes");
+
+  // Y en vivo: el plugin de errores montado NO tiene triggers (el de DER solo dispara si la app los declara).
+  const cfg = (api.plugins.errores as { cfg?: { triggers?: unknown[] } }).cfg;
+  assertEquals((cfg?.triggers ?? []).length, 0, "el plugin de errores tiene triggers: la tabla invocaría a alguien");
 });
 
 Deno.test("limpieza: la carpeta temporal de la prueba se borra", async () => {

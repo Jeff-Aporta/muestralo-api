@@ -473,6 +473,11 @@ export type OpcionesSupervisor = {
   ahora?: () => number;
   /** Aviso de que una tarea terminó (se usa para el log). */
   alTerminar?: (tarea: Tarea, ok: boolean, error: string | null) => void;
+  /**
+   * Aviso de que el RELOJ del supervisor falló (no es el fallo de una tarea: es que las tareas ya no corren).
+   * La app lo usa para dejar la fila en la tabla de errores: el fallo no se pierde en silencio.
+   */
+  alFallar?: (error: unknown) => void;
 };
 
 /** Lo que se puede mandar a systemd. */

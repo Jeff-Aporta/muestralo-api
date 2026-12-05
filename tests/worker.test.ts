@@ -106,6 +106,30 @@ Deno.test("una tarea lenta no se solapa consigo misma", async () => {
   assertEquals(supervisor.estado()[0]?.ejecuciones, 1);
 });
 
+Deno.test("el reloj roto avisa: el fallo no se pierde en silencio", async () => {
+  const fallos: unknown[] = [];
+  const supervisor = new Supervisor({
+    ahora: () => {
+      throw new Error("el reloj falló");
+    },
+    intervaloMs: 10,
+    alFallar: (e) => fallos.push(e),
+    tareas: [{ nombre: "t", cron: "* * * * *", handler: () => undefined }],
+  });
+  supervisor.iniciar();
+  try {
+    const limite = Date.now() + 3000;
+    while (fallos.length === 0 && Date.now() < limite) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  } finally {
+    supervisor.detener();
+  }
+  // sin esta señal, el fallo del reloj se perdería en silencio (y las tareas dejarían de correr)
+  assert(fallos.length >= 1, "el reloj roto no avisó de su fallo");
+  assert(fallos[0] instanceof Error && fallos[0].message === "el reloj falló");
+});
+
 Deno.test("el supervisor avisa de las tareas repetidas y de los crones inválidos", () => {
   assert(
     (() => {
