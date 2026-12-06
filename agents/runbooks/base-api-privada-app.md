@@ -22,7 +22,7 @@ disparadores:
 
 | Qué                                | PC                                                      | VPS                                       |
 | ---------------------------------- | ------------------------------------------------------- | ----------------------------------------- |
-| La base (backend base)             | `D:/VPS/transversales/muestralo-api`                    | `/opt/muestralo/muestralo-api`            |
+| La base (backend base)             | `D:/VPS/transversales/muestralo-full/base/muestralo-api`                    | `/opt/muestralo/muestralo-api`            |
 | La API de la app                   | `D:/VPS/transversales/muestralo-<prefijo>-api`          | `/opt/moustralo/muestralo-<prefijo>-api`  |
 | El meta repo (el plan y las specs) | `D:/VPS/transversales/muestralo-full`                   | `/root/work/transversales/muestralo-full` |
 | El perfil dsh de este runbook      | `D:/VPS/transversales/dsh-perfiles/profiles/dsh-iswc/runbooks/` | el mismo                                  |

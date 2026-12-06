@@ -17,6 +17,7 @@ import { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/con
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/database.ts";
 import type { Entity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
+import type { ClientPlugin, PluginDef } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import type { ServerPlugin, ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type {
   AccionDer,
@@ -29,7 +30,92 @@ import type {
   SistemaDer,
   TablaDer,
 } from "./schemas.ts";
-import { SISTEMAS_BASE } from "./schemas.ts";
+import { SISTEMAS_BASE, ZCatalogoDer } from "./schemas.ts";
+
+/**
+ * El JSON TRANSVERSAL de la base: el plugin `sistema`, el del catálogo. No tiene tablas propias (la base de datos
+ * no se expone): solo rutas irregulares de lectura, con su Zod de respuesta en `schemas.ts` y sus `ops` de cliente.
+ *
+ * ```ts
+ * const sistema = createClient(sistemaPlugin, { baseUrl: "/api", headers: auth.headers });
+ * const { tablas } = await sistema.tablas();
+ * ```
+ */
+export const sistemaPlugin: PluginDef = {
+  name: "sistema",
+  irregularPaths: {
+    catalogo: {
+      method: "GET",
+      path: "catalogo",
+      prefix: "none",
+      security: "protected",
+      returns: "json",
+      ops: {
+        /** `GET catalogo`: el catálogo completo (sistemas, tablas, relaciones y acciones). */
+        catalogo(this: ClientPlugin): Promise<CatalogoDer> {
+          return this.call<CatalogoDer>("catalogo");
+        },
+      },
+    },
+    sistemas: {
+      method: "GET",
+      path: "catalogo/sistemas",
+      prefix: "none",
+      security: "protected",
+      returns: "json",
+      ops: {
+        /** `GET catalogo/sistemas`: los sistemas (plugins) montados. */
+        sistemas(this: ClientPlugin): Promise<Pick<CatalogoDer, "sistemas">> {
+          return this.call<Pick<CatalogoDer, "sistemas">>("sistemas");
+        },
+      },
+    },
+    tablas: {
+      method: "GET",
+      path: "catalogo/tablas",
+      prefix: "none",
+      security: "protected",
+      returns: "json",
+      ops: {
+        /** `GET catalogo/tablas`: las tablas con sus campos, relaciones y acciones. */
+        tablas(this: ClientPlugin): Promise<Pick<CatalogoDer, "tablas">> {
+          return this.call<Pick<CatalogoDer, "tablas">>("tablas");
+        },
+      },
+    },
+    relaciones: {
+      method: "GET",
+      path: "catalogo/relaciones",
+      prefix: "none",
+      security: "protected",
+      returns: "json",
+      ops: {
+        /** `GET catalogo/relaciones`: las relaciones entre las tablas. */
+        relaciones(this: ClientPlugin): Promise<Pick<CatalogoDer, "relaciones">> {
+          return this.call<Pick<CatalogoDer, "relaciones">>("relaciones");
+        },
+      },
+    },
+    acciones: {
+      method: "GET",
+      path: "catalogo/acciones",
+      prefix: "none",
+      security: "protected",
+      returns: "json",
+      ops: {
+        /** `GET catalogo/acciones`: las acciones que el sistema expone. */
+        acciones(this: ClientPlugin): Promise<Pick<CatalogoDer, "acciones">> {
+          return this.call<Pick<CatalogoDer, "acciones">>("acciones");
+        },
+      },
+    },
+  },
+};
+
+/** Valida que algo es un catálogo (el contrato de `sistemaPlugin`): lanza si la forma no es la del Zod. */
+export function validarCatalogo(valor: unknown): CatalogoDer {
+  return ZCatalogoDer.parse(valor);
+}
 
 /** La base de datos de la app (SQLite, en la ruta que le pasan). */
 export function abrirBase(ruta: string): Database {

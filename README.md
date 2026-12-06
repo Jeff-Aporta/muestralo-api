@@ -181,7 +181,7 @@ las tareas que fallan y las promesas sin capturar también dejan la suya (ver [`
 
 Y la bandeja **no invoca a nadie**: en esta base no hay triggers ni lanzadores de admins. La consulta es de quien
 vigila, y tiene dos formas: por el controller del servidor (`GET /api/errores/cola`, con sesión) o con el script de
-solo lectura ([`agents/scripts/verificar-errores.mjs`](agents/scripts/verificar-errores.mjs)). El turno de quien la
+solo lectura ([`agents/scripts/verificar-errores.ts`](agents/scripts/verificar-errores.ts)). El turno de quien la
 consulta está en [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md).
 
 ## 5. El worker

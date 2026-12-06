@@ -1,5 +1,5 @@
 {
-  "_nota": "LAS CAPACIDADES DE ESTA APP (brief 07 · el gate de autonomía). Aquí se declara, una por una, qué tiene que poder hacer un SCRIPT (sin nadie) para que esta app se sostenga sola. El verificador es `agents/scripts/verificar-autonomia.mjs` (Deno, sin red): lo corre quien quiera y escribe un JSON. El gate de la cola 4399 (`herramientas/autonomia.mjs` en dsh-agentes) lee esta misma declaración: una capacidad sin script NO es una capacidad. Los patrones son los mismos que en `herramientas/autonomia.json` del 4399: si cambian, cambian en los dos.",
+  "_nota": "LAS CAPACIDADES DE ESTA APP (brief 07 · el gate de autonomía). Aquí se declara, una por una, qué tiene que poder hacer un SCRIPT (sin nadie) para que esta app se sostenga sola. El verificador es `agents/scripts/verificar-autonomia.ts` (Deno, sin red): lo corre quien quiera y escribe un JSON. El gate de la cola 4399 (`herramientas/autonomia.mjs` en dsh-agentes) lee esta misma declaración: una capacidad sin script NO es una capacidad. Los patrones son los mismos que en `herramientas/autonomia.json` del 4399: si cambian, cambian en los dos.",
   "_esquema": {
     "capacidades": "por id: qué se comprueba (comprobacion), el script que la respalda (script), el límite (umbral), el fichero de la evidencia (fichero) y las carpetas o ficheros que se revisan (carpetas).",
     "patrones": "las frases que delatan que una tarea depende de una persona o de un agente."
@@ -19,13 +19,13 @@
     "salud": {
       "titulo": "La app está en pie (salud local: el arranque, sin red)",
       "comprobacion": "salud-local",
-      "script": "agents/scripts/verificar-autonomia.mjs",
+      "script": "agents/scripts/verificar-autonomia.ts",
       "fichero": "src/index.ts"
     },
     "errores": {
       "titulo": "La bandeja de errores está drenada (pendientes ≤ umbral)",
       "comprobacion": "errores",
-      "script": "agents/scripts/verificar-errores.mjs",
+      "script": "agents/scripts/verificar-errores.ts",
       "runtime": "deno",
       "umbral": 0,
       "fichero": "root/db/app.sqlite"
@@ -33,14 +33,14 @@
     "runbooks": {
       "titulo": "Cada runbook de la app tiene su script (y no delega en el admin)",
       "comprobacion": "runbooks",
-      "script": "agents/scripts/verificar-autonomia.mjs",
+      "script": "agents/scripts/verificar-autonomia.ts",
       "carpeta": "agents/runbooks",
       "excluir": ["README.md", "PLANTILLA.md"]
     },
     "tareas-periodicas": {
       "titulo": "Ninguna tarea periódica de la app depende de un agente",
       "comprobacion": "escaneo",
-      "script": "agents/scripts/verificar-autonomia.mjs",
+      "script": "agents/scripts/verificar-autonomia.ts",
       "carpetas": ["agents/runbooks", "agents/scripts"]
     }
   }

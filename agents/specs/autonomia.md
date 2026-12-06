@@ -1,6 +1,6 @@
 ---
 title: La autonomía de esta app (qué puede hacer un script sin nadie)
-description: "Las capacidades de esta base que un SCRIPT tiene que poder hacer solo (la salud, la bandeja de errores, los runbooks con script y ninguna tarea periódica que dependa de un agente) y cuál de ellas ya lo hace. Lo comprueba agents/scripts/verificar-autonomia.mjs y el gate de la cola 4399."
+description: "Las capacidades de esta base que un SCRIPT tiene que poder hacer solo (la salud, la bandeja de errores, los runbooks con script y ninguna tarea periódica que dependa de un agente) y cuál de ellas ya lo hace. Lo comprueba agents/scripts/verificar-autonomia.ts y el gate de la cola 4399."
 Estado: vigente
 Autor: Jeff Aporta
 tags: [agents, specs, autonomia]
@@ -17,7 +17,7 @@ Este documento dice **qué capacidades tiene que poder hacer un script** —sin 
 sola, y **cuál de ellas ya lo hace**. No dice el cómo: el cómo está en el script que la comprueba.
 
 La declaración (la lista, versionada) está en [`agents/autonomia.json`](../autonomia.json). El que la comprueba es
-[`agents/scripts/verificar-autonomia.mjs`](../scripts/verificar-autonomia.mjs). El gate de la cola 4399
+[`agents/scripts/verificar-autonomia.ts`](../scripts/verificar-autonomia.ts). El gate de la cola 4399
 (`herramientas/autonomia.mjs`, en el repo `dsh-agentes`) lee esa misma declaración y sale en **rojo** si una
 capacidad depende de un agente.
 
@@ -25,10 +25,10 @@ capacidad depende de un agente.
 
 | Capacidad | Qué significa | Script que la comprueba | Cómo se verifica | Estado |
 |---|---|---|---|---|
-| `salud` | La app está en pie | `agents/scripts/verificar-autonomia.mjs` | el arranque (`src/index.ts`) existe (salud **local**: sin red) | **YA ES AUTÓNOMA** |
-| `errores` | La bandeja de errores está drenada (pendientes ≤ 0) | `agents/scripts/verificar-errores.mjs` | `deno run -A agents/scripts/verificar-errores.mjs` → `total` | **YA ES AUTÓNOMA** |
-| `runbooks` | Cada runbook tiene su script (y no delega en el admin) | `agents/scripts/verificar-autonomia.mjs` | se busca el script de cada runbook y se lee su texto | **NO ES AUTÓNOMA** |
-| `tareas-periodicas` | Ninguna tarea periódica de la app depende de un agente | `agents/scripts/verificar-autonomia.mjs` | escaneo de las frases que delatan la dependencia | **YA ES AUTÓNOMA** |
+| `salud` | La app está en pie | `agents/scripts/verificar-autonomia.ts` | el arranque (`src/index.ts`) existe (salud **local**: sin red) | **YA ES AUTÓNOMA** |
+| `errores` | La bandeja de errores está drenada (pendientes ≤ 0) | `agents/scripts/verificar-errores.ts` | `deno run -A agents/scripts/verificar-errores.ts` → `total` | **YA ES AUTÓNOMA** |
+| `runbooks` | Cada runbook tiene su script (y no delega en el admin) | `agents/scripts/verificar-autonomia.ts` | se busca el script de cada runbook y se lee su texto | **NO ES AUTÓNOMA** |
+| `tareas-periodicas` | Ninguna tarea periódica de la app depende de un agente | `agents/scripts/verificar-autonomia.ts` | escaneo de las frases que delatan la dependencia | **YA ES AUTÓNOMA** |
 
 ## Lo que todavía NO es autónomo (las tareas del admin)
 
@@ -43,7 +43,7 @@ capacidad depende de un agente.
 
 ```bash
 # En la app (Deno, sin red: ni HTTP ni SSH; solo ficheros y la base, en solo lectura):
-deno run -A agents/scripts/verificar-autonomia.mjs
+deno run -A agents/scripts/verificar-autonomia.ts
 
 # El gate de la cola 4399 (todo lo que hay que hacer, app por app):
 node herramientas/autonomia.mjs --app muestralo-api --simular

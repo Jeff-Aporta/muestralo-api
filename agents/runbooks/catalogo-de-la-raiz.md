@@ -26,7 +26,7 @@ perfil: dsh-chat-assistant
 
 | Qué | PC | VPS |
 |---|---|---|
-| Este repo (la API, sin raíces dentro) | `D:/VPS/transversales/muestralo-api` | `/root/work/transversales/muestralo-api` |
+| Este repo (la API, sin raíces dentro) | `D:/VPS/transversales/muestralo-full/base/muestralo-api` | `/root/work/transversales/muestralo-api` |
 | La raíz de la app (la que monta el bot) | `<repo de la API privada de la app>/root` | lo mismo (se despliega) |
 | Copia de solo lectura (la que usa el bot) | — | `/var/lib/wa-dsh/raices/<slug>` |
 | API de la app (de donde sale el catálogo) | `http://127.0.0.1:8431/api` | la misma |
@@ -46,7 +46,7 @@ perfil: dsh-chat-assistant
 ### 1. El gate del repo
 
 ```bash
-cd D:/VPS/transversales/muestralo-api
+cd D:/VPS/transversales/muestralo-full/base/muestralo-api
 deno task test:all
 ```
 

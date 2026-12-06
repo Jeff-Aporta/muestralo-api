@@ -80,7 +80,7 @@ ser el propio `onError` del router registrando el fallo: eso ya está en la band
 El script abre la base de la app **en solo lectura** y dice qué hay pendiente, agrupado por `huella`:
 
 ```bash
-deno run -A agents/scripts/verificar-errores.mjs --app.sqlite <repo de la API de la app>/root/db/app.sqlite
+deno run -A agents/scripts/verificar-errores.ts --app.sqlite <repo de la API de la app>/root/db/app.sqlite
 ```
 
 **Verifica:** imprime un JSON con `errores: []` si no hay nada, o la lista de pendientes con su `tipo`, `severidad`,

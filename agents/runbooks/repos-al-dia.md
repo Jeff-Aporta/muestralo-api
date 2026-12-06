@@ -24,7 +24,7 @@ perfil: dsh-agente-cola
 | Qué | PC | VPS |
 |---|---|---|
 | El script (la herramienta) | `D:/VPS/transversales/dsh-agentes/herramientas/repos-al-dia.mjs` | `/root/.dsh/repos/dsh-agentes/herramientas/repos-al-dia.mjs` |
-| **1. La base** (el backend que consume la app) | `D:/VPS/transversales/muestralo-api` | `/root/work/transversales/muestralo-api` |
+| **1. La base** (el backend que consume la app) | `D:/VPS/transversales/muestralo-full/base/muestralo-api` | `/root/work/transversales/muestralo-api` |
 | **2. La app** (su repo propio, si lo tiene) | `D:/VPS/transversales/muestralo-<prefijo>-api` | `/opt/muestralo/muestralo-<prefijo>-api` |
 | El meta repo (el que fija los punteros de las bases) | `D:/VPS/transversales/muestralo-full` | `/root/work/transversales/muestralo-full` |
 | El runbook de conflictos | <https://github.com/Jeff-Aporta/dsh-agentes/blob/main/agents/runbooks/resolver-conflicto-sync.md> | el mismo |
@@ -51,7 +51,7 @@ perfil: dsh-agente-cola
 ```bash
 # PC
 node D:/VPS/transversales/dsh-agentes/herramientas/repos-al-dia.mjs \
-  --repo D:/VPS/transversales/muestralo-api --repo D:/VPS/transversales/muestralo-<prefijo>-api
+  --repo D:/VPS/transversales/muestralo-full/base/muestralo-api --repo D:/VPS/transversales/muestralo-<prefijo>-api
 # VPS
 node /root/.dsh/repos/dsh-agentes/herramientas/repos-al-dia.mjs \
   --repo /root/work/transversales/muestralo-api --repo /opt/muestralo/muestralo-<prefijo>-api

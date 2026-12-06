@@ -35,7 +35,15 @@ export type { OpcionesPlugins, PluginsBase, PluginsMontados } from "./schemas.ts
 
 // ------------------------------------------------------------------------------------- los controllers del server
 
-export { catalogoDe, controllersDe, definicionesDe, definicionesDe as definiciones, sembrar } from "./der.ts";
+export {
+  catalogoDe,
+  controllersDe,
+  definicionesDe,
+  definicionesDe as definiciones,
+  sembrar,
+  sistemaPlugin,
+  validarCatalogo,
+} from "./der.ts";
 export type { Definiciones } from "./schemas.ts";
 
 // ------------------------------------------------------------------------------------- el API armado
@@ -112,3 +120,18 @@ export type {
   WaTurno,
   WhatsappConfig,
 } from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/schemas.ts";
+
+// ------------------------------------------------------------------------------------- las herramientas de los agentes
+
+export { herramientasDe, permitido, ZGet, ZInsert, ZUpdate } from "./herramientas.ts";
+export type {
+  ControllersPorSistema,
+  Herramientas,
+  PedidoGet,
+  PedidoInsert,
+  PedidoUpdate,
+  PoliticaHerramientas,
+  Resultado,
+  SesionHerramientas,
+  VerboHerramienta,
+} from "./herramientas.ts";

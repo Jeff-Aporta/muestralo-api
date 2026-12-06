@@ -15,13 +15,14 @@ Los **scripts** son las herramientas: escaneos, verificadores y pins. Con `--ayu
 
 ## Los scripts de esta API
 
-| Script | Para qué sirve |
-|---|---|
-| [verificar-pin-der.mjs](verificar-pin-der.mjs) | El gate del pin de DER: comprueba que **todos** los `deno.json` del repo (el del repo y el de cada raíz) declaren el mismo SHA de 40 hex. Rojo (código 1) si hay dos SHA distintos, si el pin no es un SHA o si alguna raíz no declara pin. Se corre con `deno task pin:der`. |
-| [create-app.ts](create-app.ts) | El **create-app**: crea una app completa (el contenedor y sus cuatro repos hijos) con sus ficheros base. Script de CDN, determinista, con los pins **quemados** dentro. |
-| [instalar.ts](instalar.ts) | La **instalación**: genera la unidad systemd `muestralo-api@.service` de una app. Script de CDN, determinista, con la plantilla **quemada** dentro. Por defecto **simula**. |
-| [verificar-errores.mjs](verificar-errores.mjs) | La **bandeja por consulta**: abre la base de la app (`root/db/app.sqlite`) en **solo lectura** y dice qué errores hay **pendientes**, agrupados por `huella` (con su `repeticiones`, `tipo`, `severidad`, `ruta`, `titulo` y `fhcre`). No escribe ni borra (borrar es «atendido»). |
-| [verificar-autonomia.mjs](verificar-autonomia.mjs) | El **gate de autonomía** de la app: comprueba las capacidades que declara `agents/autonomia.json` (la salud local, la bandeja de errores, que cada runbook tenga su script y que ninguna tarea periódica dependa de un agente) y escribe un JSON. Sin red: ni HTTP ni SSH. |
+| Script                                           | Para qué sirve                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [verificar-pin-der.ts](verificar-pin-der.ts)     | El gate del pin de DER: comprueba que **todos** los `deno.json` del repo (el del repo y el de cada raíz) declaren el mismo SHA de 40 hex. Rojo (código 1) si hay dos SHA distintos, si el pin no es un SHA o si alguna raíz no declara pin. Se corre con `deno task pin:der`.      |
+| [herramienta-der.ts](herramienta-der.ts)         | La **herramienta de los agentes**: `get`, `insert` y `update` sobre los controllers de DER de una app, con la política y el alcance del canal (`--canal`, `--cliente`). Ver el runbook [herramientas-der](../runbooks/herramientas-der.md).                                        |
+| [create-app.ts](create-app.ts)                   | El **create-app**: crea una app completa (el contenedor y sus cuatro repos hijos) con sus ficheros base. Script de CDN, determinista, con los pins **quemados** dentro.                                                                                                            |
+| [instalar.ts](instalar.ts)                       | La **instalación**: genera la unidad systemd `muestralo-api@.service` de una app. Script de CDN, determinista, con la plantilla **quemada** dentro. Por defecto **simula**.                                                                                                        |
+| [verificar-errores.ts](verificar-errores.ts)     | La **bandeja por consulta**: abre la base de la app (`root/db/app.sqlite`) en **solo lectura** y dice qué errores hay **pendientes**, agrupados por `huella` (con su `repeticiones`, `tipo`, `severidad`, `ruta`, `titulo` y `fhcre`). No escribe ni borra (borrar es «atendido»). |
+| [verificar-autonomia.ts](verificar-autonomia.ts) | El **gate de autonomía** de la app: comprueba las capacidades que declara `agents/autonomia.json` (la salud local, la bandeja de errores, que cada runbook tenga su script y que ninguna tarea periódica dependa de un agente) y escribe un JSON. Sin red: ni HTTP ni SSH.         |
 
 ## La bandeja por consulta (los errores de la app)
 
@@ -30,7 +31,7 @@ La tabla de errores de la app (`ops_errores`, la de DER) **se llena sola** (cada
 
 ```bash
 # la bandeja de la app (su base, en solo lectura): lo pendiente, agrupado por huella
-deno run -A agents/scripts/verificar-errores.mjs --app.sqlite /ruta/de/la/app/root/db/app.sqlite
+deno run -A agents/scripts/verificar-errores.ts --app.sqlite /ruta/de/la/app/root/db/app.sqlite
 ```
 
 Qué hace:
@@ -112,22 +113,21 @@ Van en el entorno del servicio (`root/secrets.env` de la app, que la unidad carg
 
 ## Los dos modos y los códigos
 
-| Modo | Qué hace |
-|---|---|
-| `--simular` (el de fábrica) | Imprime el plan (y, en el instalador, la unidad que se generaría) y **no toca nada**. |
-| Sin `--simular` | El `create-app` crea la app; el `instalar` instala y habilita la unidad (hace falta root). |
+| Modo                        | Qué hace                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| `--simular` (el de fábrica) | Imprime el plan (y, en el instalador, la unidad que se generaría) y **no toca nada**.      |
+| Sin `--simular`             | El `create-app` crea la app; el `instalar` instala y habilita la unidad (hace falta root). |
 
 Códigos de salida de los dos: **0** correcto · **1** error · **2** datos inválidos.
 
 ## Los pins van quemados
 
-Los pins (el kit ISWC, la base del backend, las bases de los dos fronts y los transversales) están **quemados dentro
-de `create-app.ts`**: un SHA de 40 hex, nunca una rama, nunca `main`, nunca `latest`.
+Los pins (el kit ISWC, la base del backend, las bases de los dos fronts y los transversales) están **quemados dentro de
+`create-app.ts`**: un SHA de 40 hex, nunca una rama, nunca `main`, nunca `latest`.
 
-Así una actualización de este repo **no** cambia los repos ya generados: cada app conserva sus bytes. Para subir un
-pin: se cambia la constante del script, se publica el commit nuevo y se generan las apps nuevas.
+Así una actualización de este repo **no** cambia los repos ya generados: cada app conserva sus bytes. Para subir un pin:
+se cambia la constante del script, se publica el commit nuevo y se generan las apps nuevas.
 
 ## La idempotencia
 
-El `create-app` no rompe lo que ya existe: si el contenedor de la app ya está, avisa y sale con código 0 sin tocar
-nada.
+El `create-app` no rompe lo que ya existe: si el contenedor de la app ya está, avisa y sale con código 0 sin tocar nada.

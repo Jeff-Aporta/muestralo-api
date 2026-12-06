@@ -18,7 +18,7 @@ aliases: [AGENTS, agents]
 | ----------- | -------------------------------------------------------------------------------------------------------------------- |
 | Qué         | La base privada del backend: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión. |
 | Para quién  | Las APIs privadas de cada app (`muestralo-<prefijo>-api`), que la extienden.                                         |
-| Dónde       | `D:/VPS/transversales/muestralo-api` (VPS) y su equivalente en el PC.                                                |
+| Dónde       | `D:/VPS/transversales/muestralo-full/base/muestralo-api` (VPS) y su equivalente en el PC.                                                |
 | Visibilidad | **Privado**. Aun así: sin secretos y sin datos de clientes.                                                          |
 
 ## 2. Las reglas que no se rompen
@@ -144,7 +144,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 ## Especificaciones
 
 - [README](agents/specs/README.md) — Las especificaciones de la base muestralo-api: qué hace, qué garantiza y qué contrato cumple.
-- [autonomia](agents/specs/autonomia.md) — Las capacidades de esta base que un SCRIPT tiene que poder hacer solo (la salud, la bandeja de errores, los runbooks con script y ninguna tarea periódica que dependa de un agente) y cuál de ellas ya lo hace. Lo comprueba agents/scripts/verificar-autonomia.mjs y el gate de la cola 4399.
+- [autonomia](agents/specs/autonomia.md) — Las capacidades de esta base que un SCRIPT tiene que poder hacer solo (la salud, la bandeja de errores, los runbooks con script y ninguna tarea periódica que dependa de un agente) y cuál de ellas ya lo hace. Lo comprueba agents/scripts/verificar-autonomia.ts y el gate de la cola 4399.
 - [extension](agents/specs/extension.md) — El contrato que cumple la extension.ts de una API privada de una app para registrar su extensión sobre esta base.
 - [limites](agents/specs/limites.md) — Qué NO trae la base muestralo-api y de dónde sale lo que sí trae: la lógica de la app, sus datos y su raíz.
 - [raiz-de-app](agents/specs/raiz-de-app.md) — Que es la raiz de una app (la carpeta que el bot monta para el agente de WhatsApp), que ficheros la forman, como declara su runtime, que salida JSON espera el bot y donde vive.

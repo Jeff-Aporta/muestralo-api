@@ -1,7 +1,7 @@
 /**
  * schemas.ts — LA FORMA DE LA BASE: todos los TIPOS y los JSON de esquema, en un SOLO fichero.
  *
- * Aquí **no hay lógica**: solo la forma. Cada módulo de `src/` tiene su lógica; las definiciones (los tipos y el
+ * Aquí **no hay lógica**: solo la forma (tipos y Zod, al estilo `schemas.ts` de un plugin de DER). Cada módulo de `src/` tiene su lógica; las definiciones (los tipos y el
  * JSON de esquema) viven todas aquí, para que se lean de un vistazo y no se repitan por los módulos.
  *
  * Qué hay dentro:
@@ -23,11 +23,17 @@
  * estática de la base: los sistemas que la base monta (`SISTEMAS_BASE`).
  */
 
+import { z } from "zod";
 import type { Entity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
 import type { HttpMethod, SecurityInput, SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/database.ts";
 import type { Router } from "@Jeff-Aporta/DER/src/02-controllers/server/router.ts";
-import type { ExtraRouteInput, ServerCtx, ServerPlugin, ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
+import type {
+  ExtraRouteInput,
+  ServerCtx,
+  ServerPlugin,
+  ServerPluginDef,
+} from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/controller.ts";
 import type { FalloRegistrable } from "@Jeff-Aporta/DER/src/03-plugins/ops-errores/schemas.ts";
 import type { Monitor, Supervisor } from "./servicio.ts";
@@ -258,109 +264,124 @@ export type Definiciones = {
 
 // ===================================================================================== der (el catálogo del sistema)
 
-/** Un CAMPO (columna) de una tabla, tal como lo declara su esquema. */
-export type CampoDer = {
+/** Zod de un CAMPO (columna) de una tabla, tal como lo declara su esquema. */
+export const ZCampoDer = z.strictObject({
   /** El nombre de la columna. */
-  nombre: string;
+  nombre: z.string(),
   /** El tipo (`string`, `int`, `bool`, `datetime`…). */
-  tipo: string;
+  tipo: z.string(),
   /** Si forma parte de la llave primaria. */
-  pk: boolean;
+  pk: z.boolean(),
   /** Si puede quedar vacío (las pks, no). */
-  nullable: boolean;
+  nullable: z.boolean(),
   /** La longitud (si el tipo la tiene). */
-  longitud?: number | undefined;
+  longitud: z.number().optional(),
   /** Si sale en el listado. */
-  listar: boolean;
+  listar: z.boolean(),
   /** Si es única. */
-  unica: boolean;
+  unica: z.boolean(),
   /** Si no se persiste (la calcula el servidor). */
-  virtual: boolean;
+  virtual: z.boolean(),
   /** Los valores permitidos (si el campo es una enumeración). */
-  valores?: readonly (string | number)[] | undefined;
-};
+  valores: z.array(z.union([z.string(), z.number()])).readonly().optional(),
+});
+/** Un CAMPO (columna) de una tabla. */
+export type CampoDer = z.infer<typeof ZCampoDer>;
 
-/** Una RELACIÓN entre dos tablas (la declara la entidad que la tiene). */
-export type RelacionDer = {
+/** Zod del método HTTP de una acción. */
+export const ZMetodoHttp = z.enum(["GET", "POST", "PUT", "DELETE", "PATCH"]);
+
+/** Zod de una RELACIÓN entre dos tablas (la declara la entidad que la tiene). */
+export const ZRelacionDer = z.strictObject({
   /** El sistema (plugin) que declara la relación. */
-  sistema: string;
+  sistema: z.string(),
   /** La entidad que la declara. */
-  entidad: string;
+  entidad: z.string(),
   /** El nombre de la relación (la clave en `relations`). */
-  nombre: string;
+  nombre: z.string(),
   /** `one` (1:1 / N:1) o `many` (1:N). */
-  tipo: "one" | "many";
+  tipo: z.enum(["one", "many"]),
   /** La entidad destino. */
-  destino: string;
+  destino: z.string(),
   /** Qué columnas se emparejan (`columna local` → `columna del detalle`). */
-  por: Record<string, string>;
-};
+  por: z.record(z.string(), z.string()),
+});
+/** Una RELACIÓN entre dos tablas. */
+export type RelacionDer = z.infer<typeof ZRelacionDer>;
 
-/** Una ACCIÓN: un verbo que el sistema expone sobre una tabla. */
-export type AccionDer = {
+/** Zod de una ACCIÓN: un verbo que el sistema expone sobre una tabla. */
+export const ZAccionDer = z.strictObject({
   /** El verbo (`listar`, `consultar`, `crear`, `modificar`, `eliminar`, `relacionar` o el id de un path). */
-  verbo: string;
+  verbo: z.string(),
   /** El método HTTP. */
-  metodo: HttpMethod;
+  metodo: ZMetodoHttp,
   /** La ruta (relativa a `/api`). */
-  ruta: string;
+  ruta: z.string(),
   /** El sistema (plugin) que la expone. */
-  sistema: string;
+  sistema: z.string(),
   /** La tabla sobre la que actúa (si es de una tabla). */
-  tabla?: string | undefined;
+  tabla: z.string().optional(),
   /** Si es pública (no pide sesión). */
-  publica: boolean;
-};
+  publica: z.boolean(),
+});
+/** Una ACCIÓN. */
+export type AccionDer = z.infer<typeof ZAccionDer>;
 
-/** Una TABLA (una entidad) con sus campos, sus relaciones y sus acciones. */
-export type TablaDer = {
+/** Zod de una TABLA (una entidad) con sus campos, sus relaciones y sus acciones. */
+export const ZTablaDer = z.strictObject({
   /** El sistema (plugin) al que pertenece. */
-  sistema: string;
+  sistema: z.string(),
   /** La clave de la entidad dentro de su sistema. */
-  clave: string;
+  clave: z.string(),
   /** El nombre lógico (`mensajes.mensaje`). */
-  nombre: string;
+  nombre: z.string(),
   /** El singular (para las rutas de un registro). */
-  singular: string;
+  singular: z.string(),
   /** El plural (para las rutas del listado). */
-  plural: string;
+  plural: z.string(),
   /** El nombre de la tabla en la base de datos. */
-  tabla: string;
+  tabla: z.string(),
   /** Si se publica por API. */
-  expuesta: boolean;
+  expuesta: z.boolean(),
   /** Si admite escrituras por el CRUD. */
-  administrable: boolean;
+  administrable: z.boolean(),
   /** Sus campos. */
-  campos: CampoDer[];
+  campos: z.array(ZCampoDer),
   /** Sus relaciones. */
-  relaciones: RelacionDer[];
+  relaciones: z.array(ZRelacionDer),
   /** Sus acciones. */
-  acciones: AccionDer[];
-};
+  acciones: z.array(ZAccionDer),
+});
+/** Una TABLA (una entidad). */
+export type TablaDer = z.infer<typeof ZTablaDer>;
 
-/** Un SISTEMA: un plugin montado (un bloque de tablas, relaciones y acciones). */
-export type SistemaDer = {
+/** Zod de un SISTEMA: un plugin montado (un bloque de tablas, relaciones y acciones). */
+export const ZSistemaDer = z.strictObject({
   /** La clave del sistema (la del plugin). */
-  clave: string;
+  clave: z.string(),
   /** Cómo se llama. */
-  nombre: string;
+  nombre: z.string(),
   /** Qué hace, en una frase. */
-  que: string;
+  que: z.string(),
   /** Las tablas que trae (sus claves). */
-  tablas: string[];
-};
+  tablas: z.array(z.string()),
+});
+/** Un SISTEMA. */
+export type SistemaDer = z.infer<typeof ZSistemaDer>;
 
-/** EL CATÁLOGO del sistema: qué hay, cómo se relaciona y qué se puede hacer. */
-export type CatalogoDer = {
+/** Zod del CATÁLOGO del sistema: qué hay, cómo se relaciona y qué se puede hacer. */
+export const ZCatalogoDer = z.strictObject({
   /** Los sistemas montados. */
-  sistemas: SistemaDer[];
+  sistemas: z.array(ZSistemaDer),
   /** Las tablas. */
-  tablas: TablaDer[];
+  tablas: z.array(ZTablaDer),
   /** Las relaciones entre las tablas. */
-  relaciones: RelacionDer[];
+  relaciones: z.array(ZRelacionDer),
   /** Las acciones que el sistema expone. */
-  acciones: AccionDer[];
-};
+  acciones: z.array(ZAccionDer),
+});
+/** EL CATÁLOGO del sistema. */
+export type CatalogoDer = z.infer<typeof ZCatalogoDer>;
 
 /** Un sistema declarado por la base (la parte estática del catálogo). */
 export type SistemaDeclarado = {

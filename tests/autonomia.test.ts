@@ -3,7 +3,7 @@
  *
  * Lo que se comprueba (lo mínimo que corresponde a este encargo):
  *
- * - `agents/scripts/verificar-autonomia.mjs` corre SIN RED y devuelve un JSON con una línea por capacidad;
+ * - `agents/scripts/verificar-autonomia.ts` corre SIN RED y devuelve un JSON con una línea por capacidad;
  * - la capacidad `salud` (local) y la `errores` (la bandeja, en solo lectura) están en verde: la app se sostiene
  *   sin que nadie mire nada;
  * - el código de salida dice lo mismo que el JSON (0 en verde, 1 si algo falla).
@@ -29,7 +29,7 @@ type Capacidad = {
 
 Deno.test("el verificador de autonomía devuelve un JSON con las capacidades de la app", async () => {
   const r = await new Deno.Command(Deno.execPath(), {
-    args: ["run", "-A", join(RAIZ, "agents/scripts/verificar-autonomia.mjs")],
+    args: ["run", "-A", join(RAIZ, "agents/scripts/verificar-autonomia.ts")],
     cwd: RAIZ,
     stdout: "piped",
     stderr: "piped",
