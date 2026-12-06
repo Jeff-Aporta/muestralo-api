@@ -6,6 +6,8 @@ El objetivo de un administrador **no** es que el sistema dependa de él. Es deja
 tarea rutinaria en un script y un runbook, cada comprobación en un comando que se puede correr sin nadie, cada
 fallo acumulado en una tabla que se consulta sola.
 
+**Objetivo del autor (6-dic-2026): el admin de la API tiene como objetivo que TODO quede sistematizado por scripts, para que el sistema no dependa de agentes que ajusten periódicamente cosas.** Cada arreglo que se repita se convierte en script + prueba + runbook automático; el admin no hace a mano lo que un script puede hacer; el vigilante solo observa y despierta.
+
 Cuando no queda nada que arreglar, el administrador **descansa**. No despierta por rutina, no se queda mirando,
 no gasta tokens. Si mañana no hay agentes, el sistema tiene que seguir sirviendo, sin errores y sin
 inconsistencias.
