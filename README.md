@@ -77,6 +77,46 @@ export const extension: ExtensionApp = {
 
 El detalle está en [`agents/specs/extension.md`](agents/specs/extension.md).
 
+### El init: quién monta los plugins
+
+El **init** es [`src/plugins.ts`](src/plugins.ts) y arma **todos** los plugins de una app:
+
+| Qué                                            | De dónde sale                                                        |
+| ---------------------------------------------- | -------------------------------------------------------------------- |
+| Los **genéricos** de la base (`auth`, `permisos`, `tiquetes`, `mensajes`, `archivos`, `notificaciones`, `urls`, `errores`) | De DER, por CDN con el SHA quemado. |
+| Los **transversales** (`whatsapp`, …)          | De `muestralo-api-utils`, por CDN con el SHA quemado. Se **consumen**, no se reimplementan. |
+| El de la **propia app**                         | Lo registra la app en su extensión (`plugins`).                     |
+
+La app pide un transversal **por su clave** (no lo copia):
+
+```ts
+export const extension: ExtensionApp = {
+  transversales: ["whatsapp"],
+  plugins: [miPlugin],
+};
+```
+
+Cada plugin queda registrado con **su definición** (sus tipos y su JSON de esquema) y **sus controllers**.
+
+### Otra app que quiera interactuar
+
+El **punto de acceso único** es [`src/index.ts`](src/index.ts) (la API pública del paquete es `mod.ts`, que solo
+re-exporta el index). Ahí está el init (`armarPlugins`), los controllers del server (`controllersDe`) y las
+**definiciones de una vez** (`definiciones`: los plugins, sus definiciones, sus controllers y el catálogo).
+
+```ts
+import { definiciones } from "@jeff-aporta/muestralo-api";
+
+const { controllers, defs, catalogo } = definiciones({ plugins });
+const productos = controllers["miapp"]?.["producto"];
+await productos?.post({ nombre: "Pan" });
+const listado = await productos?.list();
+```
+
+**Ninguna app toca la base de datos por su cuenta**: la base no se expone (ni se abre) desde el index; todo pasa por
+los controllers de DER. El ejemplo real, que arranca la app y llama a un controller, está en
+[`examples/otra-app-por-el-index.ts`](examples/otra-app-por-el-index.ts) (`deno task ejemplo`).
+
 **3. Arrancar**:
 
 ```bash
@@ -125,8 +165,24 @@ El detalle está en [`agents/specs/root.md`](agents/specs/root.md).
 | `urls`           | Enlaces cortos con caducidad.                                               | `dat_urls`, …                   |
 | `errores`        | La bandeja de lo que falló (nada se pierde en silencio).                    | `ops_errores`, …                |
 
-Se arman en [`src/plugins.ts`](src/plugins.ts). Lo que **no** está aquí (catálogos, textos, precios, flujos de negocio)
-está en [`agents/specs/limites.md`](agents/specs/limites.md), con su origen.
+Se arman en [`src/plugins.ts`](src/plugins.ts) (el init, que además monta los transversales y el plugin de la app). Lo
+que **no** está aquí (catálogos, textos, precios, flujos de negocio) está en
+[`agents/specs/limites.md`](agents/specs/limites.md), con su origen.
+
+Los **transversales** (los que usan más de una app y son iguales en todas: hoy, el canal de WhatsApp) viven en
+`muestralo-api-utils`, se **consumen** con su SHA quemado y la app los pide por su clave (`transversales`).
+
+### La bandeja: los errores se acumulan solos
+
+La tabla `ops_errores` (la del plugin `errores` de DER) **se llena sola**: el `onError` del router es el del plugin
+(`onErrorRegistrando`), así que cada fallo ≥ 500 del server deja su fila con su `huella` y su contador de `repeticiones`;
+las tareas que fallan y las promesas sin capturar también dejan la suya (ver [`src/errores.ts`](src/errores.ts)). Los
+4xx no entran (son de quien llama).
+
+Y la bandeja **no invoca a nadie**: en esta base no hay triggers ni lanzadores de admins. La consulta es de quien
+vigila, y tiene dos formas: por el controller del servidor (`GET /api/errores/cola`, con sesión) o con el script de
+solo lectura ([`agents/scripts/verificar-errores.mjs`](agents/scripts/verificar-errores.mjs)). El turno de quien la
+consulta está en [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md).
 
 ## 5. El worker
 
@@ -141,20 +197,62 @@ El detalle está en [`agents/specs/worker.md`](agents/specs/worker.md).
 ## 6. Comandos
 
 ```bash
-deno task check     # comprueba los tipos de todo (main, mod, src, tests, raíces)
+deno task check     # comprueba los tipos de todo (main, mod, src, tests, examples, raíces)
 deno task test      # humo: sin red, con SQLite en memoria (y las pruebas de las raíces)
 deno task serve     # arranca el proceso (HTTP + worker)
+deno task ejemplo   # el ejemplo real: arranca la app y llama a un controller por el index
 deno task pin:der   # el SHA de DER es el MISMO en todos los deno.json del repo
 deno task test:all  # check + lint + test + pin:der
 ```
 
+> **El lock y el BOM de DER**: el fichero de DER `src/03-plugins/ops-errores/index.ts` lleva BOM (los tres bytes de
+> orden de marcas al principio del fichero). Deno **escribe** en `deno.lock` el hash de ese URL **sin** el BOM, pero lo
+> **verifica** **con** el BOM: por eso `deno task test` se caía con «Integrity check failed for remote specifier». El
+> `deno.lock` de este repo lleva ese hash **con** el BOM (el que verifica). Si alguien regenera el lock entero, ese
+> hash hay que volver a ponerlo con el BOM (`sha256sum` del fichero servido por el CDN), o el `deno task test` se cae
+> otra vez.
+
+### Crear una app (script de CDN)
+
+El **create-app** también es un script de CDN ([`agents/scripts/create-app.ts`](agents/scripts/create-app.ts)): crea
+el contenedor `apps/muestralo-<prefijo>-full/` y sus cuatro repos hijos, con sus ficheros base y con los pins
+**quemados** en el propio script (SHA de 40 hex, nunca `main` ni `latest`). La misma entrada produce los mismos bytes.
+
+```bash
+# el plan primero: no toca nada (es el modo de fábrica)
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/create-app.ts \
+  --simular --nombre "Prueba" --prefijo prueba --destino <dir>
+
+# crear de verdad
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/create-app.ts \
+  --nombre "Prueba" --prefijo prueba --destino <dir>
+```
+
+- `--destino` es la raíz donde vive `apps/` (si el destino ya es la carpeta `apps/`, la app se crea dentro de ella).
+- **La creación no toca GitHub**: publicar los repos y empujar es otro paso (la luz verde).
+- Los repos que se crean no se borran: lo que se descarta, se aparta.
+
 ## 7. Despliegue (VPS)
 
-El servicio vive en [`deploy/systemd/`](deploy/systemd/):
+El servicio se instala con un **script de CDN**: no hace falta clonar nada y no hay scripts de shell que se puedan
+desincronizar.
 
-- `muestralo-api@.service`: unidad con `Restart=always` y reinicio manual documentado.
-- `instalar.sh`: **no instala nada por sí solo**; `--simular` imprime el plan y `--instalar` lo aplica. El corte de los
-  servicios en producción lo hace el orquestador, no este repo.
+```bash
+# simular (no toca nada): es el modo de fábrica
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/instalar.ts \
+  --simular --app <prefijo> --puerto <puerto>
+
+# instalar de verdad (lo hace el orquestador): instala y habilita la unidad
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/instalar.ts \
+  --instalar --app <prefijo> --puerto <puerto>
+```
+
+- [`agents/scripts/instalar.ts`](agents/scripts/instalar.ts): genera la unidad de plantilla `muestralo-api@.service`
+  (una instancia por app: `%i` es el prefijo) **de forma determinista**: la plantilla va **quemada** en el script, así
+  que las mismas opciones producen el mismo fichero, byte a byte.
+- **Sin `--instalar` no se toca nada** (el script imprime el plan y la unidad que se generaría). Y **no arranca** el
+  servicio: el corte de los servicios en producción lo hace el orquestador, no este repo.
+- El servicio tiene `Restart=always`: si el proceso **muere**, el sistema lo vuelve a levantar a los 5 segundos.
 
 ## 8. Secretos y datos
 
@@ -171,27 +269,45 @@ Nunca se escriben secretos en un `.md`, ni en el código, ni en el log: el log d
 ```
 muestralo-api/
   main.ts              el proceso (HTTP + worker + watchdog)
-  mod.ts               la API pública de la base (lo que importa una app)
+  mod.ts               la API pública de la base (solo re-exporta el index)
   src/
-    api.ts             el armado: base + extensión = API
-    config.ts          el archivo de app
-    extension.ts       el punto de extensión (sus tipos)
-    plugins.ts         los plugins genéricos
-    root.ts            la convención root/
-    rutas.ts           las rutas genéricas (info, salud, salud/listo, reglas)
-    salud.ts           el estado de salud
-    worker.ts          el supervisor de tareas
-    entorno.ts         el entorno y los secretos
-    sdnotify.ts        el latido para el watchdog de systemd
-    cargar.ts          cargar la app (archivo + extensión)
+    index.ts           EL PUNTO DE ACCESO ÚNICO: el init, los controllers del server y las definiciones
+    schemas.ts         LA FORMA: todos los tipos y el JSON de esquema (tablas, campos, relaciones, acciones)
+    der.ts             LA LÓGICA DE DER: la base de datos, los controllers del servidor y las semillas
+    api.ts             el armado: base + extensión = API (y las rutas genéricas)
+    config.ts          la configuración: el archivo de app, el entorno, los secretos, root/ y su carga
+    extension.ts       el punto de extensión de la app
+    plugins.ts         el init: los plugins genéricos, los transversales y el de la propia app
+    servicio.ts        el servicio: la salud, las tareas y el latido
+  examples/            el ejemplo real (otra app usa SOLO el index)
   tests/               el humo (sin red, SQLite en memoria)
-  deploy/systemd/      la unidad de servicio y su instalador
   agents/              el material de los agentes (specs, runbooks, scripts y las raíces)
     specs/             el QUÉ (root, extensión, worker, límites, raíz de una app)
     runbooks/          los procedimientos repetibles (crear la API de una app, montar una raíz)
-    scripts/           las herramientas que ejecutan los agentes (verificadores, pins)
+    scripts/           las herramientas que ejecutan los agentes (el instalador, el create-app, los verificadores)
     raices/<slug>/     la raíz de cada app (la carpeta que monta el bot de WhatsApp)
 ```
+
+### Las dos reglas de `src/`
+
+1. **Un fichero, una responsabilidad.** `src/` está aplanado: cada fichero tiene una sola tarea y su nombre la dice.
+2. **La FORMA va en `src/schemas.ts`; la LÓGICA, en su sitio.** Todos los tipos (y el JSON de esquema: sistemas,
+   tablas, campos, relaciones y acciones) están en `schemas.ts`, que no tiene ni una línea de lógica. `src/der.ts` es
+   la lógica de DER: la base de datos, los controllers del servidor (listar, consultar, crear, modificar y relacionar)
+   y las semillas.
+
+### El catálogo del sistema
+
+`GET /api/catalogo` (con sesión) dice **qué puede hacer el API**: los sistemas montados, las tablas con sus campos y
+sus relaciones, y las acciones con su verbo y su ruta. Las partes también van sueltas: `/api/catalogo/sistemas`,
+`/api/catalogo/tablas`, `/api/catalogo/relaciones` y `/api/catalogo/acciones`. Es la forma fidedigna de lo que el API
+expone: si algo no está en el catálogo, no existe.
+
+### Un plugin, un fichero
+
+Un plugin declara **su definición (tipos + JSON) y sus controllers** en un solo fichero, al estilo de
+`der/src/03-plugins/com-mensajes/index.ts`. En esta base, el que se arma es `src/plugins.ts` (los plugins genéricos
+que monta en cualquier app); el de una app concreta va en su API privada.
 
 ## 10. El material de los agentes
 

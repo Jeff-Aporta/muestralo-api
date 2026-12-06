@@ -5,7 +5,7 @@
  */
 
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import { prepararRoot, rutaSecretos, rutaSqlite, rutasRoot, SUBCARPETAS_ROOT } from "../src/root.ts";
+import { prepararRoot, rutaSecretos, rutaSqlite, rutasRoot, SUBCARPETAS_ROOT } from "../src/config.ts";
 
 Deno.test("root/ tiene las seis subcarpetas de la convención", () => {
   assertEquals([...SUBCARPETAS_ROOT], ["db", "md", "rag", "scripts", "runbooks", "agentes"]);

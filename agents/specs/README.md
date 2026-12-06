@@ -18,6 +18,7 @@ Las **specs** describen el QUÉ: el comportamiento observable, los contratos y l
 | Documento | Para qué sirve |
 |---|---|
 | [extension.md](extension.md) | El módulo `extension.ts` de la app exporta un objeto (`export const extension` o `export default`): |
+| [autonomia.md](autonomia.md) | Las capacidades de esta base que un **script** tiene que poder hacer solo (la salud, la bandeja de errores, los runbooks con script y ninguna tarea periódica que dependa de un agente) y cuál de ellas ya lo hace. |
 | [limites.md](limites.md) | La base se armó con lo **genérico** que había en el API de CRM (`api-crm`), no con el API entero. |
 | [root.md](root.md) | La API de una app (su repo privado `muestralo-<prefijo>-api`) tiene esta forma: |
 | [worker.md](worker.md) | Las dos son **públicas** (un watchdog no tiene usuario) y **no dicen nada del negocio**: ni nombres de clientes, ni cifras, ni secretos. |

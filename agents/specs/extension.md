@@ -22,21 +22,23 @@ export const extension: ExtensionApp = {
   reglas: [],
   rutas: [],
   plugins: [],
+  transversales: [],
   contexto: undefined,
   seed: undefined,
   tareas: [],
 };
 ```
 
-| Campo       | Qué registra                                                                | Notas                                                                               |
-| ----------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `entidades` | Las entidades de la app.                                                    | Cada una se publica con el CRUD de DER (su tabla, sus rutas, su seguridad).         |
-| `reglas`    | Las reglas de negocio **con nombre** (`{ nombre, descripcion, ambito? }`).  | La base las publica en `GET /api/reglas`. Los nombres no se repiten.                |
-| `rutas`     | Las rutas de negocio: `{ method, path, security?, handler }`.               | La ruta es relativa a `/api`. `security` acepta `"public"`, `"protected"` o `true`. |
-| `plugins`   | Plugins de DER que la app además necesita.                                  | Se arman con el mismo `createServer` de DER.                                        |
-| `contexto`  | Quién es la sesión y en qué **ámbito** actúa: `{ iusuario, iambito, rol }`. | Sin esto, la app es de un solo ámbito (el de su prefijo).                           |
-| `seed`      | La siembra de la app (idempotente).                                         | Se corre **después** de sembrar las tablas.                                         |
-| `tareas`    | Las tareas programadas de la app: `{ nombre, cron, handler }`.              | El cron es de 5 campos en UTC. Los nombres no se repiten.                           |
+| Campo           | Qué registra                                                                | Notas                                                                               |
+| --------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `entidades`     | Las entidades de la app.                                                    | Cada una se publica con el CRUD de DER (su tabla, sus rutas, su seguridad).         |
+| `reglas`        | Las reglas de negocio **con nombre** (`{ nombre, descripcion, ambito? }`).  | La base las publica en `GET /api/reglas`. Los nombres no se repiten.                |
+| `rutas`         | Las rutas de negocio: `{ method, path, security?, handler }`.               | La ruta es relativa a `/api`. `security` acepta `"public"`, `"protected"` o `true`. |
+| `plugins`       | Plugins de DER que la app además necesita.                                  | Se arman con el mismo `createServer` de DER.                                        |
+| `transversales` | Los plugins **transversales** que la app necesita, **por su clave**.        | Se montan tal cual (no se reimplementan): `["whatsapp"]`. Uno desconocido se ignora con un aviso. |
+| `contexto`      | Quién es la sesión y en qué **ámbito** actúa: `{ iusuario, iambito, rol }`. | Sin esto, la app es de un solo ámbito (el de su prefijo).                           |
+| `seed`          | La siembra de la app (idempotente).                                         | Se corre **después** de sembrar las tablas.                                         |
+| `tareas`        | Las tareas programadas de la app: `{ nombre, cron, handler }`.              | El cron es de 5 campos en UTC. Los nombres no se repiten.                           |
 
 ## 2. Lo que la base garantiza
 
@@ -48,6 +50,7 @@ export const extension: ExtensionApp = {
 | `E-04` | Las reglas se publican en `GET /api/reglas`, que **pide sesión**.                                                                                              |
 | `E-05` | Las tareas de la app se corren con el mismo supervisor que las de la base: si una falla, no tumba el API.                                                      |
 | `E-06` | El ámbito (`iambito`) es lo que aísla los datos: el mismo valor que usa el plugin de tiquetes y el de permisos.                                                |
+| `E-07` | Un transversal que la app pide por su clave se monta con **su** definición (la de `muestralo-api-utils`, no una copia): sus tablas, sus rutas y sus verbs. |
 
 ## 3. Lo que la app NO puede hacer
 

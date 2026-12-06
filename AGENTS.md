@@ -72,10 +72,12 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 
 ### 2.6 El proceso
 
+- **El contrato de los administradores**: [`agents/OBJETIVO-COMUN-ADMINS.md`](agents/OBJETIVO-COMUN-ADMINS.md) es el
+  objetivo común de los administradores de esta app: **lo lee todo agente** que la toque.
 - **WIP antes de tocar**: se reclama en el WIP compartido (`wip_reclamar`) y se cierra con la prueba.
 - **MD obligatorio**: lo que se aprenda se escribe en el `.md` que corresponda, **en el mismo commit**.
-- **No se toca `/opt` ni los servicios en producción**: el corte lo hace el orquestador. `deploy/systemd/instalar.sh`
-  existe, pero sin `--instalar` no hace nada.
+- **No se toca `/opt` ni los servicios en producción**: el corte lo hace el orquestador. `agents/scripts/instalar.ts`
+  existe, pero sin `--instalar` no hace nada (y nunca arranca el servicio).
 - **Un commit, un autor**: nunca un trailer `Co-Authored-By:`.
 
 ## 3. Mapa del repo
@@ -84,6 +86,7 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 | ------------------------------------------------------ | -------------------------------------------------------------------- |
 | [`README.md`](README.md)                               | Cómo se usa la base (archivo de app, extensión, worker, despliegue). |
 | [`agents/README.md`](agents/README.md)                 | Qué hay en `agents/`: el material de los agentes y los perfiles.      |
+| [`agents/OBJETIVO-COMUN-ADMINS.md`](agents/OBJETIVO-COMUN-ADMINS.md) | El contrato de los administradores de esta app: el objetivo común (dejar el sistema autónomo). |
 | [`agents/specs/root.md`](agents/specs/root.md)         | La convención `root/` (dónde vive cada cosa de la app).              |
 | [`agents/specs/extension.md`](agents/specs/extension.md) | El punto de extensión (qué puede registrar una app).                 |
 | [`agents/specs/worker.md`](agents/specs/worker.md)       | El worker: salud, tareas y reinicio automático.                      |
@@ -93,6 +96,7 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 | [`agents/runbooks/base-api-privada-app.md`](agents/runbooks/base-api-privada-app.md) | Crear la API privada de una app sobre esta base. |
 | [`agents/runbooks/raiz-de-app-para-el-bot.md`](agents/runbooks/raiz-de-app-para-el-bot.md) | Montar y refrescar la raíz en el bot. |
 | [`agents/runbooks/catalogo-de-la-raiz.md`](agents/runbooks/catalogo-de-la-raiz.md) | El catálogo de la raíz: exportar, calentar, buscar y cotizar. |
+| [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md) | El turno del admin de una app: salud, bandeja de errores, handoff y dormir. |
 
 ## 4. El DER se consume por CDN con SHA fijo
 
@@ -132,6 +136,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 ## Runbooks
 
 - [README](agents/runbooks/README.md) — Los procedimientos repetibles de este repo, uno por archivo, con su disparador y su script.
+- [admin-muestralo-api](agents/runbooks/admin-muestralo-api.md) — El turno del administrador de una app sobre esta base: mirar la salud, vaciar la bandeja de errores (la tabla que se llena sola), escribir el handoff y dormir cuando no hay nada.
 - [base-api-privada-app](agents/runbooks/base-api-privada-app.md) — Crear la API privada de una app (muestralo-<prefijo>-api) sobre la base muestralo-api, con su archivo de app, su extensión, su root/ y su despliegue que no se cae.
 - [catalogo-de-la-raiz](agents/runbooks/catalogo-de-la-raiz.md) — El catalogo de una app en la raiz que monta el bot: exportarlo desde la API, leerlo con los controllers de DER en solo lectura, Preheat los vectores y cotizar un pedido sin que el modelo calcule nada.
 - [raiz-de-app-para-el-bot](agents/runbooks/raiz-de-app-para-el-bot.md) — Montar, refrescar y desplegar la raiz de una app (la carpeta que el bot de WhatsApp monta en solo lectura): actualizar el catalogo desde la API, precalentar los vectores, apuntar la tabla de raices al sitio nuevo, instalar la copia de solo lectura y comprobar que el bot responde.
@@ -139,14 +144,21 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 ## Especificaciones
 
 - [README](agents/specs/README.md) — Las especificaciones de la base muestralo-api: qué hace, qué garantiza y qué contrato cumple.
+- [autonomia](agents/specs/autonomia.md) — Las capacidades de esta base que un SCRIPT tiene que poder hacer solo (la salud, la bandeja de errores, los runbooks con script y ninguna tarea periódica que dependa de un agente) y cuál de ellas ya lo hace. Lo comprueba agents/scripts/verificar-autonomia.mjs y el gate de la cola 4399.
 - [extension](agents/specs/extension.md) — El contrato que cumple la extension.ts de una API privada de una app para registrar su extensión sobre esta base.
 - [limites](agents/specs/limites.md) — Qué NO trae la base muestralo-api y de dónde sale lo que sí trae: la lógica de la app, sus datos y su raíz.
 - [raiz-de-app](agents/specs/raiz-de-app.md) — Que es la raiz de una app (la carpeta que el bot monta para el agente de WhatsApp), que ficheros la forman, como declara su runtime, que salida JSON espera el bot y donde vive.
 - [root](agents/specs/root.md) — La convención root/: dónde vive cada cosa de una app (datos, contexto, scripts, runbooks y agentes) y qué se monta en el bot.
 - [worker](agents/specs/worker.md) — El worker de la base: salud, tareas y reinicio automático, y cómo garantiza que el servicio no se caiga.
 
+## Skills
+
+- [README](agents/skills/README.md) — Las skills (las reglas que se cargan)
+- [SKILL](agents/skills/documentar-iswc/SKILL.md) — Documentar esta base (o cualquier repo de Muéstralo) con el visor del kit ISWC (iswc-md-docs-vault): las hojas .md con frontmatter, los wikilinks, los embeds, los adjuntos y el pin quemado del kit. Úsala cuando hay que crear, rehacer o ampliar docs/index.html, docs/README.md o las hojas, o cuando hay que quitar un visor escrito a mano. Ningún componente se implementa a mano.
+
 ## Herramientas y scripts
 
+- [OBJETIVO-COMUN-ADMINS](agents/OBJETIVO-COMUN-ADMINS.md) — Contrato de los administradores de todas las APIs con admin. Lo lee **todo** agente que toque esta app.
 - [README](agents/README.md) — Qué hay en agents/: las specs (el QUÉ), los runbooks (el CÓMO), los scripts de los agentes y los perfiles de asistente.
 - [assistant-app](agents/assistant-cli/assistant-app.md) — Qué es el perfil de asistente de una app (el AGENTS.md que el bot monta en su raíz), qué reglas tiene y dónde vive.
 - [assistant-tg](agents/assistant-cli/assistant-tg.md) — reglas del asistente de wpp, lo que puede y no puede hacer en general para las apis, aqui deben estar enlazados los runbooks de lo que el agente puede usar
@@ -154,12 +166,13 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [assistant](agents/assistant-cli/assistant.md) — reglas generales de la personalidad de los asistentes, lo que envuelva tanto al de wpp y el de tg, lo que sea compartido entre ambos para no repetir
 - [](agents/assistant-cli/storage/files/recive/.md) — aqui debe ir bien organizado y folderizado los archivos que se reciban, como imagenes, pdf, audios y demás, todo bien nombrado como
 - [](agents/assistant-cli/storage/files/to-send/.md) — aqui deben ir los archivos en general que se van a mandar a los usuarios, como los que son los menus o catalogos en pdf, imagenes promocionales y cosas generale
-- [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el verificador del pin de DER y los que usan los runbooks de este repo.
+- [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno), el verificador del pin de DER y el verificador de los errores de la app (solo lectura).
 
 ## Subproyectos
 
-- [README](deploy/systemd/README.md) — La base no se despliega sola: cada app tiene su propio proceso y su propia unidad systemd, y la instalación no toca los servicios en producción.
 - [010-Que-es](docs/010-General/010-Que-es.md) — Qué es la base muestralo-api, qué resuelve y qué NO trae: la lógica de cada app vive en su API privada.
+- [020-Documentar-con-ISWC](docs/010-General/020-Documentar-con-ISWC.md) — Cómo se documenta en Muéstralo: el visor del kit ISWC con el pin quemado, el frontmatter de las hojas, los wikilinks, los embeds y el índice en JSON.
+- [030-Documentos-y-adjuntos](docs/010-General/030-Documentos-y-adjuntos.md) — La convención de carpetas de la documentación (NN-Nombre/ y 999-Adjuntos/), cómo se nombra una hoja y los pasos para añadir una hoja nueva.
 - [README](docs/README.md) — El índice de la documentación de muestralo-api: qué es, cómo se usa y dónde está cada cosa.
 
 ## Documentación
