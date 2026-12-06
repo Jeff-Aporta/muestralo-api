@@ -15,13 +15,14 @@ Deno.test("las rutas de root/ se calculan sobre la base indicada", async () => {
   const dir = await Deno.makeTempDir({ prefix: "muestralo-api-root-" });
   try {
     const rutas = rutasRoot("./root", dir);
-    assertEquals(rutas.root, `${dir}/root`);
-    assertEquals(rutas.db, `${dir}/root/db`);
-    assertEquals(rutas.md, `${dir}/root/md`);
-    assertEquals(rutas.rag, `${dir}/root/rag`);
-    assertEquals(rutas.scripts, `${dir}/root/scripts`);
-    assertEquals(rutas.runbooks, `${dir}/root/runbooks`);
-    assertEquals(rutas.agentes, `${dir}/root/agentes`);
+    const n = (x: string) => x.replaceAll("\\", "/");
+    assertEquals(n(rutas.root), `${n(dir)}/root`);
+    assertEquals(n(rutas.db), `${n(dir)}/root/db`);
+    assertEquals(n(rutas.md), `${n(dir)}/root/md`);
+    assertEquals(n(rutas.rag), `${n(dir)}/root/rag`);
+    assertEquals(n(rutas.scripts), `${n(dir)}/root/scripts`);
+    assertEquals(n(rutas.runbooks), `${n(dir)}/root/runbooks`);
+    assertEquals(n(rutas.agentes), `${n(dir)}/root/agentes`);
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
@@ -50,9 +51,9 @@ Deno.test("la base de datos de la app vive en root/db", async () => {
   const dir = await Deno.makeTempDir({ prefix: "muestralo-api-root-" });
   try {
     const rutas = rutasRoot("./root", dir);
-    assertStringIncludes(rutaSqlite(rutas, "app"), "/root/db/app.sqlite");
-    assertStringIncludes(rutaSqlite(rutas, "otro.sqlite"), "/root/db/otro.sqlite");
-    assertStringIncludes(rutaSecretos(rutas), "/root/secrets.json");
+    assertStringIncludes(rutaSqlite(rutas, "app").replaceAll("\\", "/"), "/root/db/app.sqlite");
+    assertStringIncludes(rutaSqlite(rutas, "otro.sqlite").replaceAll("\\", "/"), "/root/db/otro.sqlite");
+    assertStringIncludes(rutaSecretos(rutas).replaceAll("\\", "/"), "/root/secrets.json");
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
