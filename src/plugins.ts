@@ -33,6 +33,7 @@ import {
 } from "@Jeff-Aporta/DER/src/03-plugins/index.ts";
 import { discoAlmacen } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disco.ts";
 import { registry } from "@Jeff-Aporta/DER/src/01-objects/registry.ts";
+import { clientesServer } from "@jeff-aporta/muestralo-api-utils/plugins/clientes/server.ts";
 import { whatsappServer } from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/server.ts";
 import { buscarSecreto, secretoEfimero } from "./config.ts";
 import type { OpcionesPlugins, PluginsMontados } from "./schemas.ts";
@@ -58,11 +59,12 @@ export const NOMBRES_PLUGINS_BASE = [
  * clave (`extension.transversales`) y el init los monta. Si la app no pide ninguno, no se monta ninguno: una app
  * que no habla con un canal no tiene las tablas de ese canal.
  */
-export const NOMBRES_PLUGINS_TRANSVERSALES = ["whatsapp"] as const;
+export const NOMBRES_PLUGINS_TRANSVERSALES = ["whatsapp", "clientes"] as const;
 
 /** Los transversales que la base sabe montar: su definición (la del transversal, no una copia). */
 const TRANSVERSALES: Record<string, ServerPluginDef> = {
   whatsapp: whatsappServer,
+  clientes: clientesServer,
 };
 
 /**

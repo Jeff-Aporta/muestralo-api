@@ -89,7 +89,7 @@ const PIN_CLI = "d385665ad2b975bbcde7d49b7ea1f061083daff5";
 const PIN_CRM = "cb20dffc455a9426df448dbbfea6173d97c67f00";
 
 /** Los plugins DER transversales (`Jeff-Aporta/muestralo-api-utils`). */
-const PIN_API_UTILS = "111684c036a8d9c5d89e7461916612fcc72a759a";
+const PIN_API_UTILS = "3127b2a4f88c715f9857dde5b29c628912048777";
 
 /** El pin de DER: la librería transversal que la base usa. (El de la base, en su pin.) */
 const PIN_DER = "3c955e463a072aa691bb4370c78681b742cf450c";

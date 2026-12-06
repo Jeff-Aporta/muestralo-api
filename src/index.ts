@@ -109,6 +109,15 @@ export type {
 // ------------------------------------------------------------------------------------- el punto de acceso de los transversales
 
 export { whatsappPlugin } from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/index.ts";
+export { clientesPlugin } from "@jeff-aporta/muestralo-api-utils/plugins/clientes/index.ts";
+export { clientesServer, crearClientes } from "@jeff-aporta/muestralo-api-utils/plugins/clientes/server.ts";
+export type {
+  Cliente,
+  ClienteInput,
+  ContactoCliente,
+  ContextoCliente,
+  FichaCliente,
+} from "@jeff-aporta/muestralo-api-utils/plugins/clientes/schemas.ts";
 export { crearWhatsapp, whatsappServer } from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/server.ts";
 export type {
   WaApp,

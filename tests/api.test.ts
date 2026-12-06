@@ -79,7 +79,7 @@ const extension: ExtensionApp = {
       throw new Error("la tarea de la app está rota");
     },
   }],
-  transversales: ["whatsapp"],
+  transversales: ["whatsapp", "clientes"],
   plugins: [pluginTienda],
 };
 
@@ -210,6 +210,7 @@ Deno.test("el init instala los transversales y el plugin de la app, y el index l
   const info = await pedir("/api/info");
   const cuerpo = await info.json() as { plugins: string[] };
   assert(cuerpo.plugins.includes("whatsapp"), "el plugin transversal whatsapp no está montado");
+  assert(cuerpo.plugins.includes("clientes"), "el plugin transversal clientes no está montado");
   assert(cuerpo.plugins.includes("tienda"), "el plugin de la app no está montado");
 
   // el index da las definiciones DE UNA VEZ: tipos, esquemas y controllers
