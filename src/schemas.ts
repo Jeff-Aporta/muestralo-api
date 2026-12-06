@@ -29,13 +29,14 @@ import type { HttpMethod, SecurityInput, SessionInfo } from "@Jeff-Aporta/DER/sr
 import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/database.ts";
 import type { Router } from "@Jeff-Aporta/DER/src/02-controllers/server/router.ts";
 import type {
+  ExtraRoute,
   ExtraRouteInput,
   ServerCtx,
   ServerPlugin,
   ServerPluginDef,
 } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/controller.ts";
-import type { FalloRegistrable } from "@Jeff-Aporta/DER/src/03-plugins/ops-errores/schemas.ts";
+import type { FalloRegistrable } from "@Jeff-Aporta/DER/src/03-plugins/05-operacion-y-pagos/ops-errores/schemas.ts";
 import type { Monitor, Supervisor } from "./servicio.ts";
 
 // ===================================================================================== app (el archivo de app)
@@ -56,7 +57,14 @@ export type ArchivoApp = {
   adminUsuario: string;
   /** URL pública del API (la usa el acortador de URLs). */
   basePublica: string;
+  /** El catálogo de roles de la app (plugin `id-roles`): los GLOBALES (p. ej. `root`) y los POR APP (p. ej. `admn_main`). */
+  roles: CatalogoRolesApp;
+  /** Las apps cuyo administrador se puede ver en la vista `admin-agentes` (id → nombre visible); opcional. */
+  appsAdmin?: Record<string, string>;
 };
+
+/** El catálogo de roles de una app (vive en la config de muestralo, nunca en DER). */
+export type CatalogoRolesApp = { globales: string[]; app: string[] };
 
 /** Lo que se lee del archivo, antes de aplicar los valores por defecto. */
 export type ArchivoAppCrudo = {
@@ -67,6 +75,8 @@ export type ArchivoAppCrudo = {
   puerto?: unknown;
   adminUsuario?: unknown;
   basePublica?: unknown;
+  roles?: unknown;
+  appsAdmin?: unknown;
 };
 
 // ===================================================================================== entorno y secretos
@@ -199,7 +209,14 @@ export type PluginsBase = {
   urls: ServerPlugin;
   /** Errores: la bandeja de lo que falló (nada se pierde en silencio). */
   errores: ServerPlugin;
+  /** Roles globales (root) y por app (admn_main, usr_cli…): el catálogo es el de la config de la app. */
+  roles: ServerPlugin;
+  /** Vistas (`GET /views/<nombre>`): la vista protegida `admin-agentes` (componente de muestralo-api-utils). */
+  vistas: ServerPlugin;
 };
+
+/** Lo que aporta el componente `admin-agentes` además de su plugin de vistas: la ruta del EP de datos. */
+export type AdminAgentesMontado = { vistas: ServerPlugin; ruta: ExtraRoute };
 
 /**
  * TODOS los plugins montados: los genéricos de la base, los transversales (`muestralo-api-utils`) y los de la app.

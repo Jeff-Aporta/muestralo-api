@@ -76,6 +76,7 @@ import { pathToFileURL } from "node:url";
 import {
   type AppCargada,
   type ArchivoApp,
+  type CatalogoRolesApp,
   type Entorno,
   type ExtensionApp,
   type RutasRoot,
@@ -105,6 +106,52 @@ export const PREFIJO_VALIDO = /^[a-z0-9][a-z0-9-]*$/;
 
 /** Puerto por defecto cuando el archivo de app no dice otro. */
 export const PUERTO_POR_DEFECTO = 8431;
+
+/**
+ * El catálogo de roles por defecto de una app de Muéstralo (plugin `id-roles` de DER): `root` es GLOBAL (ve todas las
+ * apps) y `admn_main` / `usr_cli` son POR APP. Vive aquí (config de muestralo), nunca en DER; el archivo de app puede
+ * sustituirlo con «roles»: { "globales": [...], "app": [...] }.
+ */
+export const CATALOGO_ROLES_POR_DEFECTO: CatalogoRolesApp = { globales: ["root"], app: ["admn_main", "usr_cli"] };
+
+/** Una lista de nombres de rol del archivo de app (o la de por defecto si no viene). */
+function listaDeRoles(valor: unknown, porDefecto: string[], campo: string): string[] {
+  if (valor === undefined) return [...porDefecto];
+  if (!Array.isArray(valor) || !valor.every((r) => typeof r === "string" && /^[a-z0-9][a-z0-9_.:-]{0,79}$/.test(r))) {
+    throw new ErrorConfigApp(`«roles.${campo}» debe ser una lista de nombres de rol (a-z, 0-9, _ . : -).`);
+  }
+  return valor.map((r) => String(r));
+}
+
+/** El catálogo de roles del archivo de app. */
+function catalogoDeRoles(valor: unknown): CatalogoRolesApp {
+  if (valor === undefined) {
+    return { globales: [...CATALOGO_ROLES_POR_DEFECTO.globales], app: [...CATALOGO_ROLES_POR_DEFECTO.app] };
+  }
+  if (typeof valor !== "object" || valor === null || Array.isArray(valor)) {
+    throw new ErrorConfigApp("«roles» debe ser un objeto { globales, app }.");
+  }
+  const globales = "globales" in valor ? valor.globales : undefined;
+  const app = "app" in valor ? valor.app : undefined;
+  return {
+    globales: listaDeRoles(globales, CATALOGO_ROLES_POR_DEFECTO.globales, "globales"),
+    app: listaDeRoles(app, CATALOGO_ROLES_POR_DEFECTO.app, "app"),
+  };
+}
+
+/** Las apps visibles en la vista admin-agentes (id → nombre). */
+function appsAdminDe(valor: unknown): Record<string, string> | undefined {
+  if (valor === undefined) return undefined;
+  if (typeof valor !== "object" || valor === null || Array.isArray(valor)) {
+    throw new ErrorConfigApp("«appsAdmin» debe ser un objeto { id: nombre }.");
+  }
+  const salida: Record<string, string> = {};
+  for (const [id, nombre] of Object.entries(valor)) {
+    if (typeof nombre !== "string" || !nombre.trim()) throw new ErrorConfigApp(`«appsAdmin.${id}» debe ser un nombre.`);
+    salida[id] = nombre.trim();
+  }
+  return salida;
+}
 
 /** Error de configuración: el mensaje dice QUÉ falta, para no dejar al operador adivinando. */
 export class ErrorConfigApp extends Error {
@@ -151,6 +198,8 @@ export function validarArchivoApp(datos: unknown): ArchivoApp {
     puerto,
     adminUsuario,
     basePublica,
+    roles: catalogoDeRoles(crudo.roles),
+    ...(crudo.appsAdmin !== undefined ? { appsAdmin: appsAdminDe(crudo.appsAdmin) ?? {} } : {}),
   };
 }
 
@@ -286,6 +335,7 @@ export function configModoBase(): ArchivoApp {
     puerto: 8431,
     adminUsuario: "root",
     basePublica: "http://127.0.0.1:8431/api",
+    roles: { globales: [...CATALOGO_ROLES_POR_DEFECTO.globales], app: [...CATALOGO_ROLES_POR_DEFECTO.app] },
   };
 }
 

@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "exports": "./mod.ts",
   "imports": {
-    "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@78a0059b66b8d8bd052086691687787079b22317/",
-    "@jeff-aporta/muestralo-api-utils/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api-utils@f672dfd467c4983e8cd7b9677f5ff9d2988392d5/",
+    "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@1da2edd0589997f1d65f677e3883cb0e7ea9f280/",
+    "@jeff-aporta/muestralo-api-utils/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api-utils@794647c06e7f398776c7c0fa24a47322adc36e54/",
     "@Jeff-Aporta/wc-base/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/",
     "@Jeff-Aporta/wc-diagrams/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/components/diagrams/schemas/",
     "zod": "npm:zod@4.6.7",

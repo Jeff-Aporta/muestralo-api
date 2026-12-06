@@ -20,7 +20,7 @@
 
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import type { SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
-import type { ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
+import type { ExtraRoute, ServerPlugin, ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import {
   archivosServer,
   erroresServer,
@@ -28,15 +28,18 @@ import {
   mensajesServer,
   notificacionesServer,
   permisosServer,
+  rolesServer,
   tksServer,
   urlServer,
+  VIGENCIA_JWT_DEFECTO,
 } from "@Jeff-Aporta/DER/src/03-plugins/index.ts";
 import { discoAlmacen } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disco.ts";
 import { registry } from "@Jeff-Aporta/DER/src/01-objects/registry.ts";
 import { clientesServer } from "@jeff-aporta/muestralo-api-utils/plugins/clientes/server.ts";
 import { whatsappServer } from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/server.ts";
+import { fuenteHttp, montarAdminAgentes } from "@jeff-aporta/muestralo-api-utils/plugins/vista-admin-agentes/server.ts";
 import { buscarSecreto, secretoEfimero } from "./config.ts";
-import type { OpcionesPlugins, PluginsMontados } from "./schemas.ts";
+import type { AdminAgentesMontado, OpcionesPlugins, PluginsMontados } from "./schemas.ts";
 
 export type { OpcionesPlugins, PluginsBase, PluginsMontados } from "./schemas.ts";
 
@@ -50,7 +53,12 @@ export const NOMBRES_PLUGINS_BASE = [
   "notificaciones",
   "urls",
   "errores",
+  "roles",
+  "vistas",
 ] as const;
+
+/** La cookie HttpOnly de sesión (la deja el login; la leen las vistas del navegador sin `Authorization`). */
+export const COOKIE_SESION = "der_sesion";
 
 /**
  * Los plugins TRANSVERSALES: los de `base/muestralo-api-utils`.
@@ -135,7 +143,10 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
     cfg: {
       secret: secreto,
       issuer: `muestralo-${config.prefijo}`,
-      expiresIn: 12 * 3600,
+      // 48 h (la vigencia de DER): durante 48 h no se vuelve a pedir login; `POST usuario/renovar` la extiende.
+      expiresIn: VIGENCIA_JWT_DEFECTO,
+      renovable: true,
+      cookie: COOKIE_SESION,
       ...(admin ? { admin } : {}),
       security: { maxAttempts: 5, windowSeconds: 900, lockSeconds: 600 },
     },
@@ -192,6 +203,21 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
     env,
   } as never);
 
+  // ROLES: los GLOBALES (root) y los POR APP (admn_main, usr_cli…). El catálogo es el de la config de la app; el root
+  // inicial sale de SU entorno / secretos (`ROOT_INICIAL` o `root_inicial`), nunca del código.
+  const rootInicial = buscarSecreto("ROOT_INICIAL", env, secretos, "root_inicial");
+  const roles = createServer(rolesServer, {
+    db: o.db,
+    cfg: {
+      catalogo: { globales: config.roles.globales, app: config.roles.app },
+      ...(rootInicial ? { semilla: { globales: [{ iusuario: rootInicial, rol: "root" }] } } : {}),
+    },
+    env,
+  });
+
+  const adminAgentes = armarAdminAgentes(o, roles);
+  rutasAdmin.set(adminAgentes.vistas, adminAgentes.ruta);
+
   const plugins: PluginsMontados = {
     auth,
     permisos,
@@ -201,6 +227,8 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
     notificaciones,
     urls,
     errores,
+    roles,
+    vistas: adminAgentes.vistas,
   };
 
   // Los TRANSVERSALES (los de `muestralo-api-utils`): se montan, no se reimplementan.
@@ -219,4 +247,60 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
   }
 
   return plugins;
+}
+
+/**
+ * LA VISTA DEL AGENTE ADMINISTRADOR (componente de `muestralo-api-utils`): `GET /views/admin-agentes?app=<app>` y su EP
+ * `GET /api/admin.json?app=<app>`, los dos con la política «root global O admn_main en esa app».
+ *
+ * La FUENTE de los datos es el monitor de la cola (`dsh-agentes/herramientas/monitor.mjs`, `/admin.json`), por HTTP:
+ * `ADMIN_AGENTES_FUENTE` (o `admin_agentes_fuente` en secrets.json), con token opcional `ADMIN_AGENTES_TOKEN`. Se lee
+ * por HTTP y no del estado en disco porque el estado vive en el nodo de la cola (y la API corre con `ProtectHome`).
+ * Sin fuente configurada, el EP responde 503 (la vista carga y lo dice): nunca datos inventados.
+ */
+/** La ruta del EP de datos de cada plugin de vistas armado (la lee el armado del router: `rutaAdminDe`). */
+const rutasAdmin = new WeakMap<ServerPlugin, ExtraRoute>();
+
+/** La ruta `GET admin.json` que acompaña al plugin de vistas montado (o ninguna). */
+export function rutaAdminDe(vistas: ServerPlugin): ExtraRoute[] {
+  const ruta = rutasAdmin.get(vistas);
+  return ruta ? [ruta] : [];
+}
+
+export function armarAdminAgentes(o: OpcionesPlugins, roles: ServerPlugin): AdminAgentesMontado {
+  const url = buscarSecreto("ADMIN_AGENTES_FUENTE", o.env, o.secretos, "admin_agentes_fuente");
+  const token = buscarSecreto("ADMIN_AGENTES_TOKEN", o.env, o.secretos, "admin_agentes_token");
+  const nombres = o.config.appsAdmin ?? {};
+  const conRoles = roles["conRoles"];
+  return montarAdminAgentes({
+    db: o.db,
+    apiBase: "/api",
+    rolesGlobales: ["root"],
+    rolesApp: ["admn_main"],
+    enriquecer: (s: SessionInfo): Promise<SessionInfo> => conRoles(s),
+    fuente: url ? fuenteHttp(url, { token }) : null,
+    nombreDeApp: (app: string): string => nombres[app] ?? app,
+  });
+}
+
+/**
+ * EL USUARIO ROOT INICIAL: si la app trae `ROOT_INICIAL` y `ROOT_PASSWORD` (entorno o `root_inicial` / `root_password`
+ * en secrets.json) y ese usuario no existe, se crea (la contraseña se guarda con hash; idempotente). El rol `root` se lo
+ * da la semilla del plugin de roles. Ninguno de los dos valores vive en el código.
+ */
+export async function sembrarRootInicial(
+  o: Pick<OpcionesPlugins, "env" | "secretos">,
+  auth: ServerPlugin,
+): Promise<boolean> {
+  const usuario = buscarSecreto("ROOT_INICIAL", o.env, o.secretos, "root_inicial");
+  const password = buscarSecreto("ROOT_PASSWORD", o.env, o.secretos, "root_password");
+  const usuarios = auth.controllers["usuarios"];
+  if (!usuario || !password || !usuarios) return false;
+  if (password.length < 8) {
+    console.warn("[muestralo-api] AVISO: ROOT_PASSWORD tiene menos de 8 caracteres: no se crea el root inicial.");
+    return false;
+  }
+  if (await usuarios.get({ iusuario: usuario })) return false;
+  await usuarios.post({ iusuario: usuario, nombre: "Root", password });
+  return true;
 }

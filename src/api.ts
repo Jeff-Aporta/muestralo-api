@@ -24,14 +24,14 @@ import { createRouter } from "@Jeff-Aporta/DER/src/02-controllers/server/router.
 import type { ExtraRoute } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import { purgarDisco } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disco.ts";
-import { onErrorRegistrando as onErrorDelPlugin } from "@Jeff-Aporta/DER/src/03-plugins/ops-errores/server.ts";
+import { onErrorRegistrando as onErrorDelPlugin } from "@Jeff-Aporta/DER/src/03-plugins/05-operacion-y-pagos/ops-errores/server.ts";
 import { entornoActual, leerSecretos, prepararRoot, rutaSecretos, rutaSqlite, rutasRoot } from "./config.ts";
 import { abrirBase, catalogoDe, controllersDe, sembrar } from "./der.ts";
 import { falloDeSistema, registrarFallo } from "./errores.ts";
 import type { ContextoApp } from "./extension.ts";
 import { normalizarExtension } from "./extension.ts";
 import type { PluginsMontados } from "./plugins.ts";
-import { armarPlugins } from "./plugins.ts";
+import { armarPlugins, rutaAdminDe, sembrarRootInicial } from "./plugins.ts";
 import { Monitor, Supervisor } from "./servicio.ts";
 import type { Api, CatalogoDer, OpcionesApi, OpcionesRutas, RutasRoot, Tarea } from "./schemas.ts";
 
@@ -168,6 +168,8 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
         reglas: extension.reglas ?? [],
         catalogo,
       }),
+      // El EP de datos de la vista admin-agentes (`GET /api/admin.json?app=`), con la misma política que la vista.
+      ...rutaAdminDe(plugins.vistas),
       ...(extension.rutas ?? []),
     ],
     docView: { title: `${o.config.nombre} · API`, theme: "light" },
@@ -208,6 +210,7 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
         extension,
         app: { nombre: o.config.nombre, prefijo: o.config.prefijo },
       });
+      await sembrarRootInicial({ env, secretos }, plugins.auth);
       monitor.marcarListo();
     },
     tareas() {

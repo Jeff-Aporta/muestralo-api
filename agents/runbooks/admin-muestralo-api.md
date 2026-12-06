@@ -176,3 +176,17 @@ HANDOFF: <ruta del handoff | none>
 RESULTADO: <OK|FALLO>
 DETALLE: <una linea por paso>
 ```
+
+## Vista protegida del agente administrador (`admin-agentes`)
+
+- `GET /views/admin-agentes?app=<app>` y `GET /api/admin.json?app=<app>` (componente `vista-admin-agentes` de
+  muestralo-api-utils). Entran: rol GLOBAL `root` o rol `admn_main` EN ESA app (`id-roles`). Sin sesión 401 (login),
+  sin rol 403.
+- Sesión: JWT de 48 h, cookie HttpOnly `der_sesion`, `POST /api/usuario/renovar` la extiende.
+- Catálogo de roles: el de la config de muestralo (`CATALOGO_ROLES_POR_DEFECTO`; el archivo de app puede traer «roles»).
+- Root inicial: `ROOT_INICIAL` + `ROOT_PASSWORD` (entorno) o `root_inicial` + `root_password` en `root/secrets.json` de
+  la app. Nunca en el código.
+- Fuente de datos: HTTP al monitor de la cola (`ADMIN_AGENTES_FUENTE` / `admin_agentes_fuente`, token opcional
+  `ADMIN_AGENTES_TOKEN`). El estado de los admins vive en el nodo de la cola y la API corre con `ProtectHome`, por eso
+  no se lee de disco. Sin fuente: el EP responde 503 y la vista lo muestra.
+- Nombres visibles: «appsAdmin» { id: nombre } en el archivo de app.
