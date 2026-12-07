@@ -190,3 +190,7 @@ DETALLE: <una linea por paso>
   `ADMIN_AGENTES_TOKEN`). El estado de los admins vive en el nodo de la cola y la API corre con `ProtectHome`, por eso
   no se lee de disco. Sin fuente: el EP responde 503 y la vista lo muestra.
 - Nombres visibles: «appsAdmin» { id: nombre } en el archivo de app.
+- **Trampa del pepper (sistematizada):** el hash de las contraseñas usa `pepper` o, si falta, el JWT secret. Si la app
+  siembra usuarios con contraseña (`ADMIN_PASSWORD` / `ROOT_PASSWORD`) y no hay `JWT_SECRET` / `jwt_secret` ni
+  `PEPPER` / `pepper` (≥ 32), el API NO arranca (`ErrorConfigApp` claro, antes de sembrar). Pon el secreto ANTES del
+  primer arranque; si se cambia después, los usuarios sembrados hay que re-sembrarlos.

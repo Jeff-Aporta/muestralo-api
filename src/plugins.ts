@@ -38,7 +38,7 @@ import { registry } from "@Jeff-Aporta/DER/src/01-objects/registry.ts";
 import { clientesServer } from "@jeff-aporta/muestralo-api-utils/plugins/clientes/server.ts";
 import { whatsappServer } from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/server.ts";
 import { fuenteHttp, montarAdminAgentes } from "@jeff-aporta/muestralo-api-utils/plugins/vista-admin-agentes/server.ts";
-import { buscarSecreto, secretoEfimero } from "./config.ts";
+import { buscarSecreto, ErrorConfigApp, secretoEfimero } from "./config.ts";
 import type { AdminAgentesMontado, OpcionesPlugins, PluginsMontados } from "./schemas.ts";
 
 export type { OpcionesPlugins, PluginsBase, PluginsMontados } from "./schemas.ts";
@@ -118,6 +118,12 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
   }
 
   const adminPassword = buscarSecreto("ADMIN_PASSWORD", env, secretos, "admin_password");
+  const pepper = buscarSecreto("PEPPER", env, secretos, "pepper");
+  exigirSecretoDeHash({
+    secretoJwt,
+    pepper,
+    siembraUsuarios: !!adminPassword || !!buscarSecreto("ROOT_PASSWORD", env, secretos, "root_password"),
+  });
   const adminValido = !!adminPassword && adminPassword.length >= 8;
   if (adminPassword && !adminValido) {
     console.warn("[muestralo-api] AVISO: la contraseña del administrador tiene menos de 8 caracteres: se ignora.");
@@ -142,6 +148,7 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
     db: o.db,
     cfg: {
       secret: secreto,
+      ...(pepper ? { pepper } : {}),
       issuer: `muestralo-${config.prefijo}`,
       // 48 h (la vigencia de DER): durante 48 h no se vuelve a pedir login; `POST usuario/renovar` la extiende.
       expiresIn: VIGENCIA_JWT_DEFECTO,
@@ -303,4 +310,24 @@ export async function sembrarRootInicial(
   if (await usuarios.get({ iusuario: usuario })) return false;
   await usuarios.post({ iusuario: usuario, nombre: "Root", password });
   return true;
+}
+
+/**
+ * LA TRAMPA DEL PEPPER: el hash de las contraseñas de identidad usa `pepper` y, si falta, el JWT secret. Con un secreto
+ * EFÍMERO, un usuario sembrado (admin o root inicial) queda con un hash que deja de valer en el siguiente reinicio.
+ * Por eso, si la app va a sembrar usuarios con contraseña, exige `JWT_SECRET` (o `PEPPER`, ≥ 32) y falla AL ARRANCAR
+ * con un error claro, antes de sembrar nada.
+ */
+export function exigirSecretoDeHash(
+  o: { secretoJwt: string | undefined; pepper: string | undefined; siembraUsuarios: boolean },
+): void {
+  if (o.pepper && o.pepper.length < 32) {
+    throw new ErrorConfigApp("PEPPER (o `pepper` en root/secrets.json) debe tener al menos 32 caracteres.");
+  }
+  if (!o.siembraUsuarios || o.secretoJwt || o.pepper) return;
+  throw new ErrorConfigApp(
+    "Falta JWT_SECRET (o `jwt_secret` / `pepper` en root/secrets.json) y la app siembra usuarios con contraseña " +
+      "(ADMIN_PASSWORD o ROOT_PASSWORD): con un secreto efímero sus contraseñas dejarían de valer al reiniciar. " +
+      "Configura el secreto ANTES del primer arranque.",
+  );
 }
