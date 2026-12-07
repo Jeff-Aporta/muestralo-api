@@ -60,6 +60,9 @@ export const NOMBRES_PLUGINS_BASE = [
   "vistas",
 ] as const;
 
+/** El rol que lleva el usuario administrador de la base (lo siembra `src/semilla.ts` si no existe). */
+export const ROL_ADMIN = "admin";
+
 /** La cookie HttpOnly de sesión (la deja el login; la leen las vistas del navegador sin `Authorization`). */
 export const COOKIE_SESION = "der_sesion";
 
@@ -162,9 +165,11 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
     env,
   });
 
+  // el catalogo de acciones y los roles base los siembra la base (src/semilla.ts), no la libreria:
+  // DER no quema ningun rol ni ninguna accion
   const permisos = createServer(permisosServer, {
     db: o.db,
-    cfg: { ...(admin ? { admins: [config.adminUsuario] } : {}) },
+    cfg: {},
     services: {
       contexto: async (req: Request, sesion: SessionInfo | null) => {
         const c = await o.contexto(req, sesion);

@@ -32,6 +32,7 @@ import type {
   TablaDer,
 } from "./schemas.ts";
 import { SISTEMAS_BASE, ZCatalogoDer } from "./schemas.ts";
+import { sembrarPermisos } from "./semilla.ts";
 
 /**
  * El JSON TRANSVERSAL de la base: el plugin `sistema`, el del catálogo. No tiene tablas propias (la base de datos
@@ -147,10 +148,12 @@ export async function sembrar(o: {
   plugins: Record<string, ServerPlugin>;
   /** La extensión de la app (su semilla, si la trajo). */
   extension: ExtensionApp;
-  /** La app (nombre y prefijo). */
-  app: { nombre: string; prefijo: string };
+  /** La app (nombre, prefijo y usuario administrador). */
+  app: { nombre: string; prefijo: string; adminUsuario: string };
 }): Promise<void> {
   await o.router.seed();
+  // el catalogo de acciones y los roles base son DATO de la base: se siembran si no existen
+  await sembrarPermisos(o.plugins["permisos"], o.app.adminUsuario);
   await o.extension.seed?.({ db: o.db, plugins: o.plugins, app: o.app });
 }
 

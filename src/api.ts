@@ -216,7 +216,7 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
         db,
         plugins,
         extension,
-        app: { nombre: o.config.nombre, prefijo: o.config.prefijo },
+        app: { nombre: o.config.nombre, prefijo: o.config.prefijo, adminUsuario: o.config.adminUsuario },
       });
       await sembrarRootInicial({ env, secretos }, plugins.auth);
       monitor.marcarListo();

@@ -23,6 +23,7 @@ import { defineSchema } from "@Jeff-Aporta/DER/src/01-objects/meta.ts";
 import { autoincrement, listar, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
+import { fila } from "@Jeff-Aporta/DER/src/03-plugins/common/tablas.ts";
 import { construirApi } from "../src/api.ts";
 import type { Api } from "../src/api.ts";
 import { validarArchivoApp } from "../src/config.ts";
@@ -129,6 +130,36 @@ Deno.test("el API se arma, siembra y responde", async () => {
 
   const listo = await pedir("/api/salud/listo");
   assertEquals(listo.status, 200);
+});
+
+Deno.test("la siembra deja el catalogo de acciones y los roles base (y no los duplica)", async () => {
+  const permisos = api.plugins.permisos;
+  const cAcc = permisos.controllers?.["acciones"];
+  const cRoles = permisos.controllers?.["roles"];
+  assert(cAcc, "el plugin de permisos tiene el controller de acciones");
+  assert(cRoles, "el plugin de permisos tiene el controller de roles");
+  const acciones = await cAcc.query({ pageSize: 1000 });
+  const claves = acciones.map((a) => String(fila(a)["clave"]));
+  assert(claves.includes("permisos.ver"), "el catalogo trae las acciones de permisos");
+  assert(claves.includes("tiquetes.cerrar"), "el catalogo trae las acciones de tiquetes");
+  const roles = await cRoles.query({ pageSize: 100 });
+  const clavesRol = roles.map((r) => String(fila(r)["clave"]));
+  for (const esperada of ["root", "gerente", "admin", "auditor", "agente", "wrkr", "lector", "cliente"]) {
+    assert(clavesRol.includes(esperada), "falta el rol " + esperada);
+  }
+  // el administrador de la base lleva el rol de administrador (global)
+  const cAsig = api.plugins.permisos.controllers?.["usuariosRoles"];
+  assert(cAsig, "el plugin de permisos tiene el controller de asignaciones");
+  const asignaciones = await cAsig.query({ pageSize: 100 });
+  const delAdmin = asignaciones.map((a) => fila(a)).filter((a) => String(a["iusuario"]) === "root");
+  assertEquals(delAdmin.length, 1, "el administrador tiene una asignacion de rol");
+  assertEquals(String(delAdmin[0]?.["irol"]), "admin", "el administrador lleva el rol admin");
+  // la semilla es idempotente: sembrar otra vez no duplica nada
+  await api.seed();
+  const despues = await cAcc.query({ pageSize: 1000 });
+  assertEquals(despues.length, acciones.length, "sembrar dos veces no duplica el catalogo");
+  const asignaciones2 = await cAsig.query({ pageSize: 100 });
+  assertEquals(asignaciones2.length, asignaciones.length, "sembrar dos veces no duplica asignaciones");
 });
 
 Deno.test("la extensión de la app registra su ruta, su regla y su entidad", async () => {

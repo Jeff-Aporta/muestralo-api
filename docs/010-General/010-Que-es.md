@@ -26,6 +26,18 @@ El plan que manda en todo esto está en `muestralo-full/agents/specs/PLAN-REORGA
 | **El punto de extensión** | La puerta por la que cada app registra **sus** entidades, **sus** reglas y **sus** rutas de negocio. |
 | **El proceso que no se cae** | Salud pública (`GET /api/salud` y `GET /api/salud/listo`), reinicio automático y arranque degradado si falta un secreto. |
 
+## La semilla: los roles y las acciones son de la base, no de la librería
+
+El catálogo de permisos (las **acciones**) y los **roles** base (`root`, `gerente`, `admin`, `auditor`, `agente`,
+`wrkr`, `lector`, `cliente`) son **dato de la base**: la librería ([DER](https://github.com/Jeff-Aporta/DER)) no trae
+ni un rol ni una acción quemados, solo el mecanismo de sembrarlos.
+
+`src/semilla.ts` los deja en la base **con INSERT SI NO EXISTE**: si la acción, el rol o la celda ya están (porque el
+dueño los cambió por API o a mano), no se tocan; solo se inserta lo que falta. Es idempotente: sembrar dos veces
+deja lo mismo. El administrador de la base recibe además el rol `admin` (global).
+
+Cada app declara encima sus propias acciones (`cfg.accionesExtra` del plugin de permisos) y sus propios roles.
+
 ## Qué NO trae
 
 - **Lógica de negocio**: lo que es de una app concreta vive en su API privada (ver [`agents/specs/limites.md`](../../agents/specs/limites.md)).
