@@ -20,6 +20,7 @@
  * Los TIPOS están en `src/schemas.ts`; aquí solo la lógica.
  */
 
+import { contextoAdminAgentes } from "@jeff-aporta/muestralo-api-utils/plugins/vista-admin-agentes/server.ts";
 import { createRouter } from "@Jeff-Aporta/DER/src/02-controllers/server/router.ts";
 import type { ExtraRoute } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
@@ -178,6 +179,8 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
       ...(extension.rutas ?? []),
     ],
     docView: { title: `${o.config.nombre} · API`, theme: "light" },
+    // capacidad `contexto`: la app del ámbito sale de `?app=` (la usa la política declarativa de admin-agentes)
+    capacidades: { contexto: contextoAdminAgentes() },
     async context(req: Request) {
       return { state: { iusuario: await usuarioDe(req) } };
     },

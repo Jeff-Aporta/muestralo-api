@@ -39,7 +39,7 @@ import { discoAlmacen } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-dis
 import { registry } from "@Jeff-Aporta/DER/src/01-objects/registry.ts";
 import { clientesServer } from "@jeff-aporta/muestralo-api-utils/plugins/clientes/server.ts";
 import { whatsappServer } from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/server.ts";
-import { fuenteHttp, montarAdminAgentes } from "@jeff-aporta/muestralo-api-utils/plugins/vista-admin-agentes/server.ts";
+import { fuenteHttp, montarAdminAgentes, politicasAdminAgentes } from "@jeff-aporta/muestralo-api-utils/plugins/vista-admin-agentes/server.ts";
 import { buscarSecreto, ErrorConfigApp, secretoEfimero } from "./config.ts";
 import type { AdminAgentesMontado, OpcionesPlugins, PluginsMontados } from "./schemas.ts";
 import { ZEnriquecedorSesion } from "./schemas.ts";
@@ -220,6 +220,8 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
     cfg: {
       catalogo: { globales: config.roles.globales, app: config.roles.app },
       ...(rootInicial ? { semilla: { globales: [{ iusuario: rootInicial, rol: "root" }] } } : {}),
+      // seguridad DECLARATIVA del EP admin.json: id-roles decide «root global O admn_main en la app de ?app=»
+      politicas: politicasAdminAgentes({ rolesGlobales: ["root"], rolesApp: ["admn_main"] }),
     },
     env,
   });
