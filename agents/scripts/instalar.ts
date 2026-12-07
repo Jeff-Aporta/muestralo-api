@@ -41,6 +41,9 @@
  * Deno: 2.x.
  */
 
+// Los TIPOS de este script (y de sus hermanos) están en `schemas.ts`: aquí solo la lógica.
+import type { Instalacion } from "./schemas.ts";
+
 /* =========================================================================
  * LA UNIDAD: QUEMADA EN ESTE SCRIPT
  * -------------------------------------------------------------------------
@@ -287,16 +290,6 @@ function textoAyuda(): string {
 /* =========================================================================
  * EL ARRANQUE
  * ========================================================================= */
-
-/** Los datos de una instalación (ya validados). */
-interface Instalacion {
-  app: string;
-  base: string;
-  appDir: string;
-  puerto: string;
-  usuario: string;
-  instalar: boolean;
-}
 
 /**
  * Instala la unidad: el usuario (si no existe), el fichero de la unidad, el

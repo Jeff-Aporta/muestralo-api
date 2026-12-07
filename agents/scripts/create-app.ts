@@ -128,19 +128,19 @@ const PREFIX_TAGS_CRM = "crm-";
  * meses después).
  * ========================================================================= */
 
-/** Los cinco repos que salen de una app (el contenedor y sus cuatro hijos). */
-const TIPOS = ["full", "cli", "crm", "api", "app"] as const;
+// Los TIPOS de este script (y de sus hermanos) están en `schemas.ts`: aquí solo la lógica.
+import type { NodoArbol, TipoRepo } from "./schemas.ts";
 
-/** Un tipo de repo de una app. */
-type Tipo = (typeof TIPOS)[number];
+/** Los cinco repos que salen de una app (el contenedor y sus cuatro hijos). */
+const TIPOS: readonly TipoRepo[] = ["full", "cli", "crm", "api", "app"];
 
 /** El nombre del repo de un tipo: `muestralo-<prefijo>-<tipo>`. */
-function nombreRepo(prefijo: string, tipo: Tipo): string {
+function nombreRepo(prefijo: string, tipo: TipoRepo): string {
   return `muestralo-${prefijo}-${tipo}`;
 }
 
 /** Los ficheros base de cada repo (ruta relativa → contenido con marcadores). */
-const PLANTILLAS: Record<Tipo, Record<string, string>> = {
+const PLANTILLAS: Record<TipoRepo, Record<string, string>> = {
   /* --------------------------------------------------------------------- */
   full: {
     "README.md": `# {{NOMBRE}} — repositorio contenedor
@@ -761,7 +761,7 @@ prometa una implementación que no existe es peor que un hueco declarado.
  * El `.gitignore` de cada plantilla (las líneas se suman al `.gitignore` que compone
  * este script: base común + bloque por tipo + líneas de la plantilla).
  */
-const GITIGNORE_PLANTILLAS: Record<Tipo, string> = {
+const GITIGNORE_PLANTILLAS: Record<TipoRepo, string> = {
   full: `# El -full es el repositorio contenedor de la app: sus hijos son repos aparte.
 # Las líneas de los hijos las añade el algoritmo del \`.gitignore\` (bloque por tipo "full").
 `,
@@ -867,7 +867,7 @@ function sustituirMarcadores(texto: string, mapa: Record<string, string>): strin
  * ========================================================================= */
 
 /** El bloque por tipo de repo. */
-function bloqueTipo(tipo: Tipo, prefijo: string): string[] {
+function bloqueTipo(tipo: TipoRepo, prefijo: string): string[] {
   switch (tipo) {
     case "cli":
     case "crm":
@@ -896,7 +896,7 @@ function entradasGitignore(texto: string): string[] {
  * plantilla. ORDENADO y SIN DUPLICADOS: la misma entrada produce el mismo archivo,
  * byte a byte.
  */
-function componerGitignore(tipo: Tipo, prefijo: string, lineasPlantilla: string, repo: string): string {
+function componerGitignore(tipo: TipoRepo, prefijo: string, lineasPlantilla: string, repo: string): string {
   const entradas = new Set<string>();
   for (const linea of COMUN) entradas.add(linea);
   for (const linea of bloqueTipo(tipo, prefijo)) entradas.add(linea);
@@ -939,13 +939,15 @@ function rutaApp(destino: string, prefijo: string): string {
 }
 
 /** La ruta de cada repo de la app. */
-function rutasRepos(destino: string, prefijo: string): Record<Tipo, string> {
+function rutasRepos(destino: string, prefijo: string): Record<TipoRepo, string> {
   const app = rutaApp(destino, prefijo);
-  const rutas = {} as Record<Tipo, string>;
-  for (const tipo of TIPOS) {
-    rutas[tipo] = tipo === "full" ? app : `${app}/${nombreRepo(prefijo, tipo)}`;
-  }
-  return rutas;
+  return {
+    full: app,
+    cli: `${app}/${nombreRepo(prefijo, "cli")}`,
+    crm: `${app}/${nombreRepo(prefijo, "crm")}`,
+    api: `${app}/${nombreRepo(prefijo, "api")}`,
+    app: `${app}/${nombreRepo(prefijo, "app")}`,
+  };
 }
 
 /** Los ficheros que tendrá cada repo de la app (rutas relativas a `apps/`). */
@@ -964,8 +966,8 @@ function planFicheros(prefijo: string): string[] {
 
 /** Imprime el árbol esperado (el del `--simular`). */
 function imprimirArbol(ficheros: string[], escribir: (linea: string) => void): void {
-  const raiz = new Map<string, { hijos: Map<string, unknown>; archivo: boolean }>();
-  const nodo = (m: Map<string, { hijos: Map<string, unknown>; archivo: boolean }>, clave: string, archivo: boolean) => {
+  const raiz = new Map<string, NodoArbol>();
+  const nodo = (m: Map<string, NodoArbol>, clave: string, archivo: boolean): NodoArbol => {
     let hijo = m.get(clave);
     if (!hijo) {
       hijo = { hijos: new Map(), archivo };
@@ -979,12 +981,13 @@ function imprimirArbol(ficheros: string[], escribir: (linea: string) => void): v
     const partes = ruta.split("/");
     let actual = raiz;
     for (let i = 0; i < partes.length; i += 1) {
-      const hijo = nodo(actual, partes[i] as string, i === partes.length - 1);
-      actual = hijo.hijos as Map<string, { hijos: Map<string, unknown>; archivo: boolean }>;
+      const parte = partes[i] ?? "";
+      const hijo = nodo(actual, parte, i === partes.length - 1);
+      actual = hijo.hijos;
     }
   }
   const lineas: string[] = [];
-  const recorre = (m: Map<string, { hijos: Map<string, unknown>; archivo: boolean }>, prefijo: string) => {
+  const recorre = (m: Map<string, NodoArbol>, prefijo: string): void => {
     const claves = [...m.keys()].sort((a, b) => {
       const aDir = !(m.get(a)?.archivo ?? true);
       const bDir = !(m.get(b)?.archivo ?? true);
@@ -996,10 +999,7 @@ function imprimirArbol(ficheros: string[], escribir: (linea: string) => void): v
       const ultimo = i === claves.length - 1;
       lineas.push(`${prefijo}${ultimo ? "└── " : "├── "}${clave}`);
       if (hijo && !hijo.archivo) {
-        recorre(
-          hijo.hijos as Map<string, { hijos: Map<string, unknown>; archivo: boolean }>,
-          `${prefijo}${ultimo ? "    " : "│   "}`,
-        );
+        recorre(hijo.hijos, `${prefijo}${ultimo ? "    " : "│   "}`);
       }
     });
   };
@@ -1031,7 +1031,8 @@ async function git(cwd: string, args: string[]): Promise<string> {
 /** Ejecuta un comando de git y devuelve su salida, o `null` si falla. */
 async function gitOpcional(cwd: string, args: string[]): Promise<string | null> {
   try {
-    return await git(cwd, args);
+    const salida = await git(cwd, args);
+    return salida;
   } catch {
     return null;
   }
@@ -1042,11 +1043,18 @@ async function gitOpcional(cwd: string, args: string[]): Promise<string | null> 
  * El commit NO lleva trailers de co-autoría (una sola identidad) y no se commitea nada
  * que traiga secretos (aquí solo hay el andamiaje).
  */
-async function prepararGit(ruta: string, nombre: string, tipo: Tipo, escribir: (linea: string) => void): Promise<void> {
+async function prepararGit(
+  ruta: string,
+  nombre: string,
+  tipo: TipoRepo,
+  escribir: (linea: string) => void,
+): Promise<void> {
   try {
     await git(ruta, ["init", "-b", "main"]);
   } catch (error) {
-    escribir(`AVISO: no se pudo hacer \`git init\` en ${ruta}: ${(error as Error).message}`);
+    escribir(
+      `AVISO: no se pudo hacer \`git init\` en ${ruta}: ${error instanceof Error ? error.message : String(error)}`,
+    );
     return;
   }
   const email = await gitOpcional(ruta, ["config", "user.email"]);
@@ -1058,7 +1066,9 @@ async function prepararGit(ruta: string, nombre: string, tipo: Tipo, escribir: (
     await git(ruta, ["add", "-A"]);
     await git(ruta, ["commit", "-m", `chore: andamiaje inicial de ${nombre} (${tipo})`]);
   } catch (error) {
-    escribir(`AVISO: no se pudo hacer el commit inicial en ${ruta}: ${(error as Error).message}`);
+    escribir(
+      `AVISO: no se pudo hacer el commit inicial en ${ruta}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
 
@@ -1073,7 +1083,7 @@ async function prepararGit(ruta: string, nombre: string, tipo: Tipo, escribir: (
 async function crearApp(
   { nombre, prefijo, destino, conGit }: { nombre: string; prefijo: string; destino: string; conGit: boolean },
   escribir: (linea: string) => void,
-): Promise<Record<Tipo, string>> {
+): Promise<Record<TipoRepo, string>> {
   const rutas = rutasRepos(destino, prefijo);
   const mapa = mapaMarcadores(nombre, prefijo);
 
@@ -1120,7 +1130,7 @@ const OPCIONES = new Set(["nombre", "prefijo", "destino", "simular", "sin-git", 
 function parseArgs(argv: string[]): Record<string, string | boolean> {
   const flags: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i] as string;
+    const arg = argv[i] ?? "";
     if (!arg.startsWith("--")) {
       throw new ErrorDatos(`argumento que no es una opción: "${arg}" (usa --ayuda)`);
     }

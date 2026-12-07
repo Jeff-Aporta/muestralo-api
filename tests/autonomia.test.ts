@@ -15,17 +15,9 @@
 import { assert, assertEquals } from "@std/assert";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ZSalidaAutonomia } from "./schemas.ts";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-/** Una capacidad tal y como la devuelve el verificador. */
-type Capacidad = {
-  id: string;
-  ok: boolean;
-  motivo: string;
-  fichero?: string;
-  linea?: number;
-};
 
 Deno.test("el verificador de autonomía devuelve un JSON con las capacidades de la app", async () => {
   const r = await new Deno.Command(Deno.execPath(), {
@@ -36,7 +28,7 @@ Deno.test("el verificador de autonomía devuelve un JSON con las capacidades de 
   }).output();
 
   const salida = new TextDecoder().decode(r.stdout);
-  const json = JSON.parse(salida) as { app: string; verde: boolean; capacidades: Capacidad[] };
+  const json = ZSalidaAutonomia.parse(JSON.parse(salida));
 
   assertEquals(json.app, "muestralo-api");
   assert(json.capacidades.length >= 4, "debe comprobar al menos cuatro capacidades");

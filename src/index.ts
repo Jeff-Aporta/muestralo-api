@@ -133,8 +133,11 @@ export type {
 // ------------------------------------------------------------------------------------- las herramientas de los agentes
 
 export { herramientasDe, permitido, ZGet, ZInsert, ZUpdate } from "./herramientas.ts";
+export { ZCanalHerramienta, ZPoliticaHerramientas, ZVerboHerramienta } from "./schemas.ts";
 export type {
+  CanalHerramienta,
   ControllersPorSistema,
+  DefParaHerramientas,
   Herramientas,
   PedidoGet,
   PedidoInsert,
@@ -143,4 +146,4 @@ export type {
   Resultado,
   SesionHerramientas,
   VerboHerramienta,
-} from "./herramientas.ts";
+} from "./schemas.ts";

@@ -24,18 +24,8 @@ import type { Api } from "../src/api.ts";
 import { validarArchivoApp } from "../src/config.ts";
 import type { ExtensionApp } from "../src/extension.ts";
 import { definiciones } from "../src/index.ts";
-
-/** Una fila de la bandeja (lo que se ve desde fuera: metadatos, nada de datos de clientes). */
-type Fila = {
-  ierror: number;
-  titulo: string;
-  tipo: string | null;
-  severidad: string | null;
-  estado: string | null;
-  ruta: string | null;
-  huella: string | null;
-  repeticiones: number | null;
-};
+import type { FilaBandeja } from "./schemas.ts";
+import { ZFilasBandeja, ZLogin } from "./schemas.ts";
 
 /** La entidad de la app de prueba: su controller falla al listar (un 500 de verdad). */
 const CosaSchema = defineSchema({
@@ -107,19 +97,20 @@ async function sesionAdmin(): Promise<string> {
     }),
   );
   assertEquals(login.status, 200, "el administrador no pudo entrar");
-  const cuerpo = await login.json() as { token: string };
+  const cuerpo = ZLogin.parse(await login.json());
   return cuerpo.token;
 }
 
 /** Las filas de la bandeja (por el controller de DER: nunca por la base de datos). */
-async function bandeja(): Promise<Fila[]> {
+async function bandeja(): Promise<FilaBandeja[]> {
   const ctrl = definiciones({ plugins: api.plugins }).controllers["errores"]?.["errores"];
   assert(ctrl, "el plugin de errores no expone su controller");
-  return await ctrl.list() as Fila[];
+  const filas: unknown[] = await ctrl.list();
+  return ZFilasBandeja.parse(filas);
 }
 
 /** Espera a que la bandeja cumpla una condición (el registro es asíncrono: no espera de nada). */
-async function esperarBandeja(condicion: (filas: Fila[]) => boolean, ms = 5000): Promise<Fila[]> {
+async function esperarBandeja(condicion: (filas: FilaBandeja[]) => boolean, ms = 5000): Promise<FilaBandeja[]> {
   const limite = Date.now() + ms;
   let filas = await bandeja();
   while (!condicion(filas) && Date.now() < limite) {
@@ -130,7 +121,7 @@ async function esperarBandeja(condicion: (filas: Fila[]) => boolean, ms = 5000):
 }
 
 /** La fila de una ruta concreta (la primera). */
-function filaDe(filas: Fila[], ruta: string): Fila | undefined {
+function filaDe(filas: FilaBandeja[], ruta: string): FilaBandeja | undefined {
   return filas.find((f) => f.ruta === ruta);
 }
 

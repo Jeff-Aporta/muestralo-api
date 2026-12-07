@@ -28,6 +28,7 @@ import type { Api } from "../src/api.ts";
 import { validarArchivoApp } from "../src/config.ts";
 import type { ExtensionApp } from "../src/extension.ts";
 import { definiciones } from "../src/index.ts";
+import { ZCatalogo, ZInfo, ZLogin, ZReglas, ZSalud } from "./schemas.ts";
 
 /** La entidad de la app de prueba (la aporta la app, no la base). */
 const CosaSchema = defineSchema({
@@ -60,7 +61,7 @@ const pluginTienda = createServer({
       },
     },
   },
-} as never, { db, env: {} });
+}, { db, env: {} });
 
 /** La extensión de la app de prueba: entidades, reglas, rutas, tareas, transversales y su plugin. */
 const extension: ExtensionApp = {
@@ -112,7 +113,7 @@ Deno.test("el API se arma, siembra y responde", async () => {
 
   const info = await pedir("/api/info");
   assertEquals(info.status, 200);
-  const cuerpo = await info.json() as { app: { nombre: string; prefijo: string }; plugins: string[] };
+  const cuerpo = ZInfo.parse(await info.json());
   assertEquals(cuerpo.app.nombre, "App de prueba");
   assertEquals(cuerpo.app.prefijo, "prueba");
   for (const plugin of ["auth", "permisos", "tiquetes", "mensajes", "archivos", "notificaciones", "urls", "errores"]) {
@@ -121,7 +122,7 @@ Deno.test("el API se arma, siembra y responde", async () => {
 
   const salud = await pedir("/api/salud");
   assertEquals(salud.status, 200);
-  const estado = await salud.json() as { ok: boolean; listo: boolean; uptimeSeg: number };
+  const estado = ZSalud.parse(await salud.json());
   assertEquals(estado.ok, true);
   assertEquals(estado.listo, true);
   assert(estado.uptimeSeg >= 0);
@@ -149,12 +150,12 @@ Deno.test("la extensión de la app registra su ruta, su regla y su entidad", asy
     }),
   );
   assertEquals(login.status, 200, "el administrador no pudo entrar");
-  const sesion = await login.json() as { token: string };
+  const sesion = ZLogin.parse(await login.json());
   assert(sesion.token.length > 10);
 
   const reglas = await pedir("/api/reglas", sesion.token);
   assertEquals(reglas.status, 200);
-  const cuerpo = await reglas.json() as { reglas: { nombre: string }[] };
+  const cuerpo = ZReglas.parse(await reglas.json());
   assertEquals(cuerpo.reglas.length, 1);
   assertEquals(cuerpo.reglas[0]?.nombre, "cosas.todas");
 
@@ -176,16 +177,11 @@ Deno.test("el catálogo dice qué sistemas hay, qué tablas y qué acciones expo
     }),
   );
   assertEquals(login.status, 200, "el administrador no pudo entrar");
-  const sesion = await login.json() as { token: string };
+  const sesion = ZLogin.parse(await login.json());
 
   const respuesta = await pedir("/api/catalogo", sesion.token);
   assertEquals(respuesta.status, 200);
-  const catalogo = await respuesta.json() as {
-    sistemas: { clave: string }[];
-    tablas: { nombre: string; tabla: string; campos: { nombre: string }[]; acciones: { verbo: string }[] }[];
-    relaciones: { nombre: string }[];
-    acciones: { verbo: string; ruta: string }[];
-  };
+  const catalogo = ZCatalogo.parse(await respuesta.json());
 
   // los sistemas de la base están
   for (const clave of ["auth", "permisos", "mensajes", "errores"]) {
@@ -208,7 +204,7 @@ Deno.test("el catálogo dice qué sistemas hay, qué tablas y qué acciones expo
 Deno.test("el init instala los transversales y el plugin de la app, y el index los expone", async () => {
   // el init montó el transversal (el de `muestralo-api-utils`) y el plugin de la propia app
   const info = await pedir("/api/info");
-  const cuerpo = await info.json() as { plugins: string[] };
+  const cuerpo = ZInfo.parse(await info.json());
   assert(cuerpo.plugins.includes("whatsapp"), "el plugin transversal whatsapp no está montado");
   assert(cuerpo.plugins.includes("clientes"), "el plugin transversal clientes no está montado");
   assert(cuerpo.plugins.includes("tienda"), "el plugin de la app no está montado");
@@ -226,11 +222,12 @@ Deno.test("el init instala los transversales y el plugin de la app, y el index l
   assert(defs.catalogo.sistemas.some((s) => s.clave === "tienda"), "el catálogo no ve el plugin de la app");
 
   // la acción va por los controllers de DER: ni SQL, ni la base de datos
-  const productos = defs.controllers["tienda"]!["producto"]!;
+  const productos = defs.controllers["tienda"]?.["producto"];
+  assert(productos, "el plugin de la app no trae su controller");
   await productos.post({ nombre: "Pan" });
   const listado = await productos.list();
   assertEquals(listado.length, 1);
-  assertEquals((listado[0] as { nombre: string }).nombre, "Pan");
+  assertEquals(listado[0]?.toJSON()["nombre"], "Pan");
 });
 
 Deno.test("una tarea de la app que falla no tumba el worker", async () => {

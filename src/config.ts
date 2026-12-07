@@ -81,7 +81,10 @@ import {
   type ExtensionApp,
   type RutasRoot,
   type Secretos,
+  type SubcarpetaRoot,
   SUBCARPETAS_ROOT,
+  ZExtensionApp,
+  ZObjetoCrudo,
 } from "./schemas.ts";
 import { EXTENSION_VACIA } from "./extension.ts";
 
@@ -163,8 +166,10 @@ export class ErrorConfigApp extends Error {
 
 /** Valida el archivo de app y devuelve la configuración completa (con los valores por defecto aplicados). */
 export function validarArchivoApp(datos: unknown): ArchivoApp {
-  if (!datos || typeof datos !== "object") throw new ErrorConfigApp("El archivo de app debe ser un objeto JSON.");
-  const crudo = datos as Record<string, unknown>;
+  if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
+    throw new ErrorConfigApp("El archivo de app debe ser un objeto JSON.");
+  }
+  const crudo = ZObjetoCrudo.parse(datos);
   const nombre = typeof crudo.nombre === "string" ? crudo.nombre.trim() : "";
   if (!nombre) throw new ErrorConfigApp("El archivo de app necesita «nombre» (no vacío).");
   const prefijo = typeof crudo.prefijo === "string" ? crudo.prefijo.trim() : "";
@@ -253,9 +258,10 @@ export async function leerSecretos(ruta: string): Promise<Secretos> {
   try {
     const texto = await Deno.readTextFile(ruta);
     const datos: unknown = JSON.parse(texto);
-    if (!datos || typeof datos !== "object" || Array.isArray(datos)) return {};
+    const leido = ZObjetoCrudo.safeParse(datos);
+    if (!leido.success) return {};
     const salida: Secretos = {};
-    for (const [clave, valor] of Object.entries(datos as Record<string, unknown>)) {
+    for (const [clave, valor] of Object.entries(leido.data)) {
       if (typeof valor === "string") salida[clave] = valor;
       else if (typeof valor === "number" || typeof valor === "boolean") salida[clave] = String(valor);
     }
@@ -303,8 +309,16 @@ export function secretoEfimero(longitud = 48): string {
  */
 export function rutasRoot(root: string, base?: string): RutasRoot {
   const absoluta = base ? resolve(base, root) : resolve(root);
-  const rutas = { root: absoluta } as RutasRoot;
-  for (const sub of SUBCARPETAS_ROOT) rutas[sub] = join(absoluta, sub);
+  // Cada subcarpeta de la convención (`SUBCARPETAS_ROOT`): si se añade una, esto deja de compilar.
+  const subcarpetas: Record<SubcarpetaRoot, string> = {
+    db: join(absoluta, "db"),
+    md: join(absoluta, "md"),
+    rag: join(absoluta, "rag"),
+    scripts: join(absoluta, "scripts"),
+    runbooks: join(absoluta, "runbooks"),
+    agentes: join(absoluta, "agentes"),
+  };
+  const rutas: RutasRoot = { root: absoluta, ...subcarpetas };
   return rutas;
 }
 
@@ -339,23 +353,39 @@ export function configModoBase(): ArchivoApp {
   };
 }
 
-/** Carga el módulo de extensión de la app (si el archivo de app lo declara). */
+/** El valor de una clave de un objeto (o `undefined` si no es un objeto o no la tiene): sin `as`. */
+function valorDe(objeto: unknown, clave: string): unknown {
+  if (typeof objeto !== "object" || objeto === null) return undefined;
+  const registro: Record<string, unknown> = { ...objeto };
+  return registro[clave];
+}
+
+/** Carga el módulo de extensión de la app (si el archivo de app lo declara) y lo valida en la frontera. */
 export async function cargarExtension(config: ArchivoApp, dir: string): Promise<ExtensionApp> {
   if (!config.extension) return EXTENSION_VACIA;
   const ruta = resolve(dir, config.extension);
-  let modulo: Record<string, unknown>;
+  let modulo: unknown;
   try {
-    modulo = (await import(pathToFileURL(ruta).href)) as Record<string, unknown>;
+    modulo = await import(pathToFileURL(ruta).href);
   } catch (e) {
     throw new Error(
       `No se pudo cargar la extensión de la app («${ruta}»): ${e instanceof Error ? e.message : String(e)}`,
     );
   }
-  const candidato = (modulo["extension"] ?? modulo["default"] ?? modulo) as ExtensionApp;
+  const candidato = valorDe(modulo, "extension") ?? valorDe(modulo, "default") ?? modulo;
   if (!candidato || typeof candidato !== "object") {
     throw new Error(`La extensión de la app («${ruta}») no exporta un objeto de extensión.`);
   }
-  return candidato;
+  const leido = ZExtensionApp.safeParse(candidato);
+  if (!leido.success) {
+    throw new Error(
+      `La extensión de la app («${ruta}») no tiene la forma de una extensión: ${
+        leido.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")
+      }`,
+    );
+  }
+  const extension: ExtensionApp = leido.data;
+  return extension;
 }
 
 /** Carga la app de una carpeta (su archivo y su extensión). */

@@ -25,6 +25,7 @@ import { existsSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+import type { FilaError, GrupoErrores } from "./schemas.ts";
 
 /** La raiz de este repo (el script vive en `agents/scripts/`). */
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -55,24 +56,13 @@ const SQL = `SELECT ierror, titulo, tipo, severidad, estado, ruta, huella, repet
   ORDER BY fhcre ASC, ierror ASC`;
 
 /** Agrupa las filas por `huella` (la misma huella es el mismo fallo: se cuenta, no se multiplica). */
-/** Una fila de `ops_errores`. */
-type Fila = Record<string, unknown>;
-/** Un error agrupado por huella. */
-type Grupo = {
-  huella: unknown;
-  tipo: unknown;
-  severidad: unknown;
-  ruta: unknown;
-  titulo: unknown;
-  estado: unknown;
-  repeticiones: number;
-  fhcre: string | null;
-  ierror: number;
-  ids: number[];
-};
+/** El texto de un valor (o `null` si no es texto): las fechas de la tabla llegan como `unknown`. */
+function textoOpcional(valor: unknown): string | null {
+  return typeof valor === "string" ? valor : null;
+}
 
-function agrupar(filas: Fila[]): Grupo[] {
-  const grupos = new Map<string, Grupo>();
+function agrupar(filas: FilaError[]): GrupoErrores[] {
+  const grupos = new Map<string, GrupoErrores>();
   for (const f of filas) {
     const clave = String(f.huella || `id:${f.ierror}`);
     const existente = grupos.get(clave);
@@ -85,7 +75,7 @@ function agrupar(filas: Fila[]): Grupo[] {
         titulo: f.titulo ?? null,
         estado: f.estado ?? null,
         repeticiones: Number(f.repeticiones ?? 0),
-        fhcre: (f.fhcre as string | null | undefined) ?? null,
+        fhcre: textoOpcional(f.fhcre),
         ierror: Number(f.ierror),
         ids: [Number(f.ierror)],
       });
@@ -94,7 +84,7 @@ function agrupar(filas: Fila[]): Grupo[] {
     existente.repeticiones += Number(f.repeticiones ?? 0);
     existente.ids.push(Number(f.ierror));
     // la mas vieja manda: es la que ensena cuando paso
-    const nueva = f.fhcre as string | null | undefined;
+    const nueva = textoOpcional(f.fhcre);
     if (existente.fhcre && nueva && nueva < existente.fhcre) existente.fhcre = nueva;
   }
   return [...grupos.values()];
@@ -126,7 +116,7 @@ const salida: {
   base: string;
   consulta: string;
   total: number;
-  errores: Grupo[];
+  errores: GrupoErrores[];
   nota?: string;
   mtime?: string;
 } = { base: opciones.ruta, consulta: new Date().toISOString(), total: 0, errores: [] };
@@ -141,7 +131,7 @@ if (!existsSync(opciones.ruta)) {
 let db: DatabaseSync | null = null;
 try {
   db = new DatabaseSync(opciones.ruta, { readOnly: true });
-  const filas = db.prepare(SQL).all() as Fila[];
+  const filas: FilaError[] = db.prepare(SQL).all();
   salida.errores = agrupar(filas);
   salida.total = salida.errores.length;
 } catch (e) {

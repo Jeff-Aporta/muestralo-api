@@ -34,6 +34,7 @@ import type { PluginsMontados } from "./plugins.ts";
 import { armarPlugins, rutaAdminDe, sembrarRootInicial } from "./plugins.ts";
 import { Monitor, Supervisor } from "./servicio.ts";
 import type { Api, CatalogoDer, OpcionesApi, OpcionesRutas, RutasRoot, Tarea } from "./schemas.ts";
+import { ZPluginConTareas, ZPluginConVerify, ZTareas } from "./schemas.ts";
 
 export type { Api, OpcionesApi, OpcionesRutas } from "./schemas.ts";
 
@@ -61,8 +62,10 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
     const cabecera = req.headers.get("authorization") ?? "";
     if (!cabecera.toLowerCase().startsWith("bearer ")) return "";
     try {
-      const verificar = (plugins.auth as unknown as { verify(t: string): Promise<{ id?: string } | null> }).verify;
-      const info = await verificar(cabecera.slice(7).trim());
+      // El verificador es del plugin de identidad: se valida en la frontera (es una función o no hay verificador).
+      const leido = ZPluginConVerify.safeParse(plugins.auth);
+      if (!leido.success) return "";
+      const info = await leido.data.verify.call(plugins.auth, cabecera.slice(7).trim());
       return info?.id ? String(info.id) : "";
     } catch {
       return "";
@@ -74,7 +77,7 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
    * app) y el usuario de la sesión.
    */
   const contexto = async (req: Request, sesion: SessionInfo | null | undefined): Promise<ContextoApp> => {
-    if (extension.contexto) return await extension.contexto(req, sesion);
+    if (extension.contexto) return extension.contexto(req, sesion);
     const iusuario = sesion?.id ? String(sesion.id) : await usuarioDe(req);
     return { iusuario, iambito: o.config.prefijo, rol: "" };
   };
@@ -92,13 +95,15 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
   });
 
   /** Los plugins del plugin de errores traen sus propias tareas (la purga de lo atendido). */
-  const tareasErrores = (() => {
-    const fn = (plugins.errores as unknown as { tareas?: () => Tarea[] }).tareas;
-    if (typeof fn !== "function") return [] as Tarea[];
+  const tareasErrores = ((): Tarea[] => {
+    // Frontera: lo que el plugin expone se valida con Zod (la función y las tareas que devuelve).
+    const leido = ZPluginConTareas.safeParse(plugins.errores);
+    if (!leido.success) return [];
     try {
-      return fn.call(plugins.errores) as Tarea[];
+      const tareas = ZTareas.safeParse(leido.data.tareas.call(plugins.errores));
+      return tareas.success ? tareas.data : [];
     } catch {
-      return [] as Tarea[];
+      return [];
     }
   })();
 

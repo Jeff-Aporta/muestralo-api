@@ -24,66 +24,28 @@
  * Las reglas de fondo, en los md vecinos; el CÓMO de cada herramienta, en `agents/runbooks`.
  */
 
-/** Los canales con asistente. */
-export type CanalAsistente = "wpp" | "tg";
+// Los TIPOS de la invocación están en `schemas.ts`: aquí solo la lógica.
+import type {
+  CanalAsistente,
+  ComandoDsh,
+  EntradaInvocacion,
+  OpcionesInvocacion,
+  ResultadoInvocacion,
+  SesionAsistente,
+  VerificadorJwt,
+} from "./schemas.ts";
 
-/** Qué atención se da. */
-export type Atencion = "administrador" | "cliente" | "anonimo";
-
-/** Lo que el verificador de la identidad devuelve de un JWT válido (null: JWT inválido o vencido). */
-export type ClaimsSesion = { sub: string; rol?: string | undefined; roles?: string[] | undefined } | null;
-
-/** El verificador del JWT de la app (el de su plugin de identidad). Se inyecta. */
-export type VerificadorJwt = (token: string) => Promise<ClaimsSesion> | ClaimsSesion;
-
-/** La sesión ya resuelta: quién habla y con qué atención. */
-export type SesionAsistente = {
-  atencion: Atencion;
-  /** El identificador de quien habla (usuario del JWT o cliente vinculado al número), si se conoce. */
-  id?: string | undefined;
-  /** El rol verificado (nunca el que diga el mensaje). */
-  rol?: string | undefined;
-};
-
-/** Los datos de una invocación. */
-export type EntradaInvocacion = {
-  /** El nombre comercial de la app (con el que saluda y habla; nunca el `iapp`). */
-  appNombre: string;
-  /** El identificador interno de la app (para el perfil de dsh; no se le muestra al cliente). */
-  iapp: string;
-  /** La carpeta de la app (donde está su `root/`). */
-  appDir: string;
-  /** El mensaje que llegó. */
-  mensaje: string;
-  /** La sesión ya resuelta (`resolverSesion`). */
-  sesion: SesionAsistente;
-  /** Cuándo fue el último mensaje del cliente (para la vigencia de 48 h). Sin dato, la sesión es nueva. */
-  ultimaActividad?: Date | undefined;
-  /** El id de Telegram de quien escribe (solo `tg`). */
-  telegramId?: string | undefined;
-  /** Los ids de Telegram autorizados (solo `tg`). */
-  administradoresTelegram?: readonly string[] | undefined;
-};
-
-/** Cómo se lanza (todo con valores por defecto; se inyecta para probar sin lanzar nada). */
-export type OpcionesInvocacion = {
-  /** El binario de dsh. */
-  dsh?: string;
-  /** La carpeta de los overlays de modelo de dsh (si no, solo se declara el modelo por variable de entorno). */
-  overlaysDir?: string | undefined;
-  /** Quién ejecuta el comando (por defecto, `Deno.Command`). */
-  ejecutar?: (comando: ComandoDsh) => Promise<{ codigo: number; salida: string }>;
-  /** El «ahora» (para probar la vigencia). */
-  ahora?: Date;
-};
-
-/** El comando que se lanza. */
-export type ComandoDsh = { programa: string; args: string[]; env: Record<string, string> };
-
-/** El resultado de invocar. */
-export type ResultadoInvocacion =
-  | { ok: true; respuesta: string; reiniciada: boolean }
-  | { ok: false; motivo: string; respuesta?: string };
+export type {
+  Atencion,
+  CanalAsistente,
+  ClaimsSesion,
+  ComandoDsh,
+  EntradaInvocacion,
+  OpcionesInvocacion,
+  ResultadoInvocacion,
+  SesionAsistente,
+  VerificadorJwt,
+} from "./schemas.ts";
 
 /** La vida de una sesión de cliente: 48 horas de inactividad. */
 export const VIDA_SESION_HORAS = 48;
@@ -134,7 +96,8 @@ export function autorizadoTelegram(telegramId: string | undefined, admins: reado
 
 /** Lee un md vecino de este fichero (rutas relativas: no hay rutas de equipo). */
 async function leerVecino(nombre: string): Promise<string> {
-  return await Deno.readTextFile(new URL(`./${nombre}`, import.meta.url));
+  const texto = await Deno.readTextFile(new URL(`./${nombre}`, import.meta.url));
+  return texto;
 }
 
 /** Quita el frontmatter de un md (el perfil es el cuerpo). */

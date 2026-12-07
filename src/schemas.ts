@@ -17,6 +17,8 @@
  * | `rutas`   | Las rutas genéricas de la base.                                               |
  * | `servicio`| La salud del servicio, las tareas y el aviso al watchdog de systemd.          |
  * | `api`     | El API armado (lo que `src/api.ts` devuelve).                                |
+ * | `fronteras` | Lo que se VALIDA de lo que viene de fuera (plugins ya armados, JSON).      |
+ * | `herramientas` | Las herramientas de los agentes (`get`, `insert`, `update`).           |
  *
  * El JSON de esquema de las TABLAS, CAMPOS, RELACIONES y ACCIONES de cada sistema **no se copia aquí**: lo declara
  * su plugin (en DER, por CDN) y `src/der.ts` lo reúne en el catálogo. Aquí está su FORMA (los tipos) y la parte
@@ -25,6 +27,7 @@
 
 import { z } from "zod";
 import type { Entity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
+import type { Pojo } from "@Jeff-Aporta/DER/src/01-objects/pojo.ts";
 import type { HttpMethod, SecurityInput, SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/database.ts";
 import type { Router } from "@Jeff-Aporta/DER/src/02-controllers/server/router.ts";
@@ -141,7 +144,7 @@ export type RutaApp = {
   /** Puerta: `"public"` (sin sesión), `"protected"` (con sesión) o `true` (sesión + permisos). */
   security?: SecurityInput;
   /** El manejador: recibe la entrada de la ruta y el contexto de la petición. */
-  handler: (input: ExtraRouteInput, ctx: ServerCtx) => unknown;
+  handler: ManejadorRutaApp;
 };
 
 /** Una tarea programada de la app: la corre el worker de la base. */
@@ -151,13 +154,28 @@ export type TareaApp = {
   /** Cron de 5 campos en UTC (igual que el de DER). */
   cron: string;
   /** Lo que hace. Si lanza, el worker lo anota y sigue: una tarea rota no tumba el API. */
-  handler: () => unknown | Promise<unknown>;
+  handler: ManejadorTareaApp;
 };
+
+/** El manejador de una tarea de la app. */
+export type ManejadorTareaApp = () => unknown | Promise<unknown>;
+
+/** El manejador de una ruta de negocio de la app. */
+export type ManejadorRutaApp = (input: ExtraRouteInput, ctx: ServerCtx) => unknown;
+
+/** Quién es la sesión y en qué ámbito actúa (lo da la extensión de la app). */
+export type ContextoDeApp = (
+  req: Request,
+  sesion: SessionInfo | null | undefined,
+) => Promise<ContextoApp> | ContextoApp;
+
+/** La siembra de la app (idempotente). */
+export type SeedDeApp = (ctx: ContextoSeed) => void | Promise<void>;
 
 /** Lo que la app entrega a la base: su punto de extensión. */
 export type ExtensionApp = {
   /** Las entidades de la app: se publican por el CRUD de DER. */
-  entidades?: Entity<any>[];
+  entidades?: Entity[];
   /** Las reglas de negocio con nombre. */
   reglas?: ReglaApp[];
   /** Las rutas de negocio. */
@@ -172,9 +190,9 @@ export type ExtensionApp = {
    */
   transversales?: string[];
   /** Quién es la sesión y en qué ámbito actúa. Sin esto, la app es de un solo ámbito. */
-  contexto?: (req: Request, sesion: SessionInfo | null | undefined) => Promise<ContextoApp> | ContextoApp;
+  contexto?: ContextoDeApp;
   /** La siembra de la app (idempotente): se corre después de sembrar la base. */
-  seed?: (ctx: ContextoSeed) => void | Promise<void>;
+  seed?: SeedDeApp;
   /** Las tareas programadas de la app. */
   tareas?: TareaApp[];
 };
@@ -272,7 +290,7 @@ export type Definiciones = {
   /** Los plugins montados (por su clave). */
   plugins: Record<string, ServerPlugin>;
   /** Los controllers del server (por plugin y por entidad): los verbos de DER. */
-  controllers: Record<string, Record<string, ServerController<any>>>;
+  controllers: Record<string, Record<string, ServerController<Pojo>>>;
   /** La definición de cada plugin (sus tipos y su JSON de esquema). */
   defs: Record<string, ServerPluginDef>;
   /** El catálogo del sistema (sistemas, tablas, relaciones y acciones). */
@@ -570,4 +588,199 @@ export type Api = {
   salud(): EstadoSalud;
   /** El catálogo del sistema (sistemas, tablas, relaciones y acciones). */
   catalogo(): CatalogoDer;
+};
+
+// ===================================================================================== fronteras (lo que se valida de fuera)
+
+/**
+ * Zod de un objeto plano SIN validar (un JSON que llega de un fichero, de una petición o de un módulo externo).
+ *
+ * Es la frontera: lo que no es un objeto de texto → valor, no pasa. El tipo sale del esquema, no de un `as`.
+ */
+export const ZObjetoCrudo = z.record(z.string(), z.unknown());
+
+/** Un timer de Node (el que se puede soltar del bucle de eventos con `unref`). */
+export type TimerSoltable = { unref(): void };
+
+/** Lo que devuelve el verificador de tokens del plugin de identidad (`plugins.auth.verify`). */
+export type VerificadorToken = (token: string) => Promise<{ id?: string } | null>;
+
+/** Zod del verificador de tokens (es una función: se comprueba que lo sea). */
+export const ZVerificadorToken = z.custom<VerificadorToken>((v) => typeof v === "function");
+
+/** Zod del plugin de identidad con su verificador de tokens. */
+export const ZPluginConVerify = z.object({ verify: ZVerificadorToken });
+
+/** Zod de una tarea programada tal como la expone un plugin ya armado (se valida en la frontera). */
+export const ZTarea = z.looseObject({
+  nombre: z.string(),
+  cron: z.string(),
+  handler: z.custom<() => unknown | Promise<unknown>>((v) => typeof v === "function"),
+});
+
+/** Zod de la lista de tareas de un plugin (`plugins.errores.tareas()`). */
+export const ZTareas = z.array(ZTarea);
+
+/** Zod de la función que devuelve las tareas de un plugin. */
+export const ZTareasDePlugin = z.custom<() => unknown>((v) => typeof v === "function");
+
+/** Zod del plugin de errores con su función de tareas. */
+export const ZPluginConTareas = z.object({ tareas: ZTareasDePlugin });
+
+/** Lo que registra un fallo a mano en la tabla (`plugins.errores.registrarFallo`). */
+export type RegistradorFallo = (fallo: FalloRegistrable) => Promise<unknown>;
+
+/** Zod del registrador de fallos (es una función: se comprueba que lo sea). */
+export const ZRegistradorFallo = z.custom<RegistradorFallo>((v) => typeof v === "function");
+
+/** Zod del plugin de errores con su registrador de fallos. */
+export const ZPluginConRegistrador = z.object({ registrarFallo: ZRegistradorFallo });
+
+/** Lo que enriquece una sesión con sus roles (`plugins.roles.conRoles`). */
+export type EnriquecedorSesion = (sesion: SessionInfo) => Promise<SessionInfo>;
+
+/** Zod del enriquecedor de sesiones (es una función: se comprueba que lo sea). */
+export const ZEnriquecedorSesion = z.custom<EnriquecedorSesion>((v) => typeof v === "function");
+
+/**
+ * Zod de una entidad de DER, por su FORMA (no por `instanceof`: la app puede pinear otro DER y ser otra clase).
+ */
+export const ZEntidad = z.custom<Entity>((v) =>
+  typeof v === "object" && v !== null && "toPojo" in v && typeof v.toPojo === "function"
+);
+
+/** Zod de un plugin de DER ya armado, por su forma. */
+export const ZServerPlugin = z.custom<ServerPlugin>((v) =>
+  typeof v === "object" && v !== null && "name" in v && "controllers" in v
+);
+
+/** Zod de una regla de negocio de la app. */
+export const ZReglaApp = z.looseObject({
+  nombre: z.string().min(1),
+  descripcion: z.string(),
+  ambito: z.string().optional(),
+});
+
+/** Zod de una ruta de negocio de la app. */
+export const ZRutaApp = z.looseObject({
+  method: ZMetodoHttp,
+  path: z.string().min(1),
+  security: z.custom<SecurityInput | undefined>((v) =>
+    v === undefined || typeof v === "string" || typeof v === "boolean" || (typeof v === "object" && v !== null)
+  ).optional(),
+  handler: z.custom<ManejadorRutaApp>((v) => typeof v === "function"),
+});
+
+/** Zod de una tarea programada de la app. */
+export const ZTareaApp = z.looseObject({
+  nombre: z.string().min(1),
+  cron: z.string().min(1),
+  handler: z.custom<ManejadorTareaApp>((v) => typeof v === "function"),
+});
+
+/**
+ * Zod de la EXTENSIÓN de una app: lo que se carga de su módulo (una frontera: datos externos).
+ *
+ * Valida la forma de lo que la app registró; lo que no encaja, no se monta (el arranque lo dice).
+ */
+export const ZExtensionApp = z.looseObject({
+  entidades: z.array(ZEntidad).optional(),
+  reglas: z.array(ZReglaApp).optional(),
+  rutas: z.array(ZRutaApp).optional(),
+  plugins: z.array(ZServerPlugin).optional(),
+  transversales: z.array(z.string()).optional(),
+  contexto: z.custom<ContextoDeApp>((v) => typeof v === "function").optional(),
+  seed: z.custom<SeedDeApp>((v) => typeof v === "function").optional(),
+  tareas: z.array(ZTareaApp).optional(),
+});
+
+// ===================================================================================== herramientas (las de los agentes)
+
+/** Los controllers por sistema (plugin) y entidad: lo que devuelve `definiciones(...).controllers`. */
+export type ControllersPorSistema = Record<string, Record<string, ServerController<Pojo>>>;
+
+/** Zod de los verbos de las herramientas. */
+export const ZVerboHerramienta = z.enum(["get", "insert", "update"]);
+
+/** Los verbos de las herramientas. */
+export type VerboHerramienta = z.infer<typeof ZVerboHerramienta>;
+
+/** Zod de los canales de la herramienta de los agentes (el que lee la política). */
+export const ZCanalHerramienta = z.enum(["wpp", "tg", "admin"]);
+
+/** Los canales que la herramienta de los agentes conoce. */
+export type CanalHerramienta = z.infer<typeof ZCanalHerramienta>;
+
+/**
+ * Zod de la política de un canal (lo que se lee de `root/agentes/politica-<canal>.json`).
+ *
+ * Cada lista tiene entradas `sistema.entidad` (o `sistema.*` para todas las del sistema). Lo que no figura, se
+ * rechaza. `alcance` es la columna que debe valer lo mismo que el id de la sesión.
+ */
+export const ZPoliticaHerramientas = z.object({
+  get: z.array(z.string()).readonly().optional(),
+  insert: z.array(z.string()).readonly().optional(),
+  update: z.array(z.string()).readonly().optional(),
+  alcance: z.record(z.string(), z.string()).optional(),
+});
+
+/** Qué se permite por canal (sin política, nada se restringe: uso administrativo, de confianza). */
+export type PoliticaHerramientas = z.infer<typeof ZPoliticaHerramientas>;
+
+/** La sesión de quien habla con el canal (su id es lo que el alcance exige). */
+export type SesionHerramientas = { id: string };
+
+/** Zod del pedido de lectura. */
+export const ZGet = z.strictObject({
+  sistema: z.string().min(1),
+  entidad: z.string().min(1),
+  /** Las llaves primarias: si vienen, se consulta UN registro. */
+  pks: z.record(z.string(), z.unknown()).optional(),
+  /** Un filtro de igualdad por columna (para listar). */
+  where: z.record(z.string(), z.unknown()).optional(),
+  /** Las relaciones que se piden junto con la fila (`{ lineas: true }`). */
+  include: z.record(z.string(), z.unknown()).optional(),
+  /** Tope de filas al listar (1 a 200; por defecto 50). */
+  limite: z.number().int().min(1).max(200).optional(),
+});
+/** El pedido de lectura. */
+export type PedidoGet = z.infer<typeof ZGet>;
+
+/** Zod del pedido de creación. */
+export const ZInsert = z.strictObject({
+  sistema: z.string().min(1),
+  entidad: z.string().min(1),
+  datos: z.record(z.string(), z.unknown()),
+});
+/** El pedido de creación. */
+export type PedidoInsert = z.infer<typeof ZInsert>;
+
+/** Zod del pedido de modificación. */
+export const ZUpdate = z.strictObject({
+  sistema: z.string().min(1),
+  entidad: z.string().min(1),
+  pks: z.record(z.string(), z.unknown()),
+  cambios: z.record(z.string(), z.unknown()),
+});
+/** El pedido de modificación. */
+export type PedidoUpdate = z.infer<typeof ZUpdate>;
+
+/** Lo que devuelven las herramientas: o `ok` con el dato, o `ok: false` con el motivo. */
+export type Resultado<T> = ({ ok: true } & T) | { ok: false; motivo: string; detalle?: unknown };
+
+/**
+ * Las herramientas armadas.
+ *
+ * El pedido llega SIN validar (es el JSON de un agente): cada verbo lo valida con su Zod y, si no encaja, devuelve
+ * `{ ok: false, motivo }` (nunca lanza por un rechazo).
+ */
+export type Herramientas = {
+  get(pedido: unknown): Promise<Resultado<{ filas: unknown[]; total: number }>>;
+  insert(pedido: unknown): Promise<Resultado<{ fila: unknown }>>;
+  update(pedido: unknown): Promise<Resultado<{ fila: unknown }>>;
+};
+
+/** Lo que las herramientas necesitan de la definición de un sistema: qué entidades admiten escritura. */
+export type DefParaHerramientas = {
+  entities?: Record<string, { administrable?: boolean } | undefined> | undefined;
 };

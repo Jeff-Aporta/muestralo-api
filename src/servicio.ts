@@ -21,9 +21,33 @@
 
 import { connect } from "node:net";
 import { cronCoincide, validarCron } from "@Jeff-Aporta/DER/src/03-plugins/common/tareas.ts";
-import type { AvisoSd, EstadoSalud, EstadoTarea, Notificador, OpcionesSupervisor, Tarea } from "./schemas.ts";
+import type {
+  AvisoSd,
+  EstadoSalud,
+  EstadoTarea,
+  Notificador,
+  OpcionesSupervisor,
+  Tarea,
+  TimerSoltable,
+} from "./schemas.ts";
 
 export type { AvisoSd, EstadoSalud, EstadoTarea, Notificador, OpcionesSupervisor, Tarea } from "./schemas.ts";
+
+/**
+ * Si un timer es de los que se pueden soltar del bucle de eventos (`unref`): en Deno el timer es un número y no
+ * lo tiene; en Node es un objeto y sí. Sin `as`: se estrecha por su forma.
+ */
+function esTimerSoltable(valor: unknown): valor is TimerSoltable {
+  if (typeof valor !== "object" || valor === null) return false;
+  if (!("unref" in valor)) return false;
+  return typeof valor.unref === "function";
+}
+
+/** Suelta un timer del bucle de eventos (si el runtime lo permite): no mantiene vivo el proceso. */
+function soltarTimer(timer: ReturnType<typeof setInterval>): void {
+  const candidato: unknown = timer;
+  if (esTimerSoltable(candidato)) candidato.unref();
+}
 
 // ===================================================================================== la salud
 
@@ -120,7 +144,8 @@ export class Supervisor {
   async ejecutar(nombre: string): Promise<unknown> {
     const tarea = this.#tareas.get(nombre);
     if (!tarea) throw new Error(`No hay tarea «${nombre}».`);
-    return await this.#correr(tarea);
+    const salida = await this.#correr(tarea);
+    return salida;
   }
 
   /** Mira el reloj y corre las tareas cuyo cron coincide con el minuto actual (una vez por minuto). */
@@ -152,7 +177,7 @@ export class Supervisor {
         console.error("[muestralo-api] el supervisor falló:", e instanceof Error ? e.message : String(e));
       });
     }, this.#intervaloMs);
-    (this.#timer as unknown as { unref?: () => void }).unref?.();
+    soltarTimer(this.#timer);
   }
 
   /** Para el reloj del supervisor. */
@@ -261,6 +286,6 @@ export function crearNotificador(): Notificador {
  */
 export function arrancarLatido(periodoSeg: number, avisar: (n: AvisoSd, valor?: string) => void): () => void {
   const timer = setInterval(() => avisar("WATCHDOG"), Math.max(1, periodoSeg) * 1000);
-  (timer as unknown as { unref?: () => void }).unref?.();
+  soltarTimer(timer);
   return () => clearInterval(timer);
 }

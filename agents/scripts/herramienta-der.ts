@@ -21,22 +21,30 @@
  *   incorrecto.
  *
  * El procedimiento completo está en `agents/runbooks/herramientas-der.md`.
+ *
+ * Los TIPOS están en `src/schemas.ts` (y en `agents/scripts/schemas.ts`): aquí solo la lógica.
  */
 import { construirApi } from "../../src/api.ts";
 import { cargarApp } from "../../src/config.ts";
 import { controllersDe } from "../../src/der.ts";
 import { definiciones, herramientasDe } from "../../src/index.ts";
-import type { PoliticaHerramientas, VerboHerramienta } from "../../src/index.ts";
+import type { CanalHerramienta, PoliticaHerramientas, VerboHerramienta } from "../../src/index.ts";
+import { ZCanalHerramienta, ZPoliticaHerramientas, ZVerboHerramienta } from "../../src/index.ts";
 
-/** Los canales que la herramienta conoce. */
-export type Canal = "wpp" | "tg" | "admin";
+export type {
+  CanalHerramienta,
+  CanalHerramienta as Canal,
+  PoliticaHerramientas,
+  VerboHerramienta,
+} from "../../src/index.ts";
 
 /** Lee la política de un canal (undefined = todo permitido, solo para `admin`; vacía = nada). */
-export async function politicaDe(appDir: string, canal: Canal): Promise<PoliticaHerramientas | undefined> {
+export async function politicaDe(appDir: string, canal: CanalHerramienta): Promise<PoliticaHerramientas | undefined> {
   if (canal === "admin") return undefined;
   try {
     const texto = await Deno.readTextFile(`${appDir}/root/agentes/politica-${canal}.json`);
-    return JSON.parse(texto) as PoliticaHerramientas;
+    // Frontera: el JSON del disco se valida con su Zod (lo que no encaja, no se aplica: se rechaza todo).
+    return ZPoliticaHerramientas.parse(JSON.parse(texto));
   } catch {
     return {};
   }
@@ -45,7 +53,7 @@ export async function politicaDe(appDir: string, canal: Canal): Promise<Politica
 /** Ejecuta un verbo sobre una app y devuelve el resultado. */
 export async function ejecutar(
   appDir: string,
-  canal: Canal,
+  canal: CanalHerramienta,
   verbo: VerboHerramienta,
   pedido: unknown,
   sesion?: { id: string },
@@ -60,20 +68,31 @@ export async function ejecutar(
   });
   // Las entidades que la app registró por su extensión se ofrecen bajo el sistema `app`.
   const entidades = app.extension.entidades ?? [];
-  const controllersApp = Object.fromEntries(
-    controllersDe(entidades, api.db).map((c, i) => [entidades[i]?.name ?? String(i), c]),
-  );
+  const pares: [string, ReturnType<typeof controllersDe>[number]][] = controllersDe(entidades, api.db).map((c, i) => [
+    entidades[i]?.name ?? String(i),
+    c,
+  ]);
+  const controllersApp = Object.fromEntries(pares);
   const defApp = {
     name: "app",
     entities: Object.fromEntries(entidades.map((e) => [e.name, { administrable: true }])),
   };
   const h = herramientasDe(
     { ...defs.controllers, app: controllersApp },
-    { ...defs.defs, app: defApp as never },
+    { ...defs.defs, app: defApp },
     await politicaDe(appDir, canal),
     sesion,
   );
-  return await h[verbo](pedido as never);
+  switch (verbo) {
+    case "get":
+      return h.get(pedido);
+    case "insert":
+      return h.insert(pedido);
+    case "update":
+      return h.update(pedido);
+    default:
+      throw new Error(`Verbo desconocido: ${String(verbo)}`);
+  }
 }
 
 if (import.meta.main) {
@@ -84,19 +103,18 @@ if (import.meta.main) {
     return args.splice(i, 2)[1];
   };
   const appDir = tomar("--app-dir");
-  const canal = (tomar("--canal") ?? "wpp") as Canal;
+  const canal = ZCanalHerramienta.safeParse(tomar("--canal") ?? "wpp");
   const cliente = tomar("--cliente");
-  const [verbo, json] = args;
-  if (
-    !appDir || !["get", "insert", "update"].includes(verbo ?? "") || !json || !["wpp", "tg", "admin"].includes(canal)
-  ) {
+  const [verboCrudo, json] = args;
+  const verbo = ZVerboHerramienta.safeParse(verboCrudo);
+  if (!appDir || !verbo.success || !json || !canal.success) {
     console.error("Uso: der.ts --app-dir <carpeta> [--canal wpp|tg|admin] get|insert|update '<json>'");
     Deno.exit(2);
   }
   const r = await ejecutar(
     appDir,
-    canal,
-    verbo as VerboHerramienta,
+    canal.data,
+    verbo.data,
     JSON.parse(json),
     cliente ? { id: cliente } : undefined,
   );

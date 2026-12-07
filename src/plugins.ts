@@ -19,6 +19,8 @@
  */
 
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
+import type { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/controller.ts";
+import type { Pojo } from "@Jeff-Aporta/DER/src/01-objects/pojo.ts";
 import type { SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import type { ExtraRoute, ServerPlugin, ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import {
@@ -40,6 +42,7 @@ import { whatsappServer } from "@jeff-aporta/muestralo-api-utils/plugins/whatsap
 import { fuenteHttp, montarAdminAgentes } from "@jeff-aporta/muestralo-api-utils/plugins/vista-admin-agentes/server.ts";
 import { buscarSecreto, ErrorConfigApp, secretoEfimero } from "./config.ts";
 import type { AdminAgentesMontado, OpcionesPlugins, PluginsMontados } from "./schemas.ts";
+import { ZEnriquecedorSesion } from "./schemas.ts";
 
 export type { OpcionesPlugins, PluginsBase, PluginsMontados } from "./schemas.ts";
 
@@ -124,13 +127,12 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
     pepper,
     siembraUsuarios: !!adminPassword || !!buscarSecreto("ROOT_PASSWORD", env, secretos, "root_password"),
   });
-  const adminValido = !!adminPassword && adminPassword.length >= 8;
-  if (adminPassword && !adminValido) {
+  const admin = adminPassword !== undefined && adminPassword.length >= 8
+    ? { usuario: config.adminUsuario, password: adminPassword, nombre: "Administrador" }
+    : undefined;
+  if (adminPassword && !admin) {
     console.warn("[muestralo-api] AVISO: la contraseña del administrador tiene menos de 8 caracteres: se ignora.");
   }
-  const admin = adminValido
-    ? { usuario: config.adminUsuario, password: adminPassword as string, nombre: "Administrador" }
-    : undefined;
   if (!admin) {
     console.warn(
       "[muestralo-api] AVISO: sin ADMIN_PASSWORD (ni `admin_password` en root/secrets.json): el API arranca sin " +
@@ -158,7 +160,7 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
       security: { maxAttempts: 5, windowSeconds: 900, lockSeconds: 600 },
     },
     env,
-  } as never);
+  });
 
   const permisos = createServer(permisosServer, {
     db: o.db,
@@ -170,45 +172,45 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
       },
     },
     env,
-  } as never);
+  });
 
   const tiquetes = createServer(tksServer, {
     db: o.db,
     cfg: {},
     services: { contexto: contextoPlugins },
     env,
-  } as never);
+  });
 
   const mensajes = createServer(mensajesServer, {
     db: o.db,
     cfg: {},
     env,
-  } as never);
+  });
 
   const archivos = createServer(archivosServer, {
     db: o.db,
     cfg: { secret: secreto, maxMb: 30 },
     services: { almacen: discoAlmacen(`${rutas.db}/archivos`, { ttlSeg: 30 * 86400 }) },
     env,
-  } as never);
+  });
 
   const notificaciones = createServer(notificacionesServer, {
     db: o.db,
     cfg: {},
     env,
-  } as never);
+  });
 
   const urls = createServer(urlServer, {
     db: o.db,
     cfg: { basePublica: config.basePublica },
     env,
-  } as never);
+  });
 
   const errores = createServer(erroresServer, {
     db: o.db,
     cfg: { secret: secreto },
     env,
-  } as never);
+  });
 
   // ROLES: los GLOBALES (root) y los POR APP (admn_main, usr_cli…). El catálogo es el de la config de la app; el root
   // inicial sale de SU entorno / secretos (`ROOT_INICIAL` o `root_inicial`), nunca del código.
@@ -278,13 +280,14 @@ export function armarAdminAgentes(o: OpcionesPlugins, roles: ServerPlugin): Admi
   const url = buscarSecreto("ADMIN_AGENTES_FUENTE", o.env, o.secretos, "admin_agentes_fuente");
   const token = buscarSecreto("ADMIN_AGENTES_TOKEN", o.env, o.secretos, "admin_agentes_token");
   const nombres = o.config.appsAdmin ?? {};
-  const conRoles = roles["conRoles"];
+  // Frontera: `conRoles` es una función del plugin de roles (se valida con Zod, no con un `as`).
+  const conRoles = ZEnriquecedorSesion.parse(roles["conRoles"]);
   return montarAdminAgentes({
     db: o.db,
     apiBase: "/api",
     rolesGlobales: ["root"],
     rolesApp: ["admn_main"],
-    enriquecer: (s: SessionInfo): Promise<SessionInfo> => conRoles(s),
+    enriquecer: (s: SessionInfo): Promise<SessionInfo> => conRoles.call(roles, s),
     fuente: url ? fuenteHttp(url, { token }) : null,
     nombreDeApp: (app: string): string => nombres[app] ?? app,
   });
@@ -301,7 +304,7 @@ export async function sembrarRootInicial(
 ): Promise<boolean> {
   const usuario = buscarSecreto("ROOT_INICIAL", o.env, o.secretos, "root_inicial");
   const password = buscarSecreto("ROOT_PASSWORD", o.env, o.secretos, "root_password");
-  const usuarios = auth.controllers["usuarios"];
+  const usuarios: ServerController<Pojo> | undefined = auth.controllers["usuarios"];
   if (!usuario || !password || !usuarios) return false;
   if (password.length < 8) {
     console.warn("[muestralo-api] AVISO: ROOT_PASSWORD tiene menos de 8 caracteres: no se crea el root inicial.");

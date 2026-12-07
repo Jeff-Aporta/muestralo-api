@@ -43,7 +43,7 @@ const pluginTienda = createServer({
       },
     },
   },
-} as never, { db, env: {} });
+}, { db, env: {} });
 
 /** La extensión de la app de ejemplo: su plugin y el transversal que necesita. */
 const extension: ExtensionApp = {
@@ -78,7 +78,7 @@ console.log(JSON.stringify({
   plugins: Object.keys(api.plugins),
   definiciones: Object.keys(defs),
   sistemas: catalogo.sistemas.map((s) => s.clave),
-  productos: listado.map((p) => (p as { nombre: string; precio: number }).nombre),
+  productos: listado.map((p) => String(p.toJSON()["nombre"] ?? "")),
 }, null, 2));
 
 /** Se limpia la carpeta temporal del ejemplo (no deja rastro). */

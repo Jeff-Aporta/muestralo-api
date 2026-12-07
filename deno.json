@@ -26,6 +26,7 @@
     "noImplicitOverride": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "useUnknownInCatchVariables": true
@@ -33,7 +34,8 @@
   "lint": {
     "exclude": ["root/"],
     "rules": {
-      "exclude": ["no-explicit-any", "no-slow-types"]
+      "include": ["ban-ts-comment"],
+      "exclude": ["no-slow-types"]
     }
   },
   "fmt": {

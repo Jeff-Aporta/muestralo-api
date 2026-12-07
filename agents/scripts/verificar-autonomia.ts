@@ -25,39 +25,18 @@ import { type Dirent, existsSync, readdirSync, readFileSync, statSync, writeFile
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import type {
+  CapacidadDeclarada,
+  CoincidenciaPatron,
+  DeclaracionAutonomia,
+  ReferenciaRunbook,
+  ResultadoCapacidad,
+} from "./schemas.ts";
 
 /** La raiz de este repo (el script vive en `agents/scripts/`). */
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 /** La declaracion de las capacidades de la app. */
 const DECLARACION = join(RAIZ, "agents", "autonomia.json");
-
-/** Una capacidad declarada en `agents/autonomia.json`. */
-type Cap = {
-  id: string;
-  titulo?: string;
-  comprobacion?: string;
-  fichero?: string;
-  script?: string;
-  args?: string[];
-  umbral?: number;
-  carpeta?: string;
-  carpetas?: string[];
-  excluir?: string[];
-};
-/** El resultado de comprobar una capacidad. */
-type Res = {
-  id: string;
-  titulo: string;
-  ok: boolean;
-  motivo: string;
-  fichero?: string;
-  linea?: number;
-  detalle?: unknown;
-};
-/** Una frase que delata dependencia de un agente. */
-type Hit = { fichero: string; linea: number; patron: string; texto: string };
-/** Un script que menciona un runbook. */
-type Ref = { texto: string; linea: number };
 
 const leerTexto = (f: string): string => {
   try {
@@ -66,21 +45,33 @@ const leerTexto = (f: string): string => {
     return "";
   }
 };
-const leerJson = <T>(f: string, d: T): T => {
+/** Lee un JSON de disco (o `null` si no se puede): lo que devuelve es `unknown`, se estrecha al usarlo. */
+const leerJson = (f: string): unknown => {
   try {
     return JSON.parse(leerTexto(f));
-  } catch {
-    return d;
-  }
-};
-/** Parsea un texto JSON (sin leerlo de disco). */
-const parsearJson = (t: unknown): Record<string, unknown> | null => {
-  try {
-    return JSON.parse(String(t ?? "").trim());
   } catch {
     return null;
   }
 };
+/** Parsea un texto JSON (sin leerlo de disco) y devuelve un objeto plano, o `null`. */
+const parsearJson = (t: unknown): Record<string, unknown> | null => {
+  try {
+    const datos: unknown = JSON.parse(String(t ?? "").trim());
+    if (typeof datos !== "object" || datos === null || Array.isArray(datos)) return null;
+    return { ...datos };
+  } catch {
+    return null;
+  }
+};
+/** Si lo leído es una declaración de capacidades (por su forma: la frontera del JSON). */
+function esDeclaracion(valor: unknown): valor is DeclaracionAutonomia {
+  if (typeof valor !== "object" || valor === null) return false;
+  const registro: Record<string, unknown> = { ...valor };
+  if (registro["app"] !== undefined && typeof registro["app"] !== "string") return false;
+  if (registro["patrones"] !== undefined && !Array.isArray(registro["patrones"])) return false;
+  const capacidades = registro["capacidades"];
+  return typeof capacidades === "object" && capacidades !== null && !Array.isArray(capacidades);
+}
 const recortar = (s: unknown, n = 180): string => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const escapar = (s: string): string => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -102,8 +93,8 @@ function listar(dir: string, filtro: (nombre: string) => boolean = () => true): 
 }
 
 /** Las frases que delatan que una tarea depende de una persona o de un agente (fichero y linea). */
-function buscarPatrones(ficheros: string[], patrones: string[] | undefined): Hit[] {
-  const hits: Hit[] = [];
+function buscarPatrones(ficheros: string[], patrones: string[] | undefined): CoincidenciaPatron[] {
+  const hits: CoincidenciaPatron[] = [];
   if (!patrones?.length) return hits;
   const re = new RegExp("(" + patrones.map(escapar).join("|") + ")", "i");
   for (const f of ficheros) {
@@ -120,8 +111,8 @@ function buscarPatrones(ficheros: string[], patrones: string[] | undefined): Hit
 }
 
 /** Los scripts que menciona un runbook (con la linea en la que los menciona). */
-function referenciasScript(texto: string): Ref[] {
-  const out: Ref[] = [];
+function referenciasScript(texto: string): ReferenciaRunbook[] {
+  const out: ReferenciaRunbook[] = [];
   const vistos = new Set<string>();
   const meter = (crudo: unknown, linea: number) => {
     const t = String(crudo ?? "").trim().replace(/[),.;:]+$/, "");
@@ -154,14 +145,24 @@ function binarioDeno() {
 
 /* ─────────────────────────── LAS COMPROBACIONES ─────────────────────────── */
 
-const ok = (id: string, titulo: string, motivo: string, extra: Partial<Res> = {}): Res => ({
+const ok = (
+  id: string,
+  titulo: string,
+  motivo: string,
+  extra: Partial<ResultadoCapacidad> = {},
+): ResultadoCapacidad => ({
   id,
   titulo,
   ok: true,
   motivo,
   ...extra,
 });
-const fallo = (id: string, titulo: string, motivo: string, extra: Partial<Res> = {}): Res => ({
+const fallo = (
+  id: string,
+  titulo: string,
+  motivo: string,
+  extra: Partial<ResultadoCapacidad> = {},
+): ResultadoCapacidad => ({
   id,
   titulo,
   ok: false,
@@ -170,7 +171,7 @@ const fallo = (id: string, titulo: string, motivo: string, extra: Partial<Res> =
 });
 
 /** La app esta en pie: su arranque existe (y su base, si se declara). */
-function comprobarSaludLocal(cap: Cap): Res {
+function comprobarSaludLocal(cap: CapacidadDeclarada): ResultadoCapacidad {
   const ficheros = cap.fichero ? [cap.fichero] : [];
   const faltan = ficheros.filter((f) => !existsSync(join(RAIZ, f)));
   if (faltan.length) {
@@ -182,7 +183,7 @@ function comprobarSaludLocal(cap: Cap): Res {
 }
 
 /** La bandeja de errores esta drenada: lo dice el script que la consulta (en solo lectura). */
-function comprobarErrores(cap: Cap): Res {
+function comprobarErrores(cap: CapacidadDeclarada): ResultadoCapacidad {
   const titulo = cap.titulo ?? cap.id;
   if (!cap.script) return fallo(cap.id, titulo, "la capacidad no declara el script que la comprueba");
   const ruta = join(RAIZ, cap.script);
@@ -216,7 +217,7 @@ function comprobarErrores(cap: Cap): Res {
 }
 
 /** Cada runbook tiene su script (y no delega en el admin). */
-function comprobarRunbooks(cap: Cap, patrones: string[]): Res {
+function comprobarRunbooks(cap: CapacidadDeclarada, patrones: string[]): ResultadoCapacidad {
   const titulo = cap.titulo ?? cap.id;
   const carpeta = join(RAIZ, cap.carpeta ?? "agents/runbooks");
   const excluir = new Set(cap.excluir ?? ["README.md", "PLANTILLA.md"]);
@@ -261,7 +262,7 @@ function comprobarRunbooks(cap: Cap, patrones: string[]): Res {
 }
 
 /** Ninguna tarea periodica depende de un agente. */
-function comprobarEscaneo(cap: Cap, patrones: string[]): Res {
+function comprobarEscaneo(cap: CapacidadDeclarada, patrones: string[]): ResultadoCapacidad {
   const titulo = cap.titulo ?? cap.id;
   if (!patrones?.length) return fallo(cap.id, titulo, "no hay patrones declarados (agents/autonomia.json)");
   const ficheros = [];
@@ -286,7 +287,7 @@ function comprobarEscaneo(cap: Cap, patrones: string[]): Res {
 }
 
 /** Existe el script que menciona el runbook (relativo al runbook o a la app). */
-function existeScript(ref: Ref, runbook: string): boolean {
+function existeScript(ref: ReferenciaRunbook, runbook: string): boolean {
   const t = ref.texto;
   const candidatos: string[] = [];
   if (t.startsWith("../") || t.startsWith("./")) candidatos.push(join(dirname(runbook), t));
@@ -343,19 +344,18 @@ if (opciones.ayuda) {
   Deno.exit(0);
 }
 
-const declaracion = leerJson<
-  { app?: string; patrones?: string[]; capacidades?: Record<string, Omit<Cap, "id">> } | null
->(DECLARACION, null);
+const cruda = leerJson(DECLARACION);
+const declaracion: DeclaracionAutonomia | null = esDeclaracion(cruda) ? cruda : null;
 if (!declaracion?.capacidades) {
   console.error(`verificar-autonomia: no se pudo leer la declaracion de capacidades: ${DECLARACION}`);
   Deno.exit(2);
 }
 
 const patrones = declaracion.patrones ?? [];
-const capacidades: Res[] = [];
+const capacidades: ResultadoCapacidad[] = [];
 for (const [id, cap] of Object.entries(declaracion.capacidades)) {
   const declaracionCap = { id, ...cap };
-  let res: Res;
+  let res: ResultadoCapacidad;
   try {
     if (cap.comprobacion === "salud-local") res = comprobarSaludLocal(declaracionCap);
     else if (cap.comprobacion === "errores") res = comprobarErrores(declaracionCap);

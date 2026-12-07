@@ -17,6 +17,7 @@ import { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/con
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/database.ts";
 import type { Entity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
+import type { Pojo } from "@Jeff-Aporta/DER/src/01-objects/pojo.ts";
 import type { ClientPlugin, PluginDef } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import type { ServerPlugin, ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type {
@@ -128,8 +129,8 @@ export function abrirBase(ruta: string): Database {
  * Cada controller sabe listar, consultar, crear, modificar y eliminar (y resolver las relaciones que la entidad
  * declara). La app nunca escribe en la base por su cuenta: pasa por aquí.
  */
-export function controllersDe(entidades: Entity<any>[], db: Database): ServerController<any>[] {
-  return entidades.map((entidad) => new ServerController(entidad, { db }) as ServerController<any>);
+export function controllersDe(entidades: Entity[], db: Database): ServerController<Pojo>[] {
+  return entidades.map((entidad) => new ServerController(entidad, { db }));
 }
 
 /**
@@ -163,7 +164,7 @@ export function catalogoDe(o: {
   /** Los plugins montados (por su clave: `auth`, `permisos`, …). */
   plugins: Record<string, ServerPlugin>;
   /** Las entidades que registró la app. */
-  entidades?: Entity<any>[];
+  entidades?: Entity[];
   /** Los plugins que la app además montó (por su nombre: los de la extensión de la app). */
   pluginsApp?: string[];
 }): CatalogoDer {
@@ -260,11 +261,11 @@ export function definicionesDe(o: {
   /** Los plugins montados (por su clave). */
   plugins: Record<string, ServerPlugin>;
   /** Las entidades que registró la app. */
-  entidades?: Entity<any>[];
+  entidades?: Entity[];
   /** Los plugins que la app además montó (por su nombre). */
   pluginsApp?: string[];
 }): Definiciones {
-  const controllers: Record<string, Record<string, ServerController<any>>> = {};
+  const controllers: Record<string, Record<string, ServerController<Pojo>>> = {};
   const defs: Record<string, ServerPluginDef> = {};
   for (const [clave, plugin] of Object.entries(o.plugins ?? {})) {
     defs[clave] = plugin.def;
@@ -287,7 +288,7 @@ export function definicionesDe(o: {
 function tablaDe(
   sistema: string,
   clave: string,
-  entidad: Entity<any>,
+  entidad: Entity,
   tabla: string,
   expuesta: boolean,
   administrable: boolean,
@@ -377,12 +378,9 @@ function tablaDe(
   };
 }
 
-/** El nombre de la entidad destino de una relación (el schema la declara por nombre). */
+/** El nombre de la entidad destino de una relación (el schema la declara por nombre o por su clase). */
 function nombreDestino(destino: unknown): string {
   if (typeof destino === "string") return destino;
-  if (typeof destino === "function") {
-    const clase = destino as { name?: string };
-    return clase.name ?? "";
-  }
+  if (typeof destino === "function") return destino.name;
   return "";
 }

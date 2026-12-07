@@ -20,7 +20,8 @@
  */
 
 import type { FalloRegistrable } from "@Jeff-Aporta/DER/src/03-plugins/05-operacion-y-pagos/ops-errores/schemas.ts";
-import type { PluginErrores, PluginsMontados } from "./schemas.ts";
+import type { PluginsMontados } from "./schemas.ts";
+import { ZPluginConRegistrador } from "./schemas.ts";
 
 export type { FalloRegistrable };
 
@@ -33,14 +34,14 @@ export type { FalloRegistrable };
  * @param fallo Qué falló (método, ruta, estado y mensaje).
  */
 export async function registrarFallo(plugins: PluginsMontados, fallo: FalloRegistrable): Promise<boolean> {
-  const plugin = plugins.errores as PluginErrores | undefined;
-  const registrar = plugin?.registrarFallo;
-  if (!plugin || typeof registrar !== "function") {
+  // Frontera: lo que el plugin expone se valida con Zod (si no trae registrador, se avisa y se sigue).
+  const leido = ZPluginConRegistrador.safeParse(plugins.errores);
+  if (!leido.success) {
     console.error("[muestralo-api] AVISO: el plugin de errores no está montado: el fallo no se pudo registrar.");
     return false;
   }
   try {
-    await registrar.call(plugin, fallo);
+    await leido.data.registrarFallo.call(plugins.errores, fallo);
     return true;
   } catch (e) {
     console.error("[muestralo-api] no se pudo registrar el fallo:", e instanceof Error ? e.message : String(e));

@@ -22,9 +22,9 @@ import { arrancarLatido, crearNotificador } from "./src/servicio.ts";
 /** Qué app se sirve: la del entorno, la de este directorio o la base pelada. */
 async function appDelProceso(): Promise<AppCargada> {
   const dir = carpetaDeApp();
-  if (dir) return await cargarApp(dir);
+  if (dir) return cargarApp(dir);
   const aqui = Deno.cwd();
-  if (await hayArchivoDeApp(aqui)) return await cargarApp(aqui);
+  if (await hayArchivoDeApp(aqui)) return cargarApp(aqui);
   return { config: configModoBase(), extension: {}, dir: aqui, modoBase: true };
 }
 
@@ -54,22 +54,19 @@ async function principal(): Promise<void> {
       falloDeSistema("proceso", mensaje, app.config.prefijo, { ruta: "promesa_sin_capturar" }),
     );
   });
-  globalThis.addEventListener(
-    "error",
-    ((e: Event) => {
-      const error = (e as ErrorEvent).error;
-      const mensaje = error instanceof Error ? error.message : String(error);
-      console.error(JSON.stringify({
-        evento: "excepcion_sin_capturar",
-        app: app.config.prefijo,
-        mensaje,
-      }));
-      void registrarFallo(
-        api.plugins,
-        falloDeSistema("proceso", mensaje, app.config.prefijo, { ruta: "excepcion_sin_capturar" }),
-      );
-    }) as EventListener,
-  );
+  globalThis.addEventListener("error", (e: ErrorEvent) => {
+    const error: unknown = e.error;
+    const mensaje = error instanceof Error ? error.message : String(error);
+    console.error(JSON.stringify({
+      evento: "excepcion_sin_capturar",
+      app: app.config.prefijo,
+      mensaje,
+    }));
+    void registrarFallo(
+      api.plugins,
+      falloDeSistema("proceso", mensaje, app.config.prefijo, { ruta: "excepcion_sin_capturar" }),
+    );
+  });
 
   const host = Deno.env.get("HOST") ?? "127.0.0.1";
   const puerto = Number(Deno.env.get("PUERTO") ?? app.config.puerto);

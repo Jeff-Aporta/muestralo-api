@@ -14,77 +14,40 @@
  * Cada verbo devuelve `{ ok, ... }` (nunca lanza por un rechazo): el agente lee el motivo y se lo explica a la
  * persona. Las recetas de uso (consultar un pedido, crear un pedido, modificar una cita) están en
  * `agents/runbooks/herramientas-der.md`.
+ *
+ * Los TIPOS y los Zod están en `src/schemas.ts`: aquí solo la lógica.
  */
-import type { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/controller.ts";
-import type { ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import { z } from "zod";
+import { ZInclude } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
+import type { Include, Where } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
+import type { Pojo } from "@Jeff-Aporta/DER/src/01-objects/pojo.ts";
+import type { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/controller.ts";
+import type {
+  ControllersPorSistema,
+  DefParaHerramientas,
+  Herramientas,
+  PedidoGet,
+  PedidoInsert,
+  PedidoUpdate,
+  PoliticaHerramientas,
+  SesionHerramientas,
+  VerboHerramienta,
+} from "./schemas.ts";
+import { ZGet, ZInsert, ZUpdate } from "./schemas.ts";
 
-/** Los controllers por sistema (plugin) y entidad: lo que devuelve `definiciones(...).controllers`. */
-export type ControllersPorSistema = Record<string, Record<string, ServerController<any>>>;
-
-/** Los verbos de las herramientas. */
-export type VerboHerramienta = "get" | "insert" | "update";
-
-/**
- * Qué se permite. Cada lista tiene entradas `sistema.entidad` (o `sistema.*` para todas las del sistema).
- * Lo que no figura, se rechaza.
- */
-export type PoliticaHerramientas = Partial<Record<VerboHerramienta, readonly string[]>> & {
-  /**
-   * El ALCANCE por entidad (`sistema.entidad` → columna): la columna que debe valer lo mismo que el id de la
-   * sesión. Con alcance, el canal solo ve y toca SUS filas: el `get` filtra por esa columna, el `insert` la fija
-   * (aunque el cliente mande otra) y el `update` solo modifica filas que cumplen (y no deja cambiar la columna).
-   */
-  alcance?: Record<string, string> | undefined;
-};
-
-/** La sesión de quien habla con el canal (su id es lo que el alcance exige). */
-export type SesionHerramientas = { id: string };
-
-/** Zod del pedido de lectura. */
-export const ZGet = z.strictObject({
-  sistema: z.string().min(1),
-  entidad: z.string().min(1),
-  /** Las llaves primarias: si vienen, se consulta UN registro. */
-  pks: z.record(z.string(), z.unknown()).optional(),
-  /** Un filtro de igualdad por columna (para listar). */
-  where: z.record(z.string(), z.unknown()).optional(),
-  /** Las relaciones que se piden junto con la fila (`{ lineas: true }`). */
-  include: z.record(z.string(), z.unknown()).optional(),
-  /** Tope de filas al listar (1 a 200; por defecto 50). */
-  limite: z.number().int().min(1).max(200).optional(),
-});
-/** El pedido de lectura. */
-export type PedidoGet = z.infer<typeof ZGet>;
-
-/** Zod del pedido de creación. */
-export const ZInsert = z.strictObject({
-  sistema: z.string().min(1),
-  entidad: z.string().min(1),
-  datos: z.record(z.string(), z.unknown()),
-});
-/** El pedido de creación. */
-export type PedidoInsert = z.infer<typeof ZInsert>;
-
-/** Zod del pedido de modificación. */
-export const ZUpdate = z.strictObject({
-  sistema: z.string().min(1),
-  entidad: z.string().min(1),
-  pks: z.record(z.string(), z.unknown()),
-  cambios: z.record(z.string(), z.unknown()),
-});
-/** El pedido de modificación. */
-export type PedidoUpdate = z.infer<typeof ZUpdate>;
-
-/** Lo que devuelven las herramientas: o `ok` con el dato, o `ok: false` con el motivo. */
-export type Resultado<T> = ({ ok: true } & T) | { ok: false; motivo: string; detalle?: unknown };
-
-/** Las herramientas armadas. */
-export type Herramientas = {
-  get(pedido: PedidoGet): Promise<Resultado<{ filas: unknown[]; total: number }>>;
-  insert(pedido: PedidoInsert): Promise<Resultado<{ fila: unknown }>>;
-  update(pedido: PedidoUpdate): Promise<Resultado<{ fila: unknown }>>;
-};
+export { ZGet, ZInsert, ZUpdate } from "./schemas.ts";
+export type {
+  ControllersPorSistema,
+  DefParaHerramientas,
+  Herramientas,
+  PedidoGet,
+  PedidoInsert,
+  PedidoUpdate,
+  PoliticaHerramientas,
+  Resultado,
+  SesionHerramientas,
+  VerboHerramienta,
+} from "./schemas.ts";
 
 /** Si la política permite `sistema.entidad` para un verbo (sin política, todo se permite). */
 export function permitido(
@@ -107,7 +70,7 @@ export function permitido(
  */
 export function herramientasDe(
   controllers: ControllersPorSistema,
-  defs: Record<string, ServerPluginDef>,
+  defs: Record<string, DefParaHerramientas>,
   politica?: PoliticaHerramientas,
   sesion?: SesionHerramientas,
 ): Herramientas {
@@ -115,14 +78,14 @@ export function herramientasDe(
   const alcanceDe = (sistema: string, entidad: string): string | undefined =>
     politica?.alcance?.[`${sistema}.${entidad}`];
   /** Si una fila cumple el alcance (compara como texto). */
-  const cumple = (fila: unknown, columna: string): boolean =>
-    String((fila as Record<string, unknown>)[columna] ?? "") === sesion?.id;
+  const cumple = (fila: Record<string, unknown>, columna: string): boolean =>
+    String(fila[columna] ?? "") === sesion?.id;
   /** Busca el controller o devuelve el motivo del rechazo. */
   function buscar(
     verbo: VerboHerramienta,
     sistema: string,
     entidad: string,
-  ): { motivo: string } | { controller: ServerController<any> } {
+  ): { motivo: string } | { controller: ServerController<Pojo> } {
     if (!permitido(politica, verbo, sistema, entidad)) {
       return { motivo: `El canal no tiene permitido «${verbo}» sobre ${sistema}.${entidad}.` };
     }
@@ -144,11 +107,15 @@ export function herramientasDe(
       }
       : { ok: false, motivo: e instanceof Error ? e.message : String(e) };
 
+  /** El `include` del pedido, validado con el Zod de DER (lo que no es un include, no se pide). */
+  const includeDe = (pedido: { include?: Record<string, unknown> | undefined }): Include | undefined =>
+    pedido.include === undefined ? undefined : ZInclude.parse(pedido.include);
+
   return {
-    async get(entrada) {
+    async get(entrada: unknown) {
       const leido = ZGet.safeParse(entrada);
       if (!leido.success) return invalido(leido.error);
-      const p = leido.data;
+      const p: PedidoGet = leido.data;
       const b = buscar("get", p.sistema, p.entidad);
       if ("motivo" in b) return { ok: false, motivo: b.motivo };
       try {
@@ -157,26 +124,23 @@ export function herramientasDe(
         if (col && !sesion) return { ok: false, motivo: "Esta consulta exige una sesión identificada." };
         if (p.pks) {
           const pks = c.entity.zod.pk.parse(p.pks);
-          const fila = await c.selectOne(c.entity.toPojo(pks), p.include as never);
+          const fila = await c.selectOne(c.entity.toPojo(pks), includeDe(p));
           const json = fila?.toJSON();
           const filas = json && (!col || cumple(json, col)) ? [json] : [];
           return { ok: true, filas, total: filas.length };
         }
-        const filas = await c.select({
-          where: { ...p.where, ...(col ? { [col]: sesion?.id } : {}) } as never,
-          include: p.include as never,
-          limit: p.limite ?? 50,
-        });
+        const where: Where = { ...p.where, ...(col ? { [col]: sesion?.id } : {}) };
+        const filas = await c.select({ where, include: includeDe(p), limit: p.limite ?? 50 });
         return { ok: true, filas: filas.map((f) => f.toJSON()), total: filas.length };
       } catch (e) {
         return invalido(e);
       }
     },
 
-    async insert(entrada) {
+    async insert(entrada: unknown) {
       const leido = ZInsert.safeParse(entrada);
       if (!leido.success) return invalido(leido.error);
-      const p = leido.data;
+      const p: PedidoInsert = leido.data;
       const b = buscar("insert", p.sistema, p.entidad);
       if ("motivo" in b) return { ok: false, motivo: b.motivo };
       try {
@@ -191,10 +155,10 @@ export function herramientasDe(
       }
     },
 
-    async update(entrada) {
+    async update(entrada: unknown) {
       const leido = ZUpdate.safeParse(entrada);
       if (!leido.success) return invalido(leido.error);
-      const p = leido.data;
+      const p: PedidoUpdate = leido.data;
       const b = buscar("update", p.sistema, p.entidad);
       if ("motivo" in b) return { ok: false, motivo: b.motivo };
       try {

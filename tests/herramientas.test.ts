@@ -10,6 +10,7 @@ import { autoincrement, listar, pk } from "@Jeff-Aporta/DER/src/00-common/bander
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import { definiciones, herramientasDe, sistemaPlugin, validarCatalogo } from "../src/index.ts";
+import { ZFilaCita, ZFilaPedido } from "./schemas.ts";
 
 const db = sqliteDatabase(":memory:");
 
@@ -62,7 +63,7 @@ const tienda = createServer({
       },
     },
   },
-} as never, { db, env: {} });
+}, { db, env: {} });
 for (const c of Object.values(tienda.controllers ?? {})) await c.seedTable();
 
 const defs = definiciones({ plugins: { tienda } });
@@ -71,7 +72,7 @@ Deno.test("sin política: se crea, se consulta y se modifica por el controller",
   const h = herramientasDe(defs.controllers, defs.defs);
   const creado = await h.insert({ sistema: "tienda", entidad: "pedido", datos: { cliente: "Ana", total: 1500 } });
   assert(creado.ok, "no se creó");
-  const fila = creado.fila as { ipedido: number; cliente: string };
+  const fila = ZFilaPedido.parse(creado.fila);
   assertEquals(fila.cliente, "Ana");
 
   const uno = await h.get({ sistema: "tienda", entidad: "pedido", pks: { ipedido: fila.ipedido } });
@@ -88,7 +89,7 @@ Deno.test("sin política: se crea, se consulta y se modifica por el controller",
     datos: { solicitud: "Revisión", horario: "10:00" },
   });
   assert(cita.ok);
-  const ic = (cita.fila as { icita: number }).icita;
+  const ic = ZFilaCita.parse(cita.fila).icita;
   const movida = await h.update({
     sistema: "tienda",
     entidad: "cita",
@@ -96,12 +97,9 @@ Deno.test("sin política: se crea, se consulta y se modifica por el controller",
     cambios: { horario: "15:30" },
   });
   assert(movida.ok);
-  assertEquals((movida.fila as { horario: string; solicitud: string }).horario, "15:30");
-  assertEquals(
-    (movida.fila as { solicitud: string }).solicitud,
-    "Revisión",
-    "la modificación parcial conserva lo demás",
-  );
+  const movidaFila = ZFilaCita.parse(movida.fila);
+  assertEquals(movidaFila.horario, "15:30");
+  assertEquals(movidaFila.solicitud, "Revisión", "la modificación parcial conserva lo demás");
 });
 
 Deno.test("el Zod de la entidad rechaza lo inválido y no escribe", async () => {
@@ -149,7 +147,7 @@ Deno.test("el alcance: el canal de cara al cliente solo ve y toca las filas de S
   const admin = herramientasDe(defs.controllers, defs.defs);
   const ajeno = await admin.insert({ sistema: "tienda", entidad: "pedido", datos: { cliente: "otro", total: 1 } });
   assert(ajeno.ok);
-  const ipAjeno = (ajeno.fila as { ipedido: number }).ipedido;
+  const ipAjeno = ZFilaPedido.parse(ajeno.fila).ipedido;
 
   const politica = {
     get: ["tienda.pedido"],
@@ -169,7 +167,7 @@ Deno.test("el alcance: el canal de cara al cliente solo ve y toca las filas de S
   const lista = await ana.get({ sistema: "tienda", entidad: "pedido", where: { cliente: "otro" } });
   assert(lista.ok);
   assert(
-    lista.filas.every((f) => (f as { cliente: string }).cliente === "Ana"),
+    lista.filas.every((f) => ZFilaPedido.parse(f).cliente === "Ana"),
     "el filtro del cliente no pisa el alcance",
   );
   // el pedido de otro, por su código: no aparece
@@ -179,7 +177,8 @@ Deno.test("el alcance: el canal de cara al cliente solo ve y toca las filas de S
   // al crear, el cliente queda fijado a la sesión (aunque mande otro)
   const mio = await ana.insert({ sistema: "tienda", entidad: "pedido", datos: { cliente: "otro", total: 5 } });
   assert(mio.ok);
-  assertEquals((mio.fila as { cliente: string }).cliente, "Ana");
+  const mioFila = ZFilaPedido.parse(mio.fila);
+  assertEquals(mioFila.cliente, "Ana");
   // modificar uno ajeno se rechaza; cambiar la columna de alcance también
   const roba = await ana.update({
     sistema: "tienda",
@@ -188,7 +187,7 @@ Deno.test("el alcance: el canal de cara al cliente solo ve y toca las filas de S
     cambios: { total: 0 },
   });
   assertEquals(roba.ok, false);
-  const propio = (mio.fila as { ipedido: number }).ipedido;
+  const propio = mioFila.ipedido;
   const cambia = await ana.update({
     sistema: "tienda",
     entidad: "pedido",
