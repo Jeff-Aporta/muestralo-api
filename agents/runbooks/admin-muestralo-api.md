@@ -194,3 +194,11 @@ DETALLE: <una linea por paso>
   siembra usuarios con contraseña (`ADMIN_PASSWORD` / `ROOT_PASSWORD`) y no hay `JWT_SECRET` / `jwt_secret` ni
   `PEPPER` / `pepper` (≥ 32), el API NO arranca (`ErrorConfigApp` claro, antes de sembrar). Pon el secreto ANTES del
   primer arranque; si se cambia después, los usuarios sembrados hay que re-sembrarlos.
+
+## Verificar admin-agentes en vivo (seguridad declarativa)
+
+`admin.json` usa `security: { action: "admin-agentes.ver" }`; decide id-roles (`cfg.politicas`) con la app de `?app=`.
+- Sin credenciales (lo hace cualquier agente): `GET /api/salud` → 200; `GET /api/admin.json?app=<app>` y `GET /views/admin-agentes?app=<app>` sin sesión o con token falso → 401.
+- 403: con un usuario de prueba SIN rol (créalo con el admin de la app; no hay registro público) → 403.
+- 200 (solo el dueño, nunca un agente leyendo secretos): login con su usuario root → `GET /api/admin.json?app=<app>` con `Authorization: Bearer` → 200 (o 503 si falta `ADMIN_AGENTES_FUENTE`).
+- Si responde 500 «Falta la política admin-agentes.ver»: id-roles no recibió `politicasAdminAgentes()`.
