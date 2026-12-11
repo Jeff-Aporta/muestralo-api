@@ -25,7 +25,7 @@ El servicio del VPS es `whatsapp-bot.service` (drop-in `80-agentes.conf`).
 | `config/ramas.yml` | El registro de ramas: lo **mecánico** (el lineamiento de cada una está en `assistant-wpp.md`) |
 | `tests/` | Las pruebas del bot (sin red y sin cuota) |
 | `scripts/` | Las tareas: `enviar.ts` (por el bus), `migrar-bus.ts`, `errores.ts`, `ramas.ts`, `ensayo.ts` |
-| `infra/` | Las plantillas de las unidades systemd y del lanzador del agente público |
+| `infra/` | Las plantillas de las unidades systemd (incluido el drop-in `80-agentes.conf`, el que ancla el bot a este repo) y del lanzador del agente público |
 | `vendor/` | El módulo compartido por pin (`deno-utils`: voz y reintentos) |
 
 ## Lo que NO está aquí

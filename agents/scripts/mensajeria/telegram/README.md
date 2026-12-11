@@ -25,7 +25,7 @@ El servicio del VPS es `telegram-cadena.service` (drop-in `80-agentes.conf`). Co
 | `scripts/` | Las tareas: `iniciar.ts` (el arranque), `chat-bd.ts`, `consulta-chat.ts`, `atajos.ts` |
 | `datos/` | La tabla de cortesías del camino rápido (`atajos.json`) |
 | `tests/` | Las pruebas del bot (sin red y sin cuota) |
-| `infra/`, `plantillas/` | Las plantillas de la unidad systemd y del fichero de entorno |
+| `infra/`, `plantillas/` | Las plantillas de la unidad systemd (en `infra/`, el drop-in `80-agentes.conf`, el que ancla el bot a este repo) y del fichero de entorno |
 | `vendor/` | El módulo compartido por pin (`deno-utils`: voz y reintentos) |
 
 ## Lo que NO está aquí

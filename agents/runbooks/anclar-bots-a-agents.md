@@ -67,29 +67,27 @@ encuentra, avisa por el log y sigue con los textos de reserva: **no se cae**.
 
 1. **El repo al día**: `git pull --rebase` en `<repo>`.
 2. **El gate en verde**: `deno task test:all` (incluye `check:mensajeria`, `test:mensajeria` y `pin:der`).
-3. **El drop-in nuevo** (el viejo se guarda como `.bak`, no se borra):
+3. **El drop-in nuevo** (el viejo se guarda como `.bak`, no se borra). El drop-in **está en el repo**
+   (`infra/80-agentes.conf` de cada bot): se copia, no se escribe a mano.
 
    ```bash
+   REPO=/root/work/transversales/muestralo-full/base/muestralo-api/agents/scripts/mensajeria
+
    # WhatsApp
    cd /etc/systemd/system/whatsapp-bot.service.d
    cp 70-perfil.conf 70-perfil.conf.bak
-   cat > 80-agentes.conf <<'CONF'
-   [Service]
-   WorkingDirectory=/root/work/transversales/muestralo-full/base/muestralo-api/agents/scripts/mensajeria/whatsapp
-   ExecStart=
-   ExecStart=/usr/local/bin/deno run -A --config=/root/work/transversales/muestralo-full/base/muestralo-api/agents/scripts/mensajeria/whatsapp/deno.json /root/work/transversales/muestralo-full/base/muestralo-api/agents/scripts/mensajeria/whatsapp/src/index.ts
-   CONF
+   cp "$REPO/whatsapp/infra/80-agentes.conf" 80-agentes.conf
 
    # Telegram
    cd /etc/systemd/system/telegram-cadena.service.d
    cp 70-perfil.conf 70-perfil.conf.bak
-   cat > 80-agentes.conf <<'CONF'
-   [Service]
-   WorkingDirectory=/root/work/transversales/muestralo-full/base/muestralo-api/agents/scripts/mensajeria/telegram
-   ExecStart=
-   ExecStart=/usr/local/bin/deno run -A --config=/root/work/transversales/muestralo-full/base/muestralo-api/agents/scripts/mensajeria/telegram/deno.json /root/work/transversales/muestralo-full/base/muestralo-api/agents/scripts/mensajeria/telegram/scripts/iniciar.ts
-   CONF
+   cp "$REPO/telegram/infra/80-agentes.conf" 80-agentes.conf
    ```
+
+   Si el repo no está (o la ruta cambia), el drop-in a mano es el mismo: `[Service]` con
+   `WorkingDirectory=<repo>/agents/scripts/mensajeria/<bot>` y `ExecStart=/usr/local/bin/deno run -A
+   --config=<repo>/agents/scripts/mensajeria/<bot>/deno.json <repo>/agents/scripts/mensajeria/<bot>/<arranque>`,
+   donde el arranque es `src/index.ts` (WhatsApp) y `scripts/iniciar.ts` (Telegram).
 
    > El `WorkingDirectory` del bot de Telegram lo usa `cargarConfig(process.cwd())`: no cambiarlo sin revisar la config.
 

@@ -109,6 +109,9 @@ vuelve a ser el de antes.
 Las unidades **no** cambian de comportamiento: cambian **dónde arrancan** (el `WorkingDirectory` y el `ExecStart` del
 drop-in `80-agentes.conf`). Todo lo demás (el entorno, el estado, el perfil dsh, el canal, el rol) sigue igual.
 
+El drop-in **está en el repo**, en `infra/80-agentes.conf` de cada bot (`agents/scripts/mensajeria/<bot>/infra/`): se
+copia al `…service.d/` del VPS. El anterior (`70-perfil.conf`, el perfil dsh) queda guardado como `.bak`.
+
 El procedimiento (con el **qué hacer si falla**) está en
 [`../runbooks/anclar-bots-a-agents.md`](../runbooks/anclar-bots-a-agents.md).
 
