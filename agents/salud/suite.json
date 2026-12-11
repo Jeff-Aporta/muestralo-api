@@ -2,7 +2,7 @@
   "app": "muestralo-api",
   "api": "muestralo-api",
   "admin": "admin-muestralo",
-  "intervaloMin": 15,
+  "intervaloMin": 30,
   "checks": [
     {
       "caso": "api-salud",
@@ -10,7 +10,7 @@
       "tipo": "endpoint",
       "endpoint": "http://127.0.0.1:8432/api/salud",
       "criterio": "http 200 (el proceso esta vivo)",
-      "intervaloMin": 15,
+      "intervaloMin": 30,
       "timeoutMs": 30000,
       "reconfirmacion": {
         "cadaMin": 1,
@@ -23,7 +23,7 @@
       "tipo": "endpoint",
       "endpoint": "http://127.0.0.1:8432/api/info",
       "criterio": "http 200 (la API responde su ficha en /api/info)",
-      "intervaloMin": 15,
+      "intervaloMin": 30,
       "timeoutMs": 30000,
       "reconfirmacion": {
         "cadaMin": 1,

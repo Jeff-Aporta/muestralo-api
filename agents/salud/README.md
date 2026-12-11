@@ -27,6 +27,6 @@ API (`--reportar <baseUrl>`), que despierta al admin.
 ## Dar de alta un caso nuevo
 
 1. Copia un `checks[]` del ejemplo y cambia `caso`, `criterio` y el comando o el endpoint.
-2. `intervaloMin` es el intervalo prudente del caso (15 min por defecto).
+2. `intervaloMin` es el intervalo prudente del caso (30 min por defecto).
 3. `reconfirmacion` es su temporizador propio: cada cuánto se vuelve a mirar (`cadaMin`) y cuánto
    dura la holgura (`holguraMin`). Si la falla persiste al acabar la holgura, se reporta.
