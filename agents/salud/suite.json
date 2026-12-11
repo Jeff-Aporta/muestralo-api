@@ -1,0 +1,47 @@
+{
+  "app": "muestralo-api",
+  "api": "muestralo-api",
+  "admin": "admin-muestralo",
+  "intervaloMin": 15,
+  "checks": [
+    {
+      "caso": "api-salud",
+      "descripcion": "La API responde que el proceso esta vivo",
+      "tipo": "endpoint",
+      "endpoint": "http://127.0.0.1:8432/api/salud",
+      "criterio": "http 200 (el proceso esta vivo)",
+      "intervaloMin": 15,
+      "timeoutMs": 30000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "api-info",
+      "descripcion": "La API responde con su ficha",
+      "tipo": "endpoint",
+      "endpoint": "http://127.0.0.1:8432/api/info",
+      "criterio": "http 200 (la API responde su ficha en /api/info)",
+      "intervaloMin": 15,
+      "timeoutMs": 30000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "autonomia",
+      "descripcion": "Las capacidades declaradas de la app se siguen cumpliendo",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/verificar-autonomia.ts",
+      "criterio": "codigo 0 (todas las capacidades en verde)",
+      "intervaloMin": 30,
+      "timeoutMs": 120000,
+      "reconfirmacion": {
+        "cadaMin": 2,
+        "holguraMin": 5
+      }
+    }
+  ]
+}

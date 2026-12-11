@@ -17,3 +17,7 @@ secrets.json
 .tmp-probe/
 coverage/
 *.log
+
+# EXCEPCION: el SQLite de LOGS de tests (el historico de los contextos e2e y consistencia) SI se versiona:
+# no es la base de la app, es su bitacora de pruebas (retiene 30 dias).
+!agents/salud/logs.sqlite
