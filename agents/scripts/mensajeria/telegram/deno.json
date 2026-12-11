@@ -1,0 +1,36 @@
+{
+  "name": "@jeff-aporta/dsh-chat-assistant-telegram",
+  "version": "1.0.0",
+  "exports": "./src/index.ts",
+  "tasks": {
+    "check": "deno check src/ tests/ scripts/",
+    "test": "deno test -A tests/",
+    "atajos": "deno run -A scripts/atajos.ts",
+    "consulta": "deno run -A scripts/consulta-chat.ts",
+    "chat-bd": "deno run -A scripts/chat-bd.ts",
+    "iniciar": "deno run -A scripts/iniciar.ts",
+    "stt": "deno run -A vendor/deno-utils/ia-gratis/cli.mjs transcribir"
+  },
+  "imports": {
+    "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@3c955e463a072aa691bb4370c78681b742cf450c/",
+    "zod": "npm:zod@4.6.7",
+    "kysely": "npm:kysely@0.28.17",
+    "@Jeff-Aporta/wc-base/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/",
+    "@Jeff-Aporta/wc-diagrams/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/components/diagrams/schemas/",
+    "@std/assert": "jsr:@std/assert@1"
+  },
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitAny": true
+  },
+  "lint": {
+    "rules": {
+      "exclude": [
+        "no-explicit-any"
+      ]
+    }
+  },
+  "fmt": {
+    "lineWidth": 120
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@jeff-aporta/dsh-chat-assistant-whatsapp",
+  "version": "1.0.0",
+  "exports": "./src/index.ts",
+  "tasks": {
+    "iniciar": "deno run -A src/index.ts",
+    "migrar": "deno run -A src/migrar.ts",
+    "migrar-bus": "deno run -A scripts/migrar-bus.ts",
+    "secretos": "deno run -A src/config.ts",
+    "check": "deno check src/ tests/ scripts/ plugin/",
+    "test": "deno test -A tests/",
+    "enviar": "deno run -A scripts/enviar.ts",
+    "errores": "deno run -A scripts/errores.ts",
+    "ramas": "deno run -A scripts/ramas.ts"
+  },
+  "imports": {
+    "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@55a05712abacff0cf8d2a31f276d20544711ef9a/",
+    "@Jeff-Aporta/wc-base/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/",
+    "@Jeff-Aporta/wc-diagrams/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/components/diagrams/schemas/",
+    "zod": "npm:zod@4.6.7",
+    "kysely": "npm:kysely@0.28.17",
+    "@std/yaml": "jsr:@std/yaml@1",
+    "@std/path": "jsr:@std/path@1",
+    "@std/assert": "jsr:@std/assert@1"
+  },
+  "compilerOptions": { "strict": true, "noImplicitAny": true },
+  "lint": { "rules": { "exclude": ["no-explicit-any"] } },
+  "fmt": { "lineWidth": 120 }
+}

@@ -23,3 +23,4 @@ Las **specs** describen el QUÉ: el comportamiento observable, los contratos y l
 | [root.md](root.md) | La API de una app (su repo privado `muestralo-<prefijo>-api`) tiene esta forma: |
 | [worker.md](worker.md) | Las dos son **públicas** (un watchdog no tiene usuario) y **no dicen nada del negocio**: ni nombres de clientes, ni cifras, ni secretos. |
 | [raiz-de-app.md](raiz-de-app.md) | La raíz de una app: qué ficheros la forman, cómo declara su runtime y qué salida JSON espera el bot. |
+| [bots-anclados-a-agents.md](bots-anclados-a-agents.md) | Los bots de mensajería (WhatsApp y Telegram) anclados a `agents/`: qué son, dónde vive la personalidad, qué son los intermediarios, qué NO está en el repo y qué garantiza el anclaje. |

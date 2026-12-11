@@ -1,6 +1,6 @@
 ---
 title: Los scripts (las herramientas)
-description: "Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno), el verificador del pin de DER y el verificador de los errores de la app (solo lectura)."
+description: "Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno), el verificador del pin de DER, el verificador de los errores de la app (solo lectura) y los bots de mensajería (los intermediarios)."
 Estado: vigente
 Autor: Jeff Aporta
 tags: [agents, scripts]
@@ -17,7 +17,8 @@ Los **scripts** son las herramientas: escaneos, verificadores y pins. Con `--ayu
 
 | Script                                           | Para qué sirve                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [verificar-pin-der.ts](verificar-pin-der.ts)     | El gate del pin de DER: comprueba que **todos** los `deno.json` del repo (el del repo y el de cada raíz) declaren el mismo SHA de 40 hex. Rojo (código 1) si hay dos SHA distintos, si el pin no es un SHA o si alguna raíz no declara pin. Se corre con `deno task pin:der`.      |
+| [verificar-pin-der.ts](verificar-pin-der.ts)     | El gate del pin de DER: comprueba que **todos** los `deno.json` del repo declaren un SHA de 40 hex y que **un ámbito tenga un solo SHA**: la base y cada bot (cada bot es un despliegue con su runtime, y su pin está declarado en [`mensajeria/PINES.json`](mensajeria/PINES.json)). Rojo (código 1) si hay dos SHA en el mismo ámbito, si el pin no es un SHA, si alguna raíz no declara pin o si un pin declarado no es el de su `deno.json`. Se corre con `deno task pin:der`. |
+| [mensajeria/](mensajeria/)                          | Los **bots de mensajería** (WhatsApp y Telegram): los intermediarios del canal (webhook de Meta, envío por Graph API, bus, voz, enlaces de pago) con su personalidad en [`../assistant-cli/`](../assistant-cli/). Ver [el README](mensajeria/README.md) y la [spec](../specs/bots-anclados-a-agents.md). |
 | [herramienta-der.ts](herramienta-der.ts)         | La **herramienta de los agentes**: `get`, `insert` y `update` sobre los controllers de DER de una app, con la política y el alcance del canal (`--canal`, `--cliente`). Ver el runbook [herramientas-der](../runbooks/herramientas-der.md).                                        |
 | [create-app.ts](create-app.ts)                   | El **create-app**: crea una app completa (el contenedor y sus cuatro repos hijos) con sus ficheros base. Script de CDN, determinista, con los pins **quemados** dentro.                                                                                                            |
 | [instalar.ts](instalar.ts)                       | La **instalación**: genera la unidad systemd `muestralo-api@.service` de una app. Script de CDN, determinista, con la plantilla **quemada** dentro. Por defecto **simula**.                                                                                                        |

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# dsh para respuestas PUBLICAS de WhatsApp (quien escribe es un desconocido). ÚNICA copia: la instala
+# infra/instalar-dsh-publico.sh de este repo en /usr/local/bin/dsh-wa-publico (WA_DSH_BIN apunta aquí).
+#
+# - EL PERFIL: el que pida el bot (`--profile <perfil>`): `dsh-whatsapp-minimax` (MiniMax M3, sin herramientas)
+#   o `dsh-whatsapp-minimax-raiz` (el mismo + bash y fs, para las apps con raíz). Permisos read-only fijos.
+# - Corre como el usuario sin privilegios wa-dsh, sin ver secretos, bases, repos ni /root, y sin acceso a servicios
+#   internos del VPS (solo el DNS local y la red pública para el modelo).
+# - LA PILA: la que pide el bot con `-m` / WA_MODELO (config/ramas.yml: minimax-m3,qwen — MiniMax primero y
+#   Qwen de OpenRouter de respaldo). Sin ella, minimax-m3,qwen.
+# - LA LLAVE MINIMAX: se elige AQUÍ, como root, con `minimax-elegir` (la primera de las TRES con cuota). Dentro
+#   del sandbox no se puede: /etc/wa-dsh es inaccesible allí. La llave se pasa al sandbox en un fichero temporal
+#   que systemd lee como root y que se borra al terminar: la llave NO aparece en la línea de órdenes ni en un log.
+# - LA RAÍZ DE LA APP: si el bot lo arranca dentro de /var/lib/wa-dsh/raices/<app> (copia de solo lectura, de root,
+#   del `root/` del CRM de la app), el agente arranca ahí y lee su AGENTS.md. Cualquier otra carpeta -> trabajo/.
+set -uo pipefail
+pila="${WA_MODELO:-minimax-m3,qwen}"
+perfil="dsh-whatsapp-minimax"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -m|--modelo) pila="$2"; shift 2 ;;
+    --profile) perfil="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+# El perfil lo elige el bot (que es de fiar), pero solo se acepta un nombre de perfil: nada se pasa al lanzador
+# sin comprobarlo.
+case "$perfil" in
+  dsh-whatsapp-minimax|dsh-whatsapp-minimax-raiz|dsh-whatsapp-publico) ;;
+  *) perfil="dsh-whatsapp-minimax" ;;
+esac
+case "$PWD" in /var/lib/wa-dsh/raices/*) dir="$PWD" ;; *) dir=/var/lib/wa-dsh/trabajo ;; esac
+
+# LA LLAVE MINIMAX: solo si la pila tiene algún alias de MiniMax. Si no hay ninguna llave con cuota, no se pasa
+# ninguna y la pila sigue con el respaldo (Qwen de OpenRouter).
+#
+# LOS DOS MISMOS DE PRUEBA (solo para verificar el respaldo; el bot no los pone):
+#   WA_MINIMAX_SIN_CUOTA=1  -> no se elige ninguna llave (simula que las tres están sin cuota)
+#   WA_MINIMAX_CLAVE_FALLA=1 -> se pasa una llave que no vale (simula que MiniMax falla por cuota o transporte)
+entorno_extra=""
+fichero_clave=""
+if [ "${pila#*minimax}" != "$pila" ]; then
+  if [ "${WA_MINIMAX_CLAVE_FALLA:-0}" = "1" ]; then
+    clave="minimax-prueba-llave-falsa"
+  elif [ "${WA_MINIMAX_SIN_CUOTA:-0}" = "1" ]; then
+    clave=""
+  else
+    clave="$(minimax-elegir 2>/dev/null || true)"
+  fi
+  if [ -n "$clave" ]; then
+    fichero_clave="$(mktemp /var/lib/wa-dsh/minimax-llave-XXXXXX.env)"
+    chmod 600 "$fichero_clave"
+    printf 'MINIMAX_2_API_KEY=%s\nMINIMAX_API_KEY=%s\n' "$clave" "$clave" > "$fichero_clave"
+    entorno_extra="-p EnvironmentFile=$fichero_clave"
+  else
+    echo "[dsh-wa-publico] ninguna llave MiniMax con cuota: la pila empieza por el respaldo" >&2
+  fi
+fi
+trap 'rm -f "$fichero_clave"' EXIT
+
+exec systemd-run --quiet --pipe --wait --collect \
+  -p User=wa-dsh -p Group=wa-dsh \
+  -p EnvironmentFile=/etc/wa-dsh/llm.env \
+  $entorno_extra \
+  -p Environment=DSH_HOME=/var/lib/wa-dsh -p Environment=HOME=/var/lib/wa-dsh/trabajo \
+  -p "WorkingDirectory=$dir" \
+  -p NoNewPrivileges=yes -p PrivateTmp=yes -p PrivateDevices=yes -p ProtectSystem=strict -p ProtectHome=yes \
+  -p ProtectKernelTunables=yes -p ProtectKernelModules=yes -p ProtectControlGroups=yes -p RestrictSUIDSGID=yes \
+  -p CapabilityBoundingSet= -p ReadWritePaths=/var/lib/wa-dsh -p ReadOnlyPaths=/var/lib/wa-dsh/raices \
+  -p "InaccessiblePaths=/etc/whatsapp-bot /etc/dsh-chat-assistant /etc/wa-dsh /etc/cloudflared /opt /srv /var/lib/whatsapp-bot /var/log /var/www -/var/backups" \
+  -p "IPAddressDeny=127.0.0.0/8 ::1/128 169.254.0.0/16 fe80::/10 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10" \
+  -p IPAddressAllow=127.0.0.53/32 -p RuntimeMaxSec=150 \
+  -p "Environment=DSH_PILA=$pila" \
+  -p Environment=DSH_CANAL=whatsapp -p Environment=DSH_SWITCH=off \
+  /usr/local/bin/dsh-modelo -p "$perfil" -- --permission-mode read-only --json

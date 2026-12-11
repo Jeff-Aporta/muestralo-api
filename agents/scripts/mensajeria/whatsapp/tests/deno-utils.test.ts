@@ -1,0 +1,59 @@
+/**
+ * EL MÓDULO COMPARTIDO `deno-utils` (repo público `Jeff-Aporta/deno-utils`): qué se comprueba (el QUÉ):
+ * - el bot lee su fichero de entorno (`CLAVE=valor`) con el parser del módulo compartido (una sola
+ *   implementación para todo el ecosistema): con `export`, con comillas, y los valores vacíos NO cuentan;
+ * - la CONFIG la sigue poniendo el nodo: el espejo local (`WA_ENV_FILE`) es el valor por defecto de lo que
+ *   falte en el entorno real, y el entorno real manda sobre el espejo;
+ * - el PIN (repo + SHA) queda declarado: los módulos vendorizados son los del commit pineado.
+ */
+import { assert } from "@std/assert";
+import { assertEquals } from "@std/assert";
+import { cargarConfig } from "../src/config.ts";
+import { leerEntorno } from "../src/entorno.ts";
+import { leerEnv } from "../src/dsh.ts";
+
+Deno.test("entorno: el fichero del nodo da sus variables (con `export` y comillas); los vacíos no cuentan", async () => {
+  const f = await Deno.makeTempFile();
+  await Deno.writeTextFile(f, "# comentario\nexport A=1\nB=\"dos\"\nC=\nD='tres'\n");
+  assertEquals(leerEntorno(f), { A: "1", B: "dos", D: "tres" });
+  // El fichero del `dsh` se lee igual (misma puerta, no otra copia).
+  assertEquals(leerEnv(f), { A: "1", B: "dos", D: "tres" });
+  // Sin fichero (o sin ruta) no hay variables: el bot sigue con sus valores por defecto.
+  assertEquals(leerEntorno(""), {});
+  assertEquals(leerEntorno("/no/existe/este/fichero.env"), {});
+  await Deno.remove(f);
+});
+
+Deno.test("entorno: la config la pone el nodo (el espejo local es el valor por defecto; el entorno real manda)", async () => {
+  const antesArchivo = Deno.env.get("WA_ENV_FILE");
+  const antesVersion = Deno.env.get("WA_VERSION");
+  const f = await Deno.makeTempFile();
+  await Deno.writeTextFile(f, "WA_VERSION=v99.0\nWA_APP_GENERICA=mi-asistente\n");
+  Deno.env.set("WA_ENV_FILE", f);
+  try {
+    const cfg = cargarConfig({});
+    assertEquals(cfg.version, "v99.0");
+    assertEquals(cfg.appGenerica, "mi-asistente");
+    // El entorno real manda sobre el espejo local.
+    Deno.env.set("WA_VERSION", "v100.0");
+    assertEquals(cargarConfig({}).puerto > 0, true);
+    assertEquals(cargarConfig({}).version, "v100.0");
+  } finally {
+    if (antesArchivo === undefined) Deno.env.delete("WA_ENV_FILE");
+    else Deno.env.set("WA_ENV_FILE", antesArchivo);
+    if (antesVersion === undefined) Deno.env.delete("WA_VERSION");
+    else Deno.env.set("WA_VERSION", antesVersion);
+    await Deno.remove(f);
+  }
+});
+
+Deno.test("deno-utils: el pin queda declarado (repo, SHA de 40 caracteres y los módulos vendorizados)", async () => {
+  const manifiesto = await Deno.readTextFile(new URL("../vendor/deno-utils/vendor.json", import.meta.url));
+  const pin = JSON.parse(manifiesto) as { repo?: string; sha?: string; modulos?: string[] };
+  assertEquals(pin.repo, "Jeff-Aporta/deno-utils");
+  assert(/^[0-9a-f]{40}$/.test(String(pin.sha)), "el pin es un SHA de 40 caracteres");
+  // Los dos módulos que usa el bot: el parser del entorno (`ia-gratis`) y el reintento (`reintentos`).
+  for (const modulo of ["ia-gratis", "reintentos"]) {
+    assert((pin.modulos ?? []).includes(modulo), `el módulo \`${modulo}\` está vendorizado con su pin`);
+  }
+});

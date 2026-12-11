@@ -1,0 +1,58 @@
+# Los intermediarios de mensajería
+
+> Aquí viven los **bots de mensajería** del estudio: el de **WhatsApp** (`whatsapp/`) y el de **Telegram**
+> (`telegram/`). Son **agentes**, no plantillas: reciben el mensaje, razonan y mandan lo que redactaron, con su
+> razonamiento a la vista.
+>
+> El **QUÉ** (qué son y qué garantizan) está en [`../../specs/bots-anclados-a-agents.md`](../../specs/bots-anclados-a-agents.md).
+> El **CÓMO** (desplegar y volver atrás) está en [`../../runbooks/anclar-bots-a-agents.md`](../../runbooks/anclar-bots-a-agents.md).
+> La **personalidad** (qué dice el agente) está en [`../../assistant-cli/`](../../assistant-cli/).
+
+## Qué hay aquí
+
+| Carpeta | Qué es | Cómo arranca |
+| --- | --- | --- |
+| `whatsapp/` | El bot de WhatsApp: el gateway multi-número de la Cloud API de Meta, el envío por Graph API, el bus, la voz, los enlaces de pago y las ramas | `deno run -A --config=…/whatsapp/deno.json …/whatsapp/src/index.ts` |
+| `telegram/` | El bot de Telegram: el bus con la API de Telegram, el envío, los hilos, la voz y las citas | `deno run -A --config=…/telegram/deno.json …/telegram/scripts/iniciar.ts` |
+
+Y un fichero de decisiones: [`PINES.json`](PINES.json) (el pin de DER de cada bot).
+
+## Los intermediarios (lo que hay dentro)
+
+Son **herramientas de mensajería**, no bots: conectan el canal con el agente.
+
+| Intermediario | Dónde | Qué hace |
+| --- | --- | --- |
+| Webhook de Meta | `whatsapp/src/gateway.ts` | Recibe el webhook, verifica la firma, normaliza y encola |
+| Envío por Graph API | `whatsapp/src/graph.ts` | Manda texto, medios, botones y plantillas; reintenta lo reintentable |
+| Acortador y CDN | `whatsapp/src/acortador.ts`, `whatsapp/src/publico.ts` | El enlace corto del cobro y el CDN propio del bot |
+| Firma y BSUID | `whatsapp/src/firma.ts`, `whatsapp/src/bsuid.ts` | La firma del webhook y el identificador de Meta |
+| Bus de mensajería | `whatsapp/src/bus.ts`, `whatsapp/src/central.ts` | El único camino de salida del sistema central |
+| Cola de respuestas | `whatsapp/src/cola.ts` | Serializa las respuestas por conversación |
+| Transcripción de voz | `*/src/stt.ts` | La nota de voz, transcrita (Groq, con respaldo) |
+| Bus de Telegram | `telegram/src/api-telegram.ts` | La API de Telegram: recepción y envío |
+| Recepción e hilos | `telegram/src/recepcion.ts`, `telegram/src/hilos.ts` | Normaliza el mensaje y sabe quién puede hablar |
+
+Lo que **antes eran textos fijos de rama** son ahora **lineamientos**: están en
+[`../../assistant-cli/assistant-wpp.md`](../../assistant-cli/assistant-wpp.md), en la sección `### rama <id>`, y el bot
+los lee (`whatsapp/src/ramas.ts`). El registro `whatsapp/config/ramas.yml` se queda con lo **mecánico** (modelo,
+perfil, canal, acción).
+
+## Qué NO está aquí
+
+- **Las apps**: cada app (su `app.yml` y su `contrato.md`) vive en el repo de su API privada. El bot las carga de
+  `WA_APPS_DIR`.
+- **El estado**: la base, los contadores y el trabajo van a `/var/lib/whatsapp-bot/` (WhatsApp) y
+  `/opt/estudio-videos/telegram/` (Telegram).
+- **Los secretos**: en el entorno del servicio. Nunca aquí.
+- **La personalidad**: en [`../../assistant-cli/`](../../assistant-cli/).
+
+## Las pruebas
+
+```bash
+deno task check:mensajeria   # tipos de los dos bots (con su propio deno.json)
+deno task test:mensajeria    # las pruebas de los dos bots
+```
+
+Cada bot trae sus pruebas en su carpeta (`tests/`). Las de este anclaje son `tests/personalidad.test.ts`: la
+personalidad sale del `.md` y el código no la lleva escrita.

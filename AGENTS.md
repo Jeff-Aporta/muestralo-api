@@ -63,8 +63,10 @@ app.
 ```bash
 deno task check     # tipos (la base)
 deno task test      # humo (sin red, SQLite en memoria)
-deno task pin:der   # el SHA de DER es el MISMO en todos los deno.json del repo
-deno task test:all  # check + lint + test + pin:der
+deno task pin:der   # cada ambito (la base y cada bot) declara UN SHA de DER
+deno task check:mensajeria  # tipos de los bots de mensajeria (con su deno.json)
+deno task test:mensajeria   # pruebas de los bots de mensajeria
+deno task test:all  # check + lint + test + check:mensajeria + test:mensajeria + pin:der
 ```
 
 Los dos en verde antes de decir que está. Si una prueba se rompe por un cambio de estructura, se **borra** (no se adapta
@@ -93,10 +95,15 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 | [`agents/specs/limites.md`](agents/specs/limites.md)     | Qué NO trae la base, y de dónde salió lo que sí trae.                |
 | [`agents/specs/raiz-de-app.md`](agents/specs/raiz-de-app.md) | La raíz de una app: qué ficheros la forman y qué espera el bot.    |
 | [`agents/assistant-cli/assistant-app.md`](agents/assistant-cli/assistant-app.md) | El patrón del perfil de asistente de una app. |
+| [`agents/assistant-cli/assistant.md`](agents/assistant-cli/assistant.md) | La personalidad común de los asistentes (la leen los bots, no está en el código). |
+| [`agents/assistant-cli/assistant-wpp.md`](agents/assistant-cli/assistant-wpp.md) | Las reglas del asistente de WhatsApp (el canal, la política y el lineamiento de cada rama). |
+| [`agents/assistant-cli/assistant-tg.md`](agents/assistant-cli/assistant-tg.md) | Las reglas del asistente de Telegram. |
+| [`agents/specs/bots-anclados-a-agents.md`](agents/specs/bots-anclados-a-agents.md) | Los bots de mensajería anclados a `agents/`: qué son y dónde vive cada cosa. |
 | [`agents/runbooks/base-api-privada-app.md`](agents/runbooks/base-api-privada-app.md) | Crear la API privada de una app sobre esta base. |
 | [`agents/runbooks/raiz-de-app-para-el-bot.md`](agents/runbooks/raiz-de-app-para-el-bot.md) | Montar y refrescar la raíz en el bot. |
 | [`agents/runbooks/catalogo-de-la-raiz.md`](agents/runbooks/catalogo-de-la-raiz.md) | El catálogo de la raíz: exportar, calentar, buscar y cotizar. |
 | [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md) | El turno del admin de una app: salud, bandeja de errores, handoff y dormir. |
+| [`agents/runbooks/anclar-bots-a-agents.md`](agents/runbooks/anclar-bots-a-agents.md) | Anclar los bots a `agents/` y desplegarlos: las unidades, los drop-ins y cómo volver atrás. |
 
 ## 4. El DER se consume por CDN con SHA fijo
 
@@ -105,8 +112,9 @@ efecto secundario. Al subir de SHA se cambian los dos a la vez y se vuelve a pas
 
 Cada **raíz** (la carpeta de una app) lleva su propio `deno.json`: el bot monta la raíz sola y usa su config para
 saber con qué runtime correr sus herramientas (si hay `deno.json`, Deno). Por eso el SHA aparece en más de un
-fichero: el gate `deno task pin:der` comprueba que **todos** los `deno.json` del repo declaren el mismo SHA de 40
-hex. Un SHA distinto en una raíz = rojo.
+fichero: el gate `deno task pin:der` comprueba que **todos** los `deno.json` del repo declaren un SHA de 40 hex y que
+**un ámbito tenga un solo SHA**. La base es un ámbito; **cada bot de mensajería es otro** (son despliegues con su
+runtime, y su pin está declarado en `agents/scripts/mensajeria/PINES.json`): un SHA distinto dentro de un ámbito = rojo.
 
 Si el gate falla por una descarga, no es un fallo del código: mira la red antes de tocar nada.
 
@@ -137,14 +145,21 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 
 - [README](agents/runbooks/README.md) — Los procedimientos repetibles de este repo, uno por archivo, con su disparador y su script.
 - [admin-muestralo-api](agents/runbooks/admin-muestralo-api.md) — El turno del administrador de una app sobre esta base: mirar la salud, vaciar la bandeja de errores (la tabla que se llena sola), escribir el handoff y dormir cuando no hay nada.
+- [anclar-bots-a-agents](agents/runbooks/anclar-bots-a-agents.md) — Anclar los bots a agents/ y desplegarlos: el estado previo de las unidades, los drop-ins con su .bak, la verificacion y como volver atras.
 - [base-api-privada-app](agents/runbooks/base-api-privada-app.md) — Crear la API privada de una app (muestralo-<prefijo>-api) sobre la base muestralo-api, con su archivo de app, su extensión, su root/ y su despliegue que no se cae.
 - [catalogo-de-la-raiz](agents/runbooks/catalogo-de-la-raiz.md) — El catalogo de una app en la raiz que monta el bot: exportarlo desde la API, leerlo con los controllers de DER en solo lectura, Preheat los vectores y cotizar un pedido sin que el modelo calcule nada.
+- [consultar-pedido](agents/runbooks/consultar-pedido.md) — Consultar el estado de un pedido (o los pedidos de un cliente) por los controllers de DER, con la herramienta get.
+- [crear-pedido](agents/runbooks/crear-pedido.md) — Crear un pedido a partir de lo que el cliente confirmó, por los controllers de DER, con la herramienta insert.
+- [herramientas-der](agents/runbooks/herramientas-der.md) — Las herramientas de los agentes (get, insert, update) sobre los controllers de DER de una app: qué hacen, cómo se llaman, cómo se restringen por canal y qué devuelven.
+- [modificar-cita](agents/runbooks/modificar-cita.md) — Modificar la solicitud o el horario de una cita existente por los controllers de DER, con las herramientas get y update.
 - [raiz-de-app-para-el-bot](agents/runbooks/raiz-de-app-para-el-bot.md) — Montar, refrescar y desplegar la raiz de una app (la carpeta que el bot de WhatsApp monta en solo lectura): actualizar el catalogo desde la API, precalentar los vectores, apuntar la tabla de raices al sitio nuevo, instalar la copia de solo lectura y comprobar que el bot responde.
+- [repos-al-dia](agents/runbooks/repos-al-dia.md) — Poner al día los repos de la app (la base y luego la app) con el script determinista repos-al-dia: fetch, pull --rebase --autostash y push, sin tocar nunca un working tree con cambios sin commitear y sin resolver conflictos a lo bruto.
 
 ## Especificaciones
 
 - [README](agents/specs/README.md) — Las especificaciones de la base muestralo-api: qué hace, qué garantiza y qué contrato cumple.
 - [autonomia](agents/specs/autonomia.md) — Las capacidades de esta base que un SCRIPT tiene que poder hacer solo (la salud, la bandeja de errores, los runbooks con script y ninguna tarea periódica que dependa de un agente) y cuál de ellas ya lo hace. Lo comprueba agents/scripts/verificar-autonomia.ts y el gate de la cola 4399.
+- [bots-anclados-a-agents](agents/specs/bots-anclados-a-agents.md) — Los bots de WhatsApp y Telegram anclados a agents/: la personalidad en assistant-cli, los intermediarios en agents/scripts/mensajeria y lo que NO vive en el repo.
 - [extension](agents/specs/extension.md) — El contrato que cumple la extension.ts de una API privada de una app para registrar su extensión sobre esta base.
 - [limites](agents/specs/limites.md) — Qué NO trae la base muestralo-api y de dónde sale lo que sí trae: la lógica de la app, sus datos y su raíz.
 - [raiz-de-app](agents/specs/raiz-de-app.md) — Que es la raiz de una app (la carpeta que el bot monta para el agente de WhatsApp), que ficheros la forman, como declara su runtime, que salida JSON espera el bot y donde vive.
@@ -161,12 +176,21 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [OBJETIVO-COMUN-ADMINS](agents/OBJETIVO-COMUN-ADMINS.md) — Contrato de los administradores de todas las APIs con admin. Lo lee **todo** agente que toque esta app.
 - [README](agents/README.md) — Qué hay en agents/: las specs (el QUÉ), los runbooks (el CÓMO), los scripts de los agentes y los perfiles de asistente.
 - [assistant-app](agents/assistant-cli/assistant-app.md) — Qué es el perfil de asistente de una app (el AGENTS.md que el bot monta en su raíz), qué reglas tiene y dónde vive.
-- [assistant-tg](agents/assistant-cli/assistant-tg.md) — reglas del asistente de wpp, lo que puede y no puede hacer en general para las apis, aqui deben estar enlazados los runbooks de lo que el agente puede usar
-- [assistant-wpp](agents/assistant-cli/assistant-wpp.md) — reglas del asistente de wpp, lo que puede y no puede hacer para las apis, aqui deben estar enlazados los runbooks de lo que el agente puede usar
-- [assistant](agents/assistant-cli/assistant.md) — reglas generales de la personalidad de los asistentes, lo que envuelva tanto al de wpp y el de tg, lo que sea compartido entre ambos para no repetir
-- [](agents/assistant-cli/storage/files/recive/.md) — aqui debe ir bien organizado y folderizado los archivos que se reciban, como imagenes, pdf, audios y demás, todo bien nombrado como
-- [](agents/assistant-cli/storage/files/to-send/.md) — aqui deben ir los archivos en general que se van a mandar a los usuarios, como los que son los menus o catalogos en pdf, imagenes promocionales y cosas generale
-- [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno), el verificador del pin de DER y el verificador de los errores de la app (solo lectura).
+- [assistant-tg](agents/assistant-cli/assistant-tg.md) — Las reglas del asistente de Telegram: el canal de notificaciones y administracion, y a quien responde.
+- [assistant-wpp](agents/assistant-cli/assistant-wpp.md) — Las reglas del asistente de WhatsApp: el canal, la politica de asistencia, la derivacion y el lineamiento de cada rama.
+- [assistant](agents/assistant-cli/assistant.md) — La personalidad comun de los asistentes: lo que tienen en comun el bot de WhatsApp y el de Telegram.
+- [](agents/assistant-cli/storage/db/.md) — Aquí se guarda el **registro de todos los chats del sistema** (WhatsApp y Telegram), para poder verificar el contexto de
+- [](agents/assistant-cli/storage/files/recive/.md) — Aquí se organizan los archivos que los usuarios envían (imágenes, PDF, audios, videos y demás), en carpetas por
+- [](agents/assistant-cli/storage/files/to-send/.md) — Aquí van los archivos generales que el asistente **envía** a los usuarios: **menús y catálogos en PDF**, **guías y
+- [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno), el verificador del pin de DER, el verificador de los errores de la app (solo lectura) y los bots de mensajería (los intermediarios).
+- [AGENTS](agents/scripts/mensajeria/AGENTS.md) — Los bots de mensajeria son un subproyecto: su estructura y sus rutas relativas no se tocan.
+- [README](agents/scripts/mensajeria/README.md) — Aquí viven los **bots de mensajería** del estudio: el de **WhatsApp** (`whatsapp/`) y el de **Telegram**
+- [README](agents/scripts/mensajeria/telegram/README.md) — El bot de **notificaciones y administración**: habla con el autor por hilos, razona sobre lo que le escriben y
+- [README](agents/scripts/mensajeria/whatsapp/README.md) — El gateway multi-número de la **Cloud API de Meta** con el bot de agente detrás: recibe el webhook, encola,
+- [definiciones](agents/scripts/mensajeria/whatsapp/infra/perfil-publico/definiciones.md) — Atiendes a personas DESCONOCIDAS por WhatsApp en nombre de un negocio. Este archivo lo instala
+- [README](agents/scripts/mensajeria/whatsapp/plugin/whatsapp/README.md) — El plugin whatsapp (de este repo)
+- [contrato](agents/scripts/mensajeria/whatsapp/tests/fixtures/apps/otra/contrato.md) — Eres el WhatsApp de la otra app de prueba.
+- [contrato](agents/scripts/mensajeria/whatsapp/tests/fixtures/apps/prueba/contrato.md) — Eres el WhatsApp de la app de prueba.
 
 ## Subproyectos
 

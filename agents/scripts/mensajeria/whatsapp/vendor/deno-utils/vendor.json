@@ -1,0 +1,16 @@
+{
+  "repo": "Jeff-Aporta/deno-utils",
+  "sha": "58ed5eeb3592c92f2798fd8b5402163fd5c0a44b",
+  "modulos": [
+    "ia-gratis",
+    "reintentos"
+  ],
+  "actualizado": "2026-12-03",
+  "ficheros": [
+    "ia-gratis/cli.mjs",
+    "ia-gratis/estado.mjs",
+    "ia-gratis/llaves.mjs",
+    "ia-gratis/mod.mjs",
+    "reintentos/reintentar.mjs"
+  ]
+}

@@ -1,0 +1,21 @@
+[Unit]
+Description=Tunel rapido de Cloudflare hacia whatsapp-bot (re-registra el webhook en Meta)
+After=network-online.target whatsapp-bot.service
+Wants=network-online.target whatsapp-bot.service
+# Wants (no Requires): reiniciar el bot NO reinicia el tunel (cada tunel nuevo cambia el hostname y obliga a re-registrar en Meta).
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/whatsapp-bot/whatsapp.env
+ExecStart=/opt/whatsapp-bot/infra/tunel.sh
+Restart=always
+RestartSec=10
+KillMode=control-group
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/whatsapp-bot
+
+[Install]
+WantedBy=multi-user.target

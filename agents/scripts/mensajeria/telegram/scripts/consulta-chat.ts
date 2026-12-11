@@ -1,0 +1,118 @@
+#!/usr/bin/env -S deno run -A
+/**
+ * CONSULTAR LA BD DEL CHAT (la herramienta de trazabilidad).
+ *
+ * La conversación vive en la base del chat del nodo (`chat-<nodo>.sqlite`). Esta herramienta la
+ * consulta **por la capa de DER** (nunca con SQL a mano) y devuelve texto legible.
+ *
+ * Uso:
+ *   deno task consulta estado                 # un resumen: hilos, turnos, pendientes
+ *   deno task consulta hilos                  # los hilos que hay
+ *   deno task consulta historial <clave>      # los últimos mensajes de un hilo (chat:tema)
+ *   deno task consulta reglas <clave>         # las reglas de un hilo
+ *   deno task consulta sin-respuesta          # lo que se quedó a medias
+ *   deno task consulta turnos-en-curso        # los turnos que siguen abiertos
+ *   deno task consulta quien [<clave>]        # quién escribió en cada hilo
+ *   deno task consulta --json <lo que sea>    # lo mismo, en JSON
+ */
+import { conectarBdChat, resolverBdChat } from "../src/bd-conectar.ts";
+import type { ChatDatabase } from "../src/chat-db.ts";
+
+/** Los argumentos. */
+function argumentos(): { consulta: string; dato: string | null; json: boolean } {
+  const argv = Deno.args;
+  const json = argv.includes("--json");
+  const resto = argv.filter((a) => a !== "--json");
+  return { consulta: resto[0] ?? "estado", dato: resto[1] ?? null, json };
+}
+
+const args = argumentos();
+
+// Dónde está la base: la propia del nodo; si no, la antigua; si no, la del otro nodo.
+const rutas = resolverBdChat();
+const bd = await conectarBdChat({ log: (m) => console.error(m) });
+
+if (!bd) {
+  console.error(`No se pudo abrir la BD del chat (${rutas.ruta}). La conversación solo queda en el historial.`);
+  Deno.exit(1);
+}
+
+const db = bd as unknown as ChatDatabase;
+
+/** Imprime el resultado (en texto o en JSON). */
+function salir(valor: unknown): void {
+  console.log(args.json ? JSON.stringify(valor, null, 2) : formatea(valor));
+}
+
+/** Un formateo legible (si no, se imprime el JSON). */
+function formatea(valor: unknown): string {
+  if (typeof valor === "string") return valor;
+  if (Array.isArray(valor)) {
+    if (!valor.length) return "(nada)";
+    return valor.map((v) => `  ${typeof v === "object" ? JSON.stringify(v) : String(v)}`).join("\n");
+  }
+  if (valor && typeof valor === "object") {
+    const filas = Object.entries(valor as Record<string, unknown>);
+    if (!filas.length) return "(nada)";
+    return filas.map(([k, v]) => `  ${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`).join("\n");
+  }
+  return String(valor ?? "");
+}
+
+switch (args.consulta) {
+  case "estado": {
+    const [hilos, turnos, sinRespuesta, pendientes] = await Promise.all([
+      db.resumenPorHilo(),
+      db.turnosPorEstado("en_curso", 100),
+      db.sinRespuesta(100),
+      db.pendientesPorHilo(100),
+    ]);
+    salir({
+      hilo: rutas.ruta,
+      nodo: rutas.rutas.nodo,
+      otro: rutas.rutas.otro,
+      hilos,
+      turnos,
+      sinRespuesta,
+      pendientes,
+    });
+    break;
+  }
+  case "hilos": {
+    salir(await db.resumenPorHilo());
+    break;
+  }
+  case "historial": {
+    const clave = args.dato ?? "";
+    if (!clave) {
+      console.error("Falta la clave del hilo (formato: chat_id:tema, por ejemplo 8707019767:0)");
+      Deno.exit(2);
+    }
+    salir(await db.historialHilo(40, false, clave));
+    break;
+  }
+  case "reglas": {
+    const clave = args.dato ?? "";
+    salir(await db.reglasHilo(clave));
+    break;
+  }
+  case "sin-respuesta": {
+    salir(await db.sinRespuesta(100));
+    break;
+  }
+  case "turnos-en-curso": {
+    salir(await db.turnosEnCurso());
+    break;
+  }
+  case "quien": {
+    salir(await db.quienHablo(args.dato ?? null, 200));
+    break;
+  }
+  default:
+    console.error(
+      `Consulta desconocida: ${args.consulta}. Use: estado · hilos · historial · reglas · sin-respuesta · turnos-en-curso · quien`,
+    );
+    Deno.exit(2);
+}
+
+await db.close();

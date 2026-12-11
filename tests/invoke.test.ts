@@ -43,10 +43,11 @@ Deno.test("la sesión vive 48 horas de inactividad", () => {
 
 Deno.test("el perfil concatena el común y el del canal, sin frontmatter", async () => {
   const wpp = await perfilDe("wpp");
-  assert(wpp.includes("Quién es") && wpp.includes("atención al cliente"));
+  // Lo común («asistente») y lo del canal («WhatsApp»), sin el frontmatter.
+  assert(wpp.includes("asistente") && wpp.includes("WhatsApp"), "el perfil lleva lo común y lo del canal");
   assert(!wpp.startsWith("---"));
   const tg = await perfilDe("tg");
-  assert(tg.includes("canal administrativo"));
+  assert(tg.includes("asistente") && tg.includes("Telegram") && tg.includes("administración"));
 });
 
 Deno.test("el comando quema el modelo, ata la app y pasa el contexto de la sesión", async () => {

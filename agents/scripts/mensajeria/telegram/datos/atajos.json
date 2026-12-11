@@ -1,0 +1,30 @@
+{
+  "nota": "Tabla de CORTESIAS y mensajes triviales: el bot los responde AL INSTANTE, sin llamar al modelo. Se puede ampliar aqui (sin tocar el motor): cada patron es una expresion regular y su respuesta. El patron solo casa con el mensaje COMPLETO (una pregunta nunca casa). {rol} se sustituye por el rol del bot (pc o vps). Espanol neutral, tono formal de asistente, sin emojis.",
+  "patrones": [
+    {
+      "id": "saludo",
+      "regex": "^(hola|hey|buenas|quenas|saludos|buen dia|buenos dias|buenas tardes|buenas noches|quien eres|quien eres\\?|que eres)[!?. ]*$",
+      "respuesta": "Hola. Soy {rol}. Estoy a su disposicion para ayudarle."
+    },
+    {
+      "id": "como_estas",
+      "regex": "^(como estas|como estas?|que tal|que tal estas|como te va|como andas)[!?. ]*$",
+      "respuesta": "Estoy bien y listo para trabajar. Diga que necesita."
+    },
+    {
+      "id": "agradecimiento",
+      "regex": "^(gracias|muchas gracias|te lo agradezco|genial|perfecto|excelente|buenisimo|buenisima)[!?. ]*$",
+      "respuesta": "A la orden."
+    },
+    {
+      "id": "vale",
+      "regex": "^(ok|oka|okey|vale|hecho|listo|entendido|entiendo|recibido)[!?. ]*$",
+      "respuesta": "Entendido."
+    },
+    {
+      "id": "despedida",
+      "regex": "^(adios|chao|hasta luego|hasta la vista|nos vemos|buenas noches)[!?. ]*$",
+      "respuesta": "Hasta luego."
+    }
+  ]
+}

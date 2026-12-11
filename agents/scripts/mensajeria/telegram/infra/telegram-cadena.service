@@ -1,0 +1,43 @@
+# PLANTILLA del servicio systemd del bot de Telegram.
+#
+# NO se instala desde este repo: se copia, se ajusta y lo instala el orquestador en el corte
+# (ver MIGRACION.md). Este repo NO toca /opt ni los servicios en producción.
+#
+# POR QUÉ DENO Y NO NODE: la BD del chat se consume por CDN (DER) y solo Deno puede importar el
+# TypeScript por https. Con Node, la BD nunca se creaba y el bot contestaba sin dejar rastro
+# (fallo real de noviembre de 2026).
+#
+# El bot conecta su propia BD al arrancar (src/bd-conectar.ts): no depende de que se arranque con
+# el envoltorio.
+#
+# Instalar en /etc/systemd/system/telegram-cadena.service (guardar antes una .bak-<fecha>).
+
+[Unit]
+Description=Bot de Telegram compartido (muestralo-tg)
+After=network-online.target
+
+[Service]
+# --- lo que hay que AJUSTAR en cada nodo ---------------------------------------
+# WorkingDirectory: la raíz del repo desplegado en este nodo.
+# ExecStart: el bot de este repo (scripts/iniciar.ts: el motor + el perfil de DSH que contesta).
+# TELEGRAM_ESTADO_DIR: la carpeta de estado (tablas, permisos, logs, bases del chat).
+# TELEGRAM_NODO: pc | vps (decide el nombre de la base del chat y la identidad).
+# TELEGRAM_MODO: privado (solo el chat del autor) | completo (también los grupos).
+# TELEGRAM_PERFIL: el perfil de DSH que contesta (dsh-chat-assistant por defecto).
+# TELEGRAM_TOKEN: el SECRETO. Va en un EnvironmentFile fuera del repo, nunca aquí.
+# --------------------------------------------------------------------------------
+WorkingDirectory=/opt/muestralo-tg
+ExecStart=/usr/local/bin/deno run -A --config=/opt/muestralo-tg/deno.json /opt/muestralo-tg/scripts/iniciar.ts
+EnvironmentFile=/etc/muestralo-tg/telegram.env
+Environment=TELEGRAM_NODO=vps
+Environment=TELEGRAM_MAQUINA=vps
+Environment=TELEGRAM_MODO=completo
+Environment=TELEGRAM_ESTADO_DIR=/var/lib/muestralo-tg
+Environment=TELEGRAM_PERFIL=dsh-chat-assistant
+Restart=always
+RestartSec=15
+# El bot termina el turno de chat en curso antes de salir (así no se pierde la respuesta).
+TimeoutStopSec=150
+
+[Install]
+WantedBy=multi-user.target

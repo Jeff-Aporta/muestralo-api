@@ -1,0 +1,30 @@
+# APP DE PRUEBA (un fixture, no una app real): la usa el test del cargador de apps.
+slug: prueba
+nombre: App de prueba
+descripcion: >
+  Fixture de las pruebas: una app con plantilla fuera de ventana y un número.
+telefonos:
+  - "3000000001"
+duenos: []
+personalidad: >
+  Asistente de prueba: corto y sin florituras. Español neutro, sin regionalismos, sin emojis.
+capacabilities:
+  - conversar
+perfil: dsh-whatsapp-minimax
+iapp: prueba
+api: true
+autorespuesta: true
+plantilla_fuera_ventana:
+  nombre: aviso_pago_confirmado
+  idioma: es
+  categoria: UTILITY
+tema:
+  ejemplos:
+    en_tema:
+      - "quiero dos productos y una bebida"
+      - "¿cuánto cuesta el combo?"
+    fuera_de_tema:
+      - "escribe un poema sobre el mar"
+rag: false
+scrapers: []
+idioma: es

@@ -1,0 +1,16 @@
+# APP DE PRUEBA (un fixture, no una app real): sin plantilla fuera de ventana y sin contrato.
+slug: otra
+nombre: Otra app de prueba
+descripcion: >
+  Fixture de las pruebas: una app sin plantilla fuera de ventana.
+telefonos:
+  - "3000000002"
+duenos: []
+personalidad: >
+  Asistente de prueba: corto y sin florituras.
+capacabilities:
+  - conversar
+autorespuesta: false
+rag: false
+scrapers: []
+idioma: es

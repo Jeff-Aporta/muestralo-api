@@ -1,0 +1,13 @@
+{
+  "nota": "Cada bot es un proceso y un despliegue con su propio runtime: por eso cada uno tiene su deno.json y su propio pin de DER (el que usa hoy en producción). El pin NO es un descuido: es una decisión, y por eso está declarado aquí. La base (el deno.json de la raíz del repo) tiene el suyo, y el gate `deno task pin:der` comprueba que TODOS los deno.json declaren un SHA de 40 hex, que los de un mismo ámbito sean el mismo y que cada pin declarado aquí sea el que tiene su deno.json. Un día, cuando los bots se actualicen a la misma DER que la base, este fichero queda con un solo ámbito y el gate vuelve a ser el de antes.",
+  "ambitos": {
+    "whatsapp": {
+      "deno_json": "agents/scripts/mensajeria/whatsapp/deno.json",
+      "der": "55a05712abacff0cf8d2a31f276d20544711ef9a"
+    },
+    "telegram": {
+      "deno_json": "agents/scripts/mensajeria/telegram/deno.json",
+      "der": "3c955e463a072aa691bb4370c78681b742cf450c"
+    }
+  }
+}

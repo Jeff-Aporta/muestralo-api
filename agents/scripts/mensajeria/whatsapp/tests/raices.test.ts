@@ -1,0 +1,140 @@
+/**
+ * LA RAÍZ DE CADA APP: la tabla app → carpeta, la marca de cotización y las reglas del prompt con raíz.
+ */
+import { assert, assertEquals } from "@std/assert";
+import { join } from "@std/path";
+import {
+  bloqueTurno,
+  contradiceCuenta,
+  crearAlmacenCotizaciones,
+  cuentaCoincide,
+  extraerCotizacion,
+  parsearCantidades,
+  promptCantidades,
+  raizDe,
+  validarCantidades,
+} from "../src/raices.ts";
+import { armarPrompt, REGLA_HERRAMIENTAS_RAIZ } from "../src/bot-dsh.ts";
+
+Deno.test("raices: la tabla dice la raíz de cada app y solo vale si tiene AGENTS.md", async () => {
+  const dir = await Deno.makeTempDir();
+  const raiz = join(dir, "root");
+  await Deno.mkdir(raiz);
+  const tabla = join(dir, "raices.json");
+  await Deno.writeTextFile(tabla, JSON.stringify({ demo: raiz, otra: join(dir, "no-existe") }));
+  assertEquals(raizDe("demo", tabla), null, "sin AGENTS.md no es raíz");
+  await Deno.writeTextFile(join(raiz, "AGENTS.md"), "# guía");
+  assertEquals(raizDe("demo", tabla), raiz);
+  assertEquals(raizDe("otra", tabla), null);
+  assertEquals(raizDe("sin-tabla", tabla), null);
+  assertEquals(raizDe(null, tabla), null);
+});
+
+Deno.test("raices: la marca de cotización se quita del mensaje y se guarda la última", () => {
+  const r = extraerCotizacion("2 Burger: $61.800\nTotal: $61.800\n[[cotizacion: 2 #100000628]]\n\n\n[[cotización: 2 #100000628; 1 #122100001]]");
+  assertEquals(r.lista, "2 #100000628; 1 #122100001");
+  assert(!r.texto.includes("[["), "el cliente no ve la marca");
+  assertEquals(extraerCotizacion("hola").lista, null);
+  // Lo que no son códigos no entra (el modelo no puede colar un monto).
+  assertEquals(extraerCotizacion("[[cotizacion: 2 hamburguesas; total 5000]]").lista, null);
+});
+
+Deno.test("raices: la cotización vigente queda por conversación", async () => {
+  const dir = await Deno.makeTempDir();
+  const almacen = crearAlmacenCotizaciones(join(dir, "c.json"));
+  almacen.guardar("conv-1", "2 #a", [{ pedido: "coca" }]);
+  almacen.guardar("conv-2", "1 #b");
+  assertEquals(almacen.leer("conv-1")?.lista, "2 #a");
+  assertEquals(almacen.leer("conv-1")?.dudosas?.length, 1);
+  assertEquals(almacen.leer("conv-2")?.lista, "1 #b");
+  assertEquals(almacen.leer("conv-3"), null);
+});
+
+Deno.test("raices: con raíz el prompt permite SOLO las herramientas de la raíz; sin raíz, ninguna", () => {
+  const turnos = [{ role: "user" as const, content: "hola" }];
+  const con = armarPrompt("contrato", turnos, false, { raiz: true });
+  const sin = armarPrompt("contrato", turnos, false);
+  assert(con.includes(REGLA_HERRAMIENTAS_RAIZ));
+  assert(!con.includes("No ejecutes herramientas, comandos"));
+  assert(sin.includes("No ejecutes herramientas, comandos"));
+  assert(!sin.includes(REGLA_HERRAMIENTAS_RAIZ));
+});
+
+/** La cuenta verificada de una burger doble carne (1 unidad, $30.900). */
+const CUENTA = {
+  lineas: [{ cantidad: 1, codigo: "100000628", producto: "Burger Doble Carne", precio_unitario: 30900, subtotal: 30900 }],
+  no_existen: [],
+  dudosas: [],
+  total: 30900,
+  total_texto: "$30.900",
+  completo: true,
+};
+
+Deno.test("raices: el texto que dobla la cantidad del producto se detecta como cuenta inventada", () => {
+  // El caso de la ronda 1 de ensayos: el modelo leyó «doble» como una cantidad y escribió «2 x … $61.800».
+  const inventado = "2 x Burger Doble Carne: $30.900 c/u = $61.800\nTotal: $61.800";
+  assert(contradiceCuenta(inventado, CUENTA), "el monto inventado tiene que verse");
+  // La respuesta buena (una unidad) no se toca, ni en español ni en otro idioma.
+  assert(!contradiceCuenta("La Burger Doble Carne cuesta $30.900.", CUENTA));
+  assert(!contradiceCuenta("A double meat burger is $30,900.", CUENTA));
+  assert(!contradiceCuenta("2 x Burger Doble Carne: $30.900 c/u = $61.800\nTotal: $61.800", {
+    ...CUENTA,
+    lineas: [{ ...CUENTA.lineas[0], cantidad: 2, subtotal: 61800 }],
+    total: 61800,
+    total_texto: "$61.800",
+  }), "si la cuenta son 2, el texto no se toca");
+});
+
+Deno.test("raices: la marca del modelo tiene que ser la misma cuenta que verificó el sistema", () => {
+  assert(cuentaCoincide("1 #100000628", "1 #100000628"));
+  assert(cuentaCoincide("1 #100000628; 2 #122100001", "1 #100000628; 2 #122100001"));
+  assert(!cuentaCoincide("2 #100000628", "1 #100000628"), "el modelo dobló la cantidad");
+  assert(!cuentaCoincide("1 #100000628", "1 #100000628; 2 #122100001"), "el modelo se inventó una línea");
+  assert(cuentaCoincide(null, "1 #100000628"), "sin marca no hay nada que comparar");
+});
+
+Deno.test("raices: el bloque verificado lleva la marca para copiarla y avisa de «doble»/«triple»", () => {
+  const bloque = bloqueTurno({
+    accion: "nueva",
+    cotizacion: { ...CUENTA, marca: "[[cotizacion: 1 #100000628]]" },
+    estado: { lista: "1 #100000628", dudosas: [] },
+  });
+  assert(bloque.includes("1 x Burger Doble Carne: $30.900 c/u = $30.900"));
+  assert(bloque.includes("TOTAL: $30.900"));
+  assert(bloque.includes("[[cotizacion: 1 #100000628]]"), "la marca va a copiar");
+  assert(bloque.includes("«doble»"), "se avisa de que «doble» es parte del nombre");
+});
+
+Deno.test("raices: el lector de cantidades lee el número que escribió el cliente (en su idioma)", () => {
+  // El modelo puede responder con el JSON dentro de un bloque de código o con texto alrededor.
+  assertEquals(parsearCantidades('[{"texto": "two", "cantidad": 2}]'), [{ texto: "two", cantidad: 2 }]);
+  assertEquals(parsearCantidades('```json\n[{"texto": "deux pizzas", "cantidad": 2}]\n```'), [{ texto: "deux pizzas", cantidad: 2 }]);
+  assertEquals(parsearCantidades('aquí van: [{"texto": "zwei", "cantidad": 2}] listo'), [{ texto: "zwei", cantidad: 2 }]);
+  // Lo que no se puede leer es NADA: nunca se inventa una cantidad.
+  assertEquals(parsearCantidades("no hay cantidades"), []);
+  assertEquals(parsearCantidades("[]"), []);
+  assertEquals(parsearCantidades('[{"texto": "two", "cantidad": "dos"}]'), []);
+  assertEquals(parsearCantidades('[{"texto": "two", "cantidad": 0}]'), []);
+  assertEquals(parsearCantidades('[roto'), []);
+});
+
+Deno.test("raices: una cantidad solo vale si su texto está ESCRITO en el mensaje del cliente", () => {
+  const mensaje = "two burgers please";
+  assertEquals(validarCantidades([{ texto: "two", cantidad: 2 }], mensaje), [{ texto: "two", cantidad: 2 }]);
+  // El modelo tradujo «deux» a «dos»: ese texto no está en el mensaje → se descarta (la cuenta sigue de 1).
+  assertEquals(validarCantidades([{ texto: "dos", cantidad: 2 }], "deux pizzas"), []);
+  // Cantidades imposibles: 0, negativo, texto o un número enorme.
+  assertEquals(validarCantidades([{ texto: "two", cantidad: 0 }], mensaje), []);
+  assertEquals(validarCantidades([{ texto: "two", cantidad: -2 }], mensaje), []);
+  assertEquals(validarCantidades([{ texto: "two", cantidad: "dos" }], mensaje), []);
+  assertEquals(validarCantidades([{ texto: "two", cantidad: 1000 }], mensaje), []);
+  assertEquals(validarCantidades("nada", mensaje), []);
+});
+
+Deno.test("raices: el prompt del lector lleva el mensaje y los nombres del menú (sin listas por idioma)", () => {
+  const p = promptCantidades("two burgers please", [{ texto: "two burgers please", producto: "Burger Doble Carne" }]);
+  assert(p.includes("two burgers please"), "el mensaje del cliente va entero");
+  assert(p.includes("«Burger Doble Carne»"), "el nombre del producto va, para que «doble» no cuente");
+  assert(p.includes("NO cuenta"), "se avisa de que el nombre no es una cantidad");
+  assert(!/\btwo\b.*\bdeux\b.*\bzwei\b/s.test(p), "no hay una lista de palabras de número por idioma");
+});

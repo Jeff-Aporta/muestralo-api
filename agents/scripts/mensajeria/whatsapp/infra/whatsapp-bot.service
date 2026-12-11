@@ -1,0 +1,23 @@
+[Unit]
+Description=whatsapp-bot: gateway multi-numero de WhatsApp Cloud API (DER + bot dsh-chat-assistant)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/whatsapp-bot
+EnvironmentFile=/etc/whatsapp-bot/whatsapp.env
+Environment=DENO_DIR=/var/lib/whatsapp-bot/deno
+ExecStart=/usr/local/bin/deno run -A src/index.ts
+Restart=always
+RestartSec=5
+TimeoutStopSec=40
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+# dsh lee y escribe sus perfiles y sesiones en /root/.dsh: /root no puede ir protegido.
+ProtectSystem=full
+ReadWritePaths=/var/lib/whatsapp-bot /root/.dsh
+
+[Install]
+WantedBy=multi-user.target
