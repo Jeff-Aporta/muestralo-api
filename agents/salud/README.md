@@ -14,7 +14,7 @@ funcionamiento).
 El runner es el del kit, por CDN con el SHA pineado (nunca `@main`):
 
 ```bash
-deno run -A --no-check "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@6b7488df9558e5ae175912a9961a7471caa5eaa2/agents/scripts/salud.ts" \
+deno run -A --no-check "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@15bc0da8fbc7f821d05dedfbbc9f47c08c75c2a7/agents/scripts/salud.ts" \
   correr --suite agents/salud/suite.json --sqlite agents/salud/logs.sqlite --reportar http://127.0.0.1:8432
 ```
 
