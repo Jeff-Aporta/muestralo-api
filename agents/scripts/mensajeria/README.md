@@ -17,6 +17,19 @@
 
 Y un fichero de decisiones: [`PINES.json`](PINES.json) (el pin de DER de cada bot).
 
+## El despliegue (las unidades)
+
+Cada bot es un servicio systemd del VPS que arranca **desde aquí**:
+
+| Servicio | Unidad | Drop-in | Qué cambia |
+| --- | --- | --- | --- |
+| WhatsApp | `whatsapp-bot.service` | [`whatsapp/infra/80-agentes.conf`](whatsapp/infra/80-agentes.conf) | Solo `WorkingDirectory` y `ExecStart` (y `WA_ESTADO_DIR`) |
+| Telegram | `telegram-cadena.service` | [`telegram/infra/80-agentes.conf`](telegram/infra/80-agentes.conf) | Solo `WorkingDirectory` y `ExecStart` |
+
+El drop-in **está en el repo**: se copia al `/etc/systemd/system/<svc>.service.d/` (el anterior queda como `.bak`). Todo lo
+demás (el entorno, los secretos, el estado, los drop-ins viejos) no se toca. El procedimiento, con la verificación y el
+rollback, está en [`../../runbooks/anclar-bots-a-agents.md`](../../runbooks/anclar-bots-a-agents.md).
+
 ## Los intermediarios (lo que hay dentro)
 
 Son **herramientas de mensajería**, no bots: conectan el canal con el agente.
