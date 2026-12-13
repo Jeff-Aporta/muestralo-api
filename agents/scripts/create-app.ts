@@ -80,16 +80,13 @@ const OWNER = "Jeff-Aporta";
 const PIN_KIT = "7ebfd622f11afbd0a8708517493d13c0aa8bb117";
 
 /** La base del backend (`Jeff-Aporta/muestralo-api`). */
-const PIN_API = "7b492cfe58d57ae01d60c1f891fa2b164e021376";
+const PIN_API = "40363ed8021f5b7ece67fe513f3d8ca127a1b677";
 
 /** La base del front cliente (`Jeff-Aporta/muestralo-cli`). */
 const PIN_CLI = "d385665ad2b975bbcde7d49b7ea1f061083daff5";
 
 /** La base del front CRM (`Jeff-Aporta/muestralo-crm`). */
 const PIN_CRM = "cb20dffc455a9426df448dbbfea6173d97c67f00";
-
-/** Los plugins DER transversales (`Jeff-Aporta/muestralo-api-utils`). */
-const PIN_API_UTILS = "794647c06e7f398776c7c0fa24a47322adc36e54";
 
 /** El pin de DER: la librería transversal que la base usa. (El de la base, en su pin.) */
 const PIN_DER = "3c955e463a072aa691bb4370c78681b742cf450c";
@@ -276,7 +273,6 @@ una base avanza, el pin se actualiza **en los dos sitios** en el mismo commit.
     "cli": "{{PIN_CLI}}",
     "crm": "{{PIN_CRM}}",
     "api": "{{PIN_API}}",
-    "api-utils": "{{PIN_API_UTILS}}",
     "der": "{{PIN_DER}}",
     "compartido": "{{PIN_COMPARTIDO}}"
   }
@@ -566,9 +562,10 @@ El pin lo fija \`agents/scripts/create-app.ts\` (en la base \`muestralo-api\`) a
 y va **quemado** en ese script: un SHA de 40 hex, nunca una rama ni \`main\`. Cuando la base
 avanza, el pin se actualiza en el script y en esta app en el mismo commit.
 
-Los **transversales** (los plugins DER que usan más de una app) viven en
-\`muestralo-api-utils\` y se consumen por CDN con su propio pin, que también va quemado en
-ese script (y aquí, en el \`deno.json\`, como import).
+Los **transversales** (los plugins DER que usan más de una app) viven en la carpeta
+\`utils/\` de la base \`muestralo-api\` y se consumen por CDN con el **mismo** pin de la
+base (\`@jeff-aporta/muestralo-api/utils/\`), que va quemado en ese script (y aquí, en el
+\`deno.json\`, como import).
 `,
     "app.json": `{
   "nombre": "{{NOMBRE}}",
@@ -584,7 +581,7 @@ ese script (y aquí, en el \`deno.json\`, como import).
   "exports": "./mod.ts",
   "imports": {
     "@jeff-aporta/muestralo-api": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@{{PIN_API}}/",
-    "@jeff-aporta/muestralo-api-utils/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api-utils@{{PIN_API_UTILS}}/",
+    "@jeff-aporta/muestralo-api/utils/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@{{PIN_API}}/utils/",
     "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@{{PIN_DER}}/",
     "@Jeff-Aporta/wc-base/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/{{PIN_COMPARTIDO}}/src/vendor-distributions/shared/",
     "@Jeff-Aporta/wc-diagrams/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/{{PIN_COMPARTIDO}}/src/components/diagrams/schemas/",
@@ -827,7 +824,6 @@ function mapaMarcadores(nombre: string, prefijo: string): Record<string, string>
     PIN_CLI: PIN_CLI,
     PIN_CRM: PIN_CRM,
     PIN_API: PIN_API,
-    PIN_API_UTILS: PIN_API_UTILS,
     PIN_DER: PIN_DER,
     PIN_COMPARTIDO: PIN_COMPARTIDO,
     NPM_ZOD: NPM_ZOD,
@@ -1229,7 +1225,6 @@ export async function ejecutar(
         cli: PIN_CLI,
         crm: PIN_CRM,
         api: PIN_API,
-        "api-utils": PIN_API_UTILS,
         der: PIN_DER,
         compartido: PIN_COMPARTIDO,
       })
@@ -1259,7 +1254,6 @@ export async function ejecutar(
       escribir(`  cli        ${PIN_CLI}`);
       escribir(`  crm        ${PIN_CRM}`);
       escribir(`  api        ${PIN_API}`);
-      escribir(`  api-utils  ${PIN_API_UTILS}`);
       escribir(`  der        ${PIN_DER}`);
       escribir(`  compartido ${PIN_COMPARTIDO}`);
       escribir("");
