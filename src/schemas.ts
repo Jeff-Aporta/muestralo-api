@@ -183,7 +183,7 @@ export type ExtensionApp = {
   /** Plugins de DER que la app además necesita. */
   plugins?: ServerPlugin[];
   /**
-   * Los plugins TRANSVERSALES que la app además necesita (por su clave: los de `muestralo-api-utils`).
+   * Los plugins TRANSVERSALES que la app además necesita (por su clave: los de `utils/`).
    *
    * La app NO los reimplementa: los pide por su clave y los monta el init de la base (`src/plugins.ts`). Si no se
    * dice nada, se montan todos los transversales que la base conoce.
@@ -229,7 +229,7 @@ export type PluginsBase = {
   errores: ServerPlugin;
   /** Roles globales (root) y por app (admn_main, usr_cli…): el catálogo es el de la config de la app. */
   roles: ServerPlugin;
-  /** Vistas (`GET /views/<nombre>`): la vista protegida `admin-agentes` (componente de muestralo-api-utils). */
+  /** Vistas (`GET /views/<nombre>`): la vista protegida `admin-agentes` (componente de `utils/`). */
   vistas: ServerPlugin;
 };
 
@@ -237,7 +237,7 @@ export type PluginsBase = {
 export type AdminAgentesMontado = { vistas: ServerPlugin; ruta: ExtraRoute };
 
 /**
- * TODOS los plugins montados: los genéricos de la base, los transversales (`muestralo-api-utils`) y los de la app.
+ * TODOS los plugins montados: los genéricos de la base, los transversales (`utils/`) y los de la app.
  *
  * Cada plugin lleva su definición (tipos + JSON) y sus controllers: eso es lo que el index expone.
  */
@@ -271,7 +271,7 @@ export type OpcionesPlugins = {
     sesion: SessionInfo | null | undefined,
   ) => Promise<{ iusuario: string; iambito: string; rol: string }>;
   /**
-   * Los plugins TRANSVERSALES que se montan (por su clave: los de `muestralo-api-utils`).
+   * Los plugins TRANSVERSALES que se montan (por su clave: los de `utils/`).
    *
    * Si no se dice nada, se montan TODOS los que la base conoce. La app puede pedir solo los que necesita.
    */

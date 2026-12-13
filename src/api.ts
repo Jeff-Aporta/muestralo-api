@@ -5,7 +5,7 @@
  *
  * 1. Se calculan las rutas de `root/` y se preparan (la base de datos de la app vive en `root/db/`).
  * 2. Se abre la base (`root/db/app.sqlite`; en las pruebas, una en memoria).
- * 3. Se arman TODOS los plugins (los genéricos de DER, los transversales de `muestralo-api-utils` y el de la propia
+ * 3. Se arman TODOS los plugins (los genéricos de DER, los transversales de `utils/` y el de la propia
  *    app: ver `src/plugins.ts`) y se montan las entidades de la app (sus controllers: ver `src/der.ts`).
  * 4. Se arma el router con las rutas genéricas de la base (`info`, `salud`, `salud/listo`, `reglas`, `catalogo`).
  * 5. Se siembran las tablas y la semilla de la app (ver `src/der.ts`).
@@ -20,7 +20,7 @@
  * Los TIPOS están en `src/schemas.ts`; aquí solo la lógica.
  */
 
-import { contextoAdminAgentes } from "@jeff-aporta/muestralo-api-utils/plugins/vista-admin-agentes/server.ts";
+import { contextoAdminAgentes } from "../utils/plugins/vista-admin-agentes/server.ts";
 import { createRouter } from "@Jeff-Aporta/DER/src/02-controllers/server/router.ts";
 import type { ExtraRoute } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";

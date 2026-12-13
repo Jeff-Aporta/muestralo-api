@@ -1,0 +1,4 @@
+{
+  "excepciones": ["utils/scripts"],
+  "nota": "utils/scripts/ no se mueve: es codigo del producto (el detector de tipado fuerte y sus schemas): lo invocan las tareas de deno.json (check:tipado) y su ruta es contrato con el gate. No son scripts de agentes."
+}

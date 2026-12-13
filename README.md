@@ -84,7 +84,7 @@ El **init** es [`src/plugins.ts`](src/plugins.ts) y arma **todos** los plugins d
 | Qué                                            | De dónde sale                                                        |
 | ---------------------------------------------- | -------------------------------------------------------------------- |
 | Los **genéricos** de la base (`auth`, `permisos`, `tiquetes`, `mensajes`, `archivos`, `notificaciones`, `urls`, `errores`) | De DER, por CDN con el SHA quemado. |
-| Los **transversales** (`whatsapp`, …)          | De `muestralo-api-utils`, por CDN con el SHA quemado. Se **consumen**, no se reimplementan. |
+| Los **transversales** (`whatsapp`, …)          | De [`utils/`](utils/) (los plugins DER transversales), por CDN con el SHA quemado de esta base. Se **consumen**, no se reimplementan. |
 | El de la **propia app**                         | Lo registra la app en su extensión (`plugins`).                     |
 
 La app pide un transversal **por su clave** (no lo copia):
@@ -115,7 +115,7 @@ const listado = await productos?.list();
 
 **Ninguna app toca la base de datos por su cuenta**: la base no se expone (ni se abre) desde el index; todo pasa por
 los controllers de DER. El ejemplo real, que arranca la app y llama a un controller, está en
-[`examples/otra-app-por-el-index.ts`](examples/otra-app-por-el-index.ts) (`deno task ejemplo`).
+[`docs/999-Adjuntos/otra-app-por-el-index.ts`](docs/999-Adjuntos/otra-app-por-el-index.ts) (`deno task ejemplo`).
 
 **3. Arrancar**:
 
@@ -169,8 +169,10 @@ Se arman en [`src/plugins.ts`](src/plugins.ts) (el init, que además monta los t
 que **no** está aquí (catálogos, textos, precios, flujos de negocio) está en
 [`agents/specs/limites.md`](agents/specs/limites.md), con su origen.
 
-Los **transversales** (los que usan más de una app y son iguales en todas: hoy, el canal de WhatsApp) viven en
-`muestralo-api-utils`, se **consumen** con su SHA quemado y la app los pide por su clave (`transversales`).
+Los **transversales** (los que usan más de una app y son iguales en todas: hoy, el canal de WhatsApp, los clientes y
+la vista del agente administrador) viven en [`utils/`](utils/) —la carpeta de los plugins DER transversales, que antes
+era el repo `muestralo-api-utils` y ahora está archivado—, se **consumen** por CDN con el SHA quemado de esta base y la
+app los pide por su clave (`transversales`).
 
 ### La bandeja: los errores se acumulan solos
 
@@ -197,12 +199,13 @@ El detalle está en [`agents/specs/worker.md`](agents/specs/worker.md).
 ## 6. Comandos
 
 ```bash
-deno task check     # comprueba los tipos de todo (main, mod, src, tests, examples, raíces)
+deno task check     # comprueba los tipos de todo (main, mod, src, tests, utils, adjuntos, raíces)
 deno task test      # humo: sin red, con SQLite en memoria (y las pruebas de las raíces)
 deno task serve     # arranca el proceso (HTTP + worker)
 deno task ejemplo   # el ejemplo real: arranca la app y llama a un controller por el index
 deno task pin:der   # el SHA de DER es el MISMO en todos los deno.json del repo
-deno task test:all  # check + lint + test + pin:der
+deno task check:tipado # el detector del estándar de tipado fuerte (sobre utils/)
+deno task test:all  # check + lint + check:tipado + test + pin:der
 ```
 
 > **El lock y el BOM de DER**: el fichero de DER `src/03-plugins/ops-errores/index.ts` lleva BOM (los tres bytes de
@@ -279,7 +282,11 @@ muestralo-api/
     extension.ts       el punto de extensión de la app
     plugins.ts         el init: los plugins genéricos, los transversales y el de la propia app
     servicio.ts        el servicio: la salud, las tareas y el latido
-  examples/            el ejemplo real (otra app usa SOLO el index)
+  utils/               los plugins DER TRANSVERSALES (los que usa más de una app): whatsapp, clientes, admin
+    plugins/           un plugin transversal por carpeta (index.ts, schemas.ts, server.ts y su README)
+    scripts/           el detector del estándar de tipado fuerte
+    tests/             las pruebas de los transversales
+  docs/                el libro de la documentación (hojas en 010-General/ y adjuntos en 999-Adjuntos/)
   tests/               el humo (sin red, SQLite en memoria)
   agents/              el material de los agentes (specs, runbooks, scripts y las raíces)
     specs/             el QUÉ (root, extensión, worker, límites, raíz de una app)

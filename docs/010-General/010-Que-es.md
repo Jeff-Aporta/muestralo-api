@@ -48,7 +48,7 @@ Cada app declara encima sus propias acciones (`cfg.accionesExtra` del plugin de 
 
 | Comando | Qué hace |
 |---|---|
-| `deno task check` | `deno check main.ts mod.ts src/ tests/ examples/` |
+| `deno task check` | `deno check main.ts mod.ts src/ tests/ utils/ docs/999-Adjuntos/` |
 | `deno task test` | `deno test -A tests/` |
 | `deno task serve` | `deno run -A main.ts` |
 | `deno task lint` | `deno lint` |

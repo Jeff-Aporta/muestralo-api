@@ -4,7 +4,7 @@
  * Todo lo que se hace con datos de una app pasa por aquí:
  *
  * 1. **El init** (`armarPlugins`): arma TODOS los plugins — los genéricos de la base, los transversales
- *    (`muestralo-api-utils`) y el de la propia app. Cada plugin queda con su definición (tipos + JSON) y sus
+ *    (los de `utils/`) y el de la propia app. Cada plugin queda con su definición (tipos + JSON) y sus
  *    controllers.
  * 2. **Los controllers del server**: `controllersDe` (los de las entidades de la app) y `definicionesDe` (los de
  *    todos los plugins montados, con su definición).
@@ -108,17 +108,17 @@ export type {
 
 // ------------------------------------------------------------------------------------- el punto de acceso de los transversales
 
-export { whatsappPlugin } from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/index.ts";
-export { clientesPlugin } from "@jeff-aporta/muestralo-api-utils/plugins/clientes/index.ts";
-export { clientesServer, crearClientes } from "@jeff-aporta/muestralo-api-utils/plugins/clientes/server.ts";
+export { whatsappPlugin } from "../utils/plugins/whatsapp/index.ts";
+export { clientesPlugin } from "../utils/plugins/clientes/index.ts";
+export { clientesServer, crearClientes } from "../utils/plugins/clientes/server.ts";
 export type {
   Cliente,
   ClienteInput,
   ContactoCliente,
   ContextoCliente,
   FichaCliente,
-} from "@jeff-aporta/muestralo-api-utils/plugins/clientes/schemas.ts";
-export { crearWhatsapp, whatsappServer } from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/server.ts";
+} from "../utils/plugins/clientes/schemas.ts";
+export { crearWhatsapp, whatsappServer } from "../utils/plugins/whatsapp/server.ts";
 export type {
   WaApp,
   WaConversacion,
@@ -128,7 +128,7 @@ export type {
   WaNumeroInput,
   WaTurno,
   WhatsappConfig,
-} from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/schemas.ts";
+} from "../utils/plugins/whatsapp/schemas.ts";
 
 // ------------------------------------------------------------------------------------- las herramientas de los agentes
 

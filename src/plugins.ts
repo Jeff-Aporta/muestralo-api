@@ -6,7 +6,7 @@
  * 1. **Los genéricos de la base** (los de DER, iguales en todas las apps): identidad (login y sesiones), permisos
  *    (RBAC), tiquetes (el tablero y el tiquete de negocio), mensajes (hilos sobre cualquier entidad), archivos
  *    (subizadas y caducidad), notificaciones (la campana), URLs (enlaces cortos) y errores (la bandeja de lo que falló).
- * 2. **Los transversales** (los de `base/muestralo-api-utils`): se CONSUMEN, no se reimplementan. Hoy es el canal de
+ * 2. **Los transversales** (los de `utils/`): se CONSUMEN, no se reimplementan. Hoy es el canal de
  *    WhatsApp; mañana, el que venga. La app los pide por su clave y el init los monta.
  * 3. **El de la propia app**: los plugins que la app registró en su extensión (`src/extension.ts`).
  *
@@ -37,9 +37,9 @@ import {
 } from "@Jeff-Aporta/DER/src/03-plugins/index.ts";
 import { discoAlmacen } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disco.ts";
 import { registry } from "@Jeff-Aporta/DER/src/01-objects/registry.ts";
-import { clientesServer } from "@jeff-aporta/muestralo-api-utils/plugins/clientes/server.ts";
-import { whatsappServer } from "@jeff-aporta/muestralo-api-utils/plugins/whatsapp/server.ts";
-import { fuenteHttp, montarAdminAgentes, politicasAdminAgentes } from "@jeff-aporta/muestralo-api-utils/plugins/vista-admin-agentes/server.ts";
+import { clientesServer } from "../utils/plugins/clientes/server.ts";
+import { whatsappServer } from "../utils/plugins/whatsapp/server.ts";
+import { fuenteHttp, montarAdminAgentes, politicasAdminAgentes } from "../utils/plugins/vista-admin-agentes/server.ts";
 import { buscarSecreto, ErrorConfigApp, secretoEfimero } from "./config.ts";
 import type { AdminAgentesMontado, OpcionesPlugins, PluginsMontados } from "./schemas.ts";
 import { ZEnriquecedorSesion } from "./schemas.ts";
@@ -67,7 +67,7 @@ export const ROL_ADMIN = "admin";
 export const COOKIE_SESION = "der_sesion";
 
 /**
- * Los plugins TRANSVERSALES: los de `base/muestralo-api-utils`.
+ * Los plugins TRANSVERSALES: los de `utils/`.
  *
  * La base no los reimplementa: los consume (por CDN, con el pin quemado en `deno.json`). La app los pide por su
  * clave (`extension.transversales`) y el init los monta. Si la app no pide ninguno, no se monta ninguno: una app
@@ -247,7 +247,7 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
     vistas: adminAgentes.vistas,
   };
 
-  // Los TRANSVERSALES (los de `muestralo-api-utils`): se montan, no se reimplementan.
+  // Los TRANSVERSALES (los de `utils/`): se montan, no se reimplementan.
   for (const clave of o.transversales ?? []) {
     const def = TRANSVERSALES[clave];
     if (!def) {
@@ -266,7 +266,7 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
 }
 
 /**
- * LA VISTA DEL AGENTE ADMINISTRADOR (componente de `muestralo-api-utils`): `GET /views/admin-agentes?app=<app>` y su EP
+ * LA VISTA DEL AGENTE ADMINISTRADOR (componente de `utils/`): `GET /views/admin-agentes?app=<app>` y su EP
  * `GET /api/admin.json?app=<app>`, los dos con la política «root global O admn_main en esa app».
  *
  * La FUENTE de los datos es el monitor de la cola (`dsh-agentes/herramientas/monitor.mjs`, `/admin.json`), por HTTP:

@@ -1,6 +1,6 @@
 #!/usr/bin/env -S deno run -A
 /**
- * examples/otra-app-por-el-index.ts — EJEMPLO REAL: otra app usa SOLO el index.
+ * docs/999-Adjuntos/otra-app-por-el-index.ts — EJEMPLO REAL: otra app usa SOLO el index.
  *
  * Qué demuestra (y por qué existe):
  *
@@ -17,8 +17,8 @@
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import { autoincrement, listar, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
-import { construirApi, definiciones, validarArchivoApp } from "../src/index.ts";
-import type { ExtensionApp } from "../src/index.ts";
+import { construirApi, definiciones, validarArchivoApp } from "../../src/index.ts";
+import type { ExtensionApp } from "../../src/index.ts";
 
 /** La base de datos de la app de ejemplo (en memoria: el ejemplo no deja rastro). */
 const db = sqliteDatabase(":memory:");

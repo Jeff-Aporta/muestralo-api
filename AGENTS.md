@@ -182,6 +182,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [](agents/assistant-cli/storage/db/.md) — Aquí se guarda el **registro de todos los chats del sistema** (WhatsApp y Telegram), para poder verificar el contexto de
 - [](agents/assistant-cli/storage/files/recive/.md) — Aquí se organizan los archivos que los usuarios envían (imágenes, PDF, audios, videos y demás), en carpetas por
 - [](agents/assistant-cli/storage/files/to-send/.md) — Aquí van los archivos generales que el asistente **envía** a los usuarios: **menús y catálogos en PDF**, **guías y
+- [README](agents/salud/README.md) — Esta carpeta es el **semillero de los chequeos de salud** de esta API: el contexto `consistencia`
 - [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno), el verificador del pin de DER, el verificador de los errores de la app (solo lectura) y los bots de mensajería (los intermediarios).
 - [AGENTS](agents/scripts/mensajeria/AGENTS.md) — Los bots de mensajeria son un subproyecto: su estructura y sus rutas relativas no se tocan.
 - [README](agents/scripts/mensajeria/README.md) — Aquí viven los **bots de mensajería** del estudio: el de **WhatsApp** (`whatsapp/`) y el de **Telegram**
@@ -198,9 +199,18 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [020-Documentar-con-ISWC](docs/010-General/020-Documentar-con-ISWC.md) — Cómo se documenta en Muéstralo: el visor del kit ISWC con el pin quemado, el frontmatter de las hojas, los wikilinks, los embeds y el índice en JSON.
 - [030-Documentos-y-adjuntos](docs/010-General/030-Documentos-y-adjuntos.md) — La convención de carpetas de la documentación (NN-Nombre/ y 999-Adjuntos/), cómo se nombra una hoja y los pasos para añadir una hoja nueva.
 - [README](docs/README.md) — El índice de la documentación de muestralo-api: qué es, cómo se usa y dónde está cada cosa.
+- [README](utils/README.md) — La carpeta utils/ de la base muestralo-api: los plugins DER que usa más de una app y es igual en todas (el canal de WhatsApp, los clientes y la vista del agente administrador). Se consume por CDN desde el repo muestralo-api, con el SHA quemado.
+- [README](utils/plugins/README.md) — El contrato de un plugin DER transversal: qué es, cómo se declara, cómo se monta y qué no puede traer.
+- [README](utils/plugins/clientes/README.md) — Qué guarda y qué garantiza el plugin transversal de clientes: clientes, contactos y contextos por cliente.
+- [README](utils/plugins/vista-admin-agentes/README.md) — La vista protegida del agente administrador de una app y su endpoint de datos, con politica de roles global y por app, validacion Zod y rechazo de datos de otra app.
+- [README](utils/plugins/whatsapp/README.md) — El plugin DER que guarda lo que pasa por la Cloud API de Meta: apps, números, contactos, conversaciones, mensajes y eventos. Es transversal: lo monta cualquier API que hable con WhatsApp.
 
 ## Documentación
 
 - [README](README.md) — La base privada del backend de las apps de la familia Muéstralo: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión.
+
+## Excepciones
+
+- `utils/scripts/` no se mueve: utils/scripts/ no se mueve: es codigo del producto (el detector de tipado fuerte y sus schemas): lo invocan las tareas de deno.json (check:tipado) y su ruta es contrato con el gate. No son scripts de agentes.
 
 <!-- FIN ÍNDICE GENERADO POR migrar-agents.mjs -->
