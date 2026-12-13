@@ -99,6 +99,10 @@ El `tipo` dice de dónde viene el fallo:
 | `reportado` | Lo reportó una persona (el `POST /api/errores/reportar`) | Se confirma con quien lo reportó (el detalle está en `GET /api/error/{id}/detalle`) y se arregla o se explica por qué no. |
 | `test` | Lo registró una prueba | No es un fallo de la app: es una prueba que falla. Se mira la prueba, no el servidor. |
 
+**De dónde sale un `sistema`** (la fila dice `ruta`): un fallo ≥ 500 de un controller (`/api/...`), una tarea programada que
+falló (`app:rota`), el reloj del supervisor (`supervisor:revisar`: las tareas ya no corren) o una promesa o excepción sin
+capturar en el proceso. Todos son fallos del servidor: la causa raíz está en el código.
+
 ```bash
 curl -s http://127.0.0.1:8431/api/error/12/detalle -H "authorization: Bearer $TOKEN" | head -c 2000
 ```

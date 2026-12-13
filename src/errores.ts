@@ -8,7 +8,8 @@
  *    `onErrorRegistrando` del plugin de DER (ver `src/api.ts`). Cada fallo ≥ 500 deja su fila, con su `huella` y su
  *    contador de `repeticiones` (el mismo fallo no multiplica filas: se cuenta).
  * 2. **El fallo de una tarea programada**: el supervisor aísla el error (el API no se cae por una tarea), pero el
- *    fallo NO se pierde en silencio: queda en la tabla.
+ *    fallo NO se pierde en silencio: queda en la tabla. Y si falla el RELOJ del supervisor (no una tarea: es que las
+ *    tareas ya no corren), también queda en la tabla.
  * 3. **La promesa sin capturar y la excepción sin capturar** (en `main.ts`): el proceso no se cae, pero alguien tiene
  *    que enterarse. También quedan en la tabla.
  *

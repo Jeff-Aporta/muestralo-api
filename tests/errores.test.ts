@@ -25,7 +25,7 @@ import { validarArchivoApp } from "../src/config.ts";
 import type { ExtensionApp } from "../src/extension.ts";
 import { definiciones } from "../src/index.ts";
 import type { FilaBandeja } from "./schemas.ts";
-import { ZFilasBandeja, ZLogin } from "./schemas.ts";
+import { ZCfgErrores, ZFilasBandeja, ZLogin } from "./schemas.ts";
 
 /** La entidad de la app de prueba: su controller falla al listar (un 500 de verdad). */
 const CosaSchema = defineSchema({
@@ -185,6 +185,10 @@ Deno.test("la tabla NO invoca a nadie: en esta app no hay triggers ni lanzadores
   assert(!/dshTrigger|triggers:|dsh-trigger/.test(fuente), "la app monta un trigger de agentes");
   const plugins = await Deno.readTextFile(new URL("../src/plugins.ts", import.meta.url));
   assert(!/dshTrigger|triggers:|dsh-trigger/.test(plugins), "la app declara triggers de agentes");
+
+  // Y EN VIVO: el plugin de errores montado NO tiene triggers (el de DER solo dispara si la app los declara).
+  const cfg = ZCfgErrores.parse(api.plugins.errores.cfg);
+  assertEquals((cfg.triggers ?? []).length, 0, "el plugin de errores tiene triggers: la tabla invocaría a alguien");
 });
 
 Deno.test("limpieza: la carpeta temporal de la prueba se borra", async () => {

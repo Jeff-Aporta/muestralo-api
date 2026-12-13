@@ -63,6 +63,14 @@ export type FilaBandeja = z.infer<typeof ZFilaBandeja>;
 /** Zod de las filas de la bandeja de errores. */
 export const ZFilasBandeja = z.array(ZFilaBandeja);
 
+/**
+ * Zod de la configuración del plugin de errores ya montado (lo que se mira: que NO traiga triggers, porque la
+ * tabla es un buzón y no un botón).
+ */
+export const ZCfgErrores = z.looseObject({
+  triggers: z.array(z.unknown()).optional(),
+});
+
 /** Zod de una capacidad tal y como la devuelve el verificador de autonomía. */
 export const ZCapacidadAutonomia = z.looseObject({
   id: z.string(),

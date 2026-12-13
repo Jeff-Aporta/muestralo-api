@@ -107,6 +107,7 @@ export class Supervisor {
   readonly #ahora: () => number;
   readonly #intervaloMs: number;
   readonly #alTerminar?: (tarea: Tarea, ok: boolean, error: string | null) => void;
+  readonly #alFallar?: (error: unknown) => void;
   #timer: ReturnType<typeof setInterval> | null = null;
   #minuto: string | null = null;
 
@@ -114,6 +115,7 @@ export class Supervisor {
     this.#ahora = o.ahora ?? (() => Date.now());
     this.#intervaloMs = o.intervaloMs ?? INTERVALO_SUPERVISOR_MS;
     this.#alTerminar = o.alTerminar;
+    this.#alFallar = o.alFallar;
     for (const tarea of o.tareas) {
       if (this.#tareas.has(tarea.nombre)) throw new Error(`La tarea «${tarea.nombre}» está repetida.`);
       validarCron(tarea.cron);
@@ -174,7 +176,9 @@ export class Supervisor {
     if (this.#timer !== null) return;
     this.#timer = setInterval(() => {
       void this.revisar().catch((e) => {
+        // El RELOJ falló (no es el fallo de una tarea): sin él, las tareas ya no corren. No se pierde en silencio.
         console.error("[muestralo-api] el supervisor falló:", e instanceof Error ? e.message : String(e));
+        this.#alFallar?.(e);
       });
     }, this.#intervaloMs);
     soltarTimer(this.#timer);
