@@ -105,7 +105,7 @@ export function parsearDsh(salida: string): { sesionId: string | null; texto: st
 /**
  * Las variables `CLAVE=valor` de un fichero de entorno (comillas opcionales; vacío si no existe).
  *
- * EL PARSER ES EL DEL MÓDULO COMPARTIDO (`deno-utils/ia-gratis`, vendorizado con su pin): aquí solo queda
+ * EL PARSER ES EL DEL MÓDULO COMPARTIDO (`deno-utils/ia-gratis`, consumido por CDN con su pin): aquí solo queda
  * lo que es del nodo (qué fichero se lee). La regla del bot (una variable sin valor no cuenta) está en
  * `src/entorno.ts`.
  */

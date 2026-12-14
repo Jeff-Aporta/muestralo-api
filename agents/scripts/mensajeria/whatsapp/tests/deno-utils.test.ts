@@ -4,7 +4,8 @@
  *   implementación para todo el ecosistema): con `export`, con comillas, y los valores vacíos NO cuentan;
  * - la CONFIG la sigue poniendo el nodo: el espejo local (`WA_ENV_FILE`) es el valor por defecto de lo que
  *   falte en el entorno real, y el entorno real manda sobre el espejo;
- * - el PIN (repo + SHA) queda declarado: los módulos vendorizados son los del commit pineado.
+ * - el PIN (repo + SHA) queda declarado: los módulos compartidos se consumen por CDN con el commit pineado
+ *   (alias `@jeff-aporta/deno-utils/` del `deno.json`) y el repo NO guarda copias en `vendor/`.
  */
 import { assert } from "@std/assert";
 import { assertEquals } from "@std/assert";
@@ -47,13 +48,18 @@ Deno.test("entorno: la config la pone el nodo (el espejo local es el valor por d
   }
 });
 
-Deno.test("deno-utils: el pin queda declarado (repo, SHA de 40 caracteres y los módulos vendorizados)", async () => {
-  const manifiesto = await Deno.readTextFile(new URL("../vendor/deno-utils/vendor.json", import.meta.url));
-  const pin = JSON.parse(manifiesto) as { repo?: string; sha?: string; modulos?: string[] };
-  assertEquals(pin.repo, "Jeff-Aporta/deno-utils");
-  assert(/^[0-9a-f]{40}$/.test(String(pin.sha)), "el pin es un SHA de 40 caracteres");
-  // Los dos módulos que usa el bot: el parser del entorno (`ia-gratis`) y el reintento (`reintentos`).
-  for (const modulo of ["ia-gratis", "reintentos"]) {
-    assert((pin.modulos ?? []).includes(modulo), `el módulo \`${modulo}\` está vendorizado con su pin`);
+Deno.test("deno-utils: el pin queda declarado (CDN con repo, SHA de 40 caracteres) y no hay copias en `vendor/`", async () => {
+  const crudo = await Deno.readTextFile(new URL("../deno.json", import.meta.url));
+  const conf = JSON.parse(crudo) as { imports?: Record<string, string> };
+  const alias = conf.imports?.["@jeff-aporta/deno-utils/"] ?? "";
+  const pin = alias.match(/^https:\/\/cdn\.jsdelivr\.net\/gh\/Jeff-Aporta\/deno-utils@([0-9a-f]{40})\/$/);
+  assert(pin !== null, `el módulo compartido se consume por CDN con pin por SHA: ${alias}`);
+  // No hay carpeta `vendor/`: el módulo se consume por CDN (una sola implementación, no una copia por bot).
+  let hayVendor = true;
+  try {
+    await Deno.stat(new URL("../vendor/", import.meta.url));
+  } catch {
+    hayVendor = false;
   }
+  assertEquals(hayVendor, false, "este repo no guarda copias del módulo compartido");
 });

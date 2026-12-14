@@ -26,7 +26,7 @@ El servicio del VPS es `whatsapp-bot.service` (drop-in `80-agentes.conf`).
 | `tests/` | Las pruebas del bot (sin red y sin cuota) |
 | `scripts/` | Las tareas: `enviar.ts` (por el bus), `migrar-bus.ts`, `errores.ts`, `ramas.ts`, `ensayo.ts` |
 | `infra/` | Las plantillas de las unidades systemd (incluido el drop-in `80-agentes.conf`, el que ancla el bot a este repo) y del lanzador del agente público |
-| `vendor/` | El módulo compartido por pin (`deno-utils`: voz y reintentos) |
+| `vendor/` | No hay carpeta `vendor/`: el módulo compartido (`deno-utils`: voz y reintentos) se consume por CDN con pin por SHA (alias `@jeff-aporta/deno-utils/` del `deno.json`) |
 
 ## Lo que NO está aquí
 

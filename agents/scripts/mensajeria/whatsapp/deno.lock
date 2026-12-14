@@ -78,6 +78,10 @@
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@55a05712abacff0cf8d2a31f276d20544711ef9a/src/03-plugins/dat-url/schemas.ts": "63c6f55a94c82de36ddc745daea06af0b2037e312016e9e85d511030d8ee7641",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@55a05712abacff0cf8d2a31f276d20544711ef9a/src/03-plugins/dat-url/server.ts": "639e5fc4adf3a311a03e9e72e9f02bbbf447527cff26e40cc5185c0f767faa42",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@55a05712abacff0cf8d2a31f276d20544711ef9a/src/03-plugins/id-identity/schemas.ts": "1c455765231ad01008b3a763a3c9bf91bfb1ca167f1dce5614aee2c16eee0c7e",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@58ed5eeb3592c92f2798fd8b5402163fd5c0a44b/ia-gratis/estado.mjs": "3ac519352c51f4b77b3cb5bcff4e78a26e4bfba4e9f4b88cabf4062db10c0ae9",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@58ed5eeb3592c92f2798fd8b5402163fd5c0a44b/ia-gratis/llaves.mjs": "b0ef38c637fcf22f829b105a293666670c9fc2b07cb0e69e60cd62616324de59",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@58ed5eeb3592c92f2798fd8b5402163fd5c0a44b/ia-gratis/mod.mjs": "eb97a2f5df71870eafe227fb9ad09ea438cc4321e79008a677bd686ca3b148c2",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@58ed5eeb3592c92f2798fd8b5402163fd5c0a44b/reintentos/reintentar.mjs": "d21af5b6069c311ce7f6d5f2f0b138151ef6e116fcf56c2c9d15812c962a8b0f",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/components/diagrams/schemas/diagram-types.schemas.ts": "38e21f341f0e856b27c1ed9696fef072753ffd2b110963ce3cbb37be7ba25229",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/lib/obj.ts": "78066151a12c053c7419d085c1cda22333b5534d8c6e3a423361c040b6d549e9",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/schemas.ts": "d2537fe6089c7eec5af83af6f31efa0d4559287b5ed93e43fe21fde6f40f6f2c"

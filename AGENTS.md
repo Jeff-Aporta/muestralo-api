@@ -110,6 +110,10 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 `deno.json` fija el SHA de DER y el del kit `iswc`. **Nunca** `@main`, nunca una etiqueta: un SHA es una decisión, no un
 efecto secundario. Al subir de SHA se cambian los dos a la vez y se vuelve a pasar el gate.
 
+Lo mismo vale para el **módulo compartido `deno-utils`** (`ia-gratis`, `reintentos`): los bots lo consumen por CDN con
+pin por SHA, con el alias `@jeff-aporta/deno-utils/` en el `deno.json` de cada bot. **Este repo no guarda copias**
+(no hay carpetas `vendor/`): una sola implementación para todo el ecosistema.
+
 Cada **raíz** (la carpeta de una app) lleva su propio `deno.json`: el bot monta la raíz sola y usa su config para
 saber con qué runtime correr sus herramientas (si hay `deno.json`, Deno). Por eso el SHA aparece en más de un
 fichero: el gate `deno task pin:der` comprueba que **todos** los `deno.json` del repo declaren un SHA de 40 hex y que

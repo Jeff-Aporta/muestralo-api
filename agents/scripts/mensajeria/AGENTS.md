@@ -8,8 +8,8 @@ aliases: [AGENTS mensajeria, bots]
 # AGENTS.md — Los bots de mensajería (subproyecto)
 
 > **ESTA CARPETA ES UN SUBPROYECTO**: `agents/scripts/mensajeria/` es el código de los bots de WhatsApp y Telegram,
-> con su **propia estructura** (su `deno.json`, su `deno.lock`, su `src/`, sus `tests/`, sus `scripts/`, su `config/`,
-> su `vendor/`) y sus **rutas relativas** (por ejemplo, `scripts/enviar.ts` es el emisor **de este bot**, no el de la
+> con su **propia estructura** (su `deno.json`, su `deno.lock`, su `src/`, sus `tests/`, sus `scripts/`, su `config/`)
+> y sus **rutas relativas** (por ejemplo, `scripts/enviar.ts` es el emisor **de este bot**, no el de la
 > base).
 >
 > **NO se reescriben sus enlaces**: la herramienta que indexa `agents/` (`migrar-agents.mjs`) respeta este fichero y no

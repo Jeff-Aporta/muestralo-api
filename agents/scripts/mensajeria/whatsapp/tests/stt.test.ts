@@ -4,7 +4,7 @@
  *   Groq con el modelo de Whisper y con una llave; si una llave falla, prueba con la siguiente;
  * - la transcripción se GUARDA en el historial del chat y el modelo la lee (el prompt lleva el texto);
  * - si el STT falla, el bot pide el mensaje POR TEXTO (nunca se queda mudo);
- * - la copia vendorizada es la del pin declarado en `vendor/deno-utils/vendor.json` (mismo SHA).
+ * - el módulo compartido se consume por CDN con el pin declarado en el `deno.json` del bot (mismo SHA).
  *
  * El audio de prueba es REAL (`tests/fixtures/nota-prueba.ogg`: una nota de voz de 4 s, hecha con el TTS
  * local Kokoro del VPS y convertida con ffmpeg a ogg/opus, que es lo que manda WhatsApp). Ver `agents/runbooks/stt.md`.
@@ -191,10 +191,12 @@ Deno.test("stt: si el STT falla, el bot pide el mensaje por texto (no se queda m
   await db.destroy();
 });
 
-Deno.test("stt: la copia vendorizada es la del pin declarado (mismo repo y mismo SHA)", async () => {
-  const manifiesto = await Deno.readTextFile(new URL("../vendor/deno-utils/vendor.json", import.meta.url));
-  const pin = JSON.parse(manifiesto) as { repo?: string; sha?: string; modulos?: string[] };
-  assertEquals(pin.repo, "Jeff-Aporta/deno-utils");
-  assert((pin.modulos ?? []).includes("ia-gratis"), "el módulo `ia-gratis` está vendorizado con su pin");
-  assert(/^[0-9a-f]{40}$/.test(String(pin.sha)), "el pin es un SHA de 40 caracteres");
+Deno.test("stt: el módulo compartido se consume por CDN con el pin declarado (repo y SHA de 40 caracteres)", async () => {
+  const crudo = await Deno.readTextFile(new URL("../deno.json", import.meta.url));
+  const conf = JSON.parse(crudo) as { imports?: Record<string, string> };
+  const alias = conf.imports?.["@jeff-aporta/deno-utils/"] ?? "";
+  assert(
+    /^https:\/\/cdn\.jsdelivr\.net\/gh\/Jeff-Aporta\/deno-utils@[0-9a-f]{40}\/$/.test(alias),
+    `el módulo \`ia-gratis\` se consume por CDN con su pin: ${alias}`,
+  );
 });

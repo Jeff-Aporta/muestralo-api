@@ -2,17 +2,15 @@
  * EL STT DEL BOT: la nota de voz (el audio que manda el cliente) se transcribe con el MÓDULO COMPARTIDO
  * `ia-gratis` del repo público `Jeff-Aporta/deno-utils` y el bot contesta con lo que oyó.
  *
- * POR QUÉ VENDORIZADO (y no importado por CDN): el módulo es el MISMO que usan el bot de Telegram y el resto
- * del ecosistema (una sola implementación, no una por bot). Aquí va la copia con el pin declarado en
- * `vendor/deno-utils/vendor.json` (repo + SHA), para que el bot no dependa de la red en tiempo de ejecución y
- * el pin quede auditado. Se actualiza con el runbook `agents/runbooks/stt.md` (y el de deno-utils
- * `runbooks/stt-consumidores.md`).
+ * POR QUÉ POR CDN (y no una copia en `vendor/`): el módulo es el MISMO que usan el bot de Telegram y el resto
+ * del ecosistema (una sola implementación, no una por bot). Se consume por CDN con el pin por SHA declarado en
+ * el alias `@jeff-aporta/deno-utils/` del `deno.json` de este bot, así que este repo no guarda copias.
  *
  * LAS LLAVES (las 3 de Groq): el módulo las busca solo — en el ENTORNO (`GROQ_API_KEYS`) y en los FICHEROS que
  * le pase el consumidor (`archivos`: aquí, el fichero de claves del dsh, `WA_DSH_ENV`, el mismo de donde el
  * bot saca las llaves del modelo). Sin llaves, el STT falla y el bot pide el mensaje por texto (nunca se calla).
  */
-import { estadoEnMemoria, transcribirGratis } from "../vendor/deno-utils/ia-gratis/mod.mjs";
+import { estadoEnMemoria, transcribirGratis } from "@jeff-aporta/deno-utils/ia-gratis/mod.mjs";
 import type { Config } from "./schemas.ts";
 
 /** Lo que devuelve el STT (el módulo compartido). */

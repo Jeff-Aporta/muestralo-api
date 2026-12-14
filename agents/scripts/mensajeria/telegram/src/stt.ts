@@ -1,17 +1,17 @@
 /**
  * EL STT DEL BOT DE TELEGRAM: la nota de voz se transcribe con el MÓDULO COMPARTIDO `ia-gratis` del repo
  * público `Jeff-Aporta/deno-utils` — **la misma función que usa el bot de WhatsApp** (y el mismo pin por
- * SHA, declarado en `vendor/deno-utils/vendor.json`).
+ * SHA, declarado en el alias `@jeff-aporta/deno-utils/` del `deno.json` de este bot).
  *
- * POR QUÉ VENDORIZADO (y no importado por CDN): el bot no debe depender de la red en tiempo de ejecución y el
- * pin tiene que quedar auditado (repo + SHA). Se actualiza con el script de `deno-utils`
- * (el runbook `agents/runbooks/stt.md` del perfil).
+ * POR QUÉ POR CDN (y no una copia en `vendor/`): el módulo se consume por CDN con el pin por SHA
+ * (`https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@<sha40>/`), así que hay UNA sola implementación
+ * para todo el ecosistema y este repo no guarda copias. El pin queda auditado en el `deno.json` (repo + SHA).
  *
  * LAS LLAVES (las 3 de Groq): el módulo las busca solo — en el ENTORNO (`GROQ_API_KEYS`) y en los FICHEROS
  * que le pase el consumidor (`archivos`: aquí, los que declara `IA_GRATIS_ARCHIVOS`). Sin llaves, el STT
  * falla y el bot pide el mensaje por texto (nunca se calla).
  */
-import { estadoEnMemoria, transcribirGratis } from "../vendor/deno-utils/ia-gratis/mod.mjs";
+import { estadoEnMemoria, transcribirGratis } from "@jeff-aporta/deno-utils/ia-gratis/mod.mjs";
 
 /**
  * EL TEXTO QUE SE MANDA CUANDO LA NOTA DE VOZ NO SE PUEDE TRANSCRIBIR.

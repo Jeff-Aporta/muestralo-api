@@ -9,11 +9,12 @@
  *   proceso sigue.
  * Además, un intervalo mínimo entre envíos por número (`WA_MS_ENTRE_ENVIOS`) para no pegarle al límite de Meta.
  *
- * LA ESPERA LA PONE EL MÓDULO COMPARTIDO (`reintentar()` de `deno-utils/reintentos`, vendorizado con su pin en
- * `vendor/deno-utils/vendor.json`): espera creciente con azar y `Retry-After` respetado. AQUÍ queda la REGLA DEL
+ * LA ESPERA LA PONE EL MÓDULO COMPARTIDO (`reintentar()` de `deno-utils/reintentos`, consumido por CDN con su pin
+ * en el alias `@jeff-aporta/deno-utils/` del `deno.json` de este bot): espera creciente con azar y `Retry-After`
+ * respetado. AQUÍ queda la REGLA DEL
  * BOT: qué errores se reintentan y qué espera mínima se le pide a Meta (el throttling `131056`).
  */
-import { reintentar } from "../vendor/deno-utils/reintentos/reintentar.mjs";
+import { reintentar } from "@jeff-aporta/deno-utils/reintentos/reintentar.mjs";
 import { esBsuid } from "./bsuid.ts";
 import type { Decision } from "./schemas.ts";
 import type { Envio } from "./schemas.ts";

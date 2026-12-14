@@ -8,7 +8,7 @@
  *   bot de WhatsApp);
  * - la respuesta se genera con el TEXTO TRANSCRITO;
  * - si el STT falla, el bot pide el mensaje POR TEXTO (nunca se queda mudo);
- * - la copia vendorizada es la del pin declarado (mismo repo y mismo SHA).
+ * - el módulo compartido se consume por CDN con el pin declarado en el `deno.json` del bot (mismo repo y mismo SHA).
  */
 import { assert, assertEquals } from "@std/assert";
 import { crearMotor } from "../src/bot.ts";
@@ -201,12 +201,12 @@ Deno.test("stt: el audio real (una nota de voz) se manda a Groq entero, con su n
   assertEquals(f.llamadas[0]?.modelo, "whisper-large-v3-turbo");
 });
 
-Deno.test("stt: la copia vendorizada es la del pin declarado (mismo repo y mismo SHA)", async () => {
-  const manifiesto = await Deno.readTextFile(new URL("../vendor/deno-utils/vendor.json", import.meta.url));
-  const pin = JSON.parse(manifiesto) as { repo?: string; sha?: string; modulos?: string[]; modulo?: string };
-  assertEquals(pin.repo, "Jeff-Aporta/deno-utils");
-  // El manifiesto del script de vendorización de `deno-utils` lista los módulos en `modulos`.
-  const modulos = pin.modulos ?? (pin.modulo ? [pin.modulo] : []);
-  assert(modulos.includes("ia-gratis"), "el módulo `ia-gratis` está vendorizado con su pin");
-  assert(/^[0-9a-f]{40}$/.test(String(pin.sha)), "el pin es un SHA de 40 caracteres");
+Deno.test("stt: el módulo compartido se consume por CDN con el pin declarado (mismo repo y mismo SHA)", async () => {
+  const crudo = await Deno.readTextFile(new URL("../deno.json", import.meta.url));
+  const conf = JSON.parse(crudo) as { imports?: Record<string, string> };
+  const alias = conf.imports?.["@jeff-aporta/deno-utils/"] ?? "";
+  assert(
+    /^https:\/\/cdn\.jsdelivr\.net\/gh\/Jeff-Aporta\/deno-utils@[0-9a-f]{40}\/$/.test(alias),
+    `el módulo \`ia-gratis\` se consume por CDN con su pin: ${alias}`,
+  );
 });
