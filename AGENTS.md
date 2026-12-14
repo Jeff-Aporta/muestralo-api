@@ -104,11 +104,16 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 | [`agents/runbooks/catalogo-de-la-raiz.md`](agents/runbooks/catalogo-de-la-raiz.md) | El catálogo de la raíz: exportar, calentar, buscar y cotizar. |
 | [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md) | El turno del admin de una app: salud, bandeja de errores, handoff y dormir. |
 | [`agents/runbooks/anclar-bots-a-agents.md`](agents/runbooks/anclar-bots-a-agents.md) | Anclar los bots a `agents/` y desplegarlos: las unidades, los drop-ins y cómo volver atrás. |
+| [`agents/runbooks/public-controllers.md`](agents/runbooks/public-controllers.md) | Los controllers de cliente los sirve el API por un solo endpoint (`GET /api/public-controllers`): el manifiesto, el núcleo y un módulo ES por plugin y por las entidades de la app. |
 
 ## 4. El DER se consume por CDN con SHA fijo
 
 `deno.json` fija el SHA de DER y el del kit `iswc`. **Nunca** `@main`, nunca una etiqueta: un SHA es una decisión, no un
 efecto secundario. Al subir de SHA se cambian los dos a la vez y se vuelve a pasar el gate.
+
+El SHA de DER **tiene que traer `public-controllers`** (el plugin que sirve los controllers de cliente por
+`GET /api/public-controllers`): se comprueba en el repo de DER con `git log -- src/02-controllers/public-controllers`.
+El núcleo de ese plugin NO se versiona aquí: se baja del pin por HTTP (ver `src/public-controllers.ts`).
 
 Lo mismo vale para el **módulo compartido `deno-utils`** (`ia-gratis`, `reintentos`): los bots lo consumen por CDN con
 pin por SHA, con el alias `@jeff-aporta/deno-utils/` en el `deno.json` de cada bot. **Este repo no guarda copias**
@@ -156,6 +161,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [crear-pedido](agents/runbooks/crear-pedido.md) — Crear un pedido a partir de lo que el cliente confirmó, por los controllers de DER, con la herramienta insert.
 - [herramientas-der](agents/runbooks/herramientas-der.md) — Las herramientas de los agentes (get, insert, update) sobre los controllers de DER de una app: qué hacen, cómo se llaman, cómo se restringen por canal y qué devuelven.
 - [modificar-cita](agents/runbooks/modificar-cita.md) — Modificar la solicitud o el horario de una cita existente por los controllers de DER, con las herramientas get y update.
+- [public-controllers](agents/runbooks/public-controllers.md) — Los controllers de cliente los sirve el API por un solo endpoint (`GET /api/public-controllers`): el manifiesto, el nucleo y un modulo ES por plugin y por las entidades de la app. Como se comprueba, como lo consume un front (sin vendor de DER) y que se rompe si algo falla.
 - [raiz-de-app-para-el-bot](agents/runbooks/raiz-de-app-para-el-bot.md) — Montar, refrescar y desplegar la raiz de una app (la carpeta que el bot de WhatsApp monta en solo lectura): actualizar el catalogo desde la API, precalentar los vectores, apuntar la tabla de raices al sitio nuevo, instalar la copia de solo lectura y comprobar que el bot responde.
 - [repos-al-dia](agents/runbooks/repos-al-dia.md) — Poner al día los repos de la app (la base y luego la app) con el script determinista repos-al-dia: fetch, pull --rebase --autostash y push, sin tocar nunca un working tree con cambios sin commitear y sin resolver conflictos a lo bruto.
 

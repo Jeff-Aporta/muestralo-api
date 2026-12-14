@@ -33,6 +33,7 @@ import type { ContextoApp } from "./extension.ts";
 import { normalizarExtension } from "./extension.ts";
 import type { PluginsMontados } from "./plugins.ts";
 import { armarPlugins, rutaAdminDe, sembrarRootInicial } from "./plugins.ts";
+import { crearPluginPublicControllers } from "./public-controllers.ts";
 import { Monitor, Supervisor } from "./servicio.ts";
 import type { Api, CatalogoDer, OpcionesApi, OpcionesRutas, RutasRoot, Tarea } from "./schemas.ts";
 import { ZPluginConTareas, ZPluginConVerify, ZTareas } from "./schemas.ts";
@@ -159,11 +160,15 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
    */
   const registrarError = onErrorDelPlugin(plugins.errores, o.config.prefijo);
 
+  // EL ENDPOINT ÚNICO DE LOS CONTROLLERS DE CLIENTE (`GET /api/public-controllers`): lo monta la base siempre, para
+  // que un front pueda consumir los controllers de DER desde el API (sin traerse su copia). Ver `src/public-controllers.ts`.
+  const publico = crearPluginPublicControllers(db);
+
   const router = createRouter(controllers, {
     basePath: "/api",
     cors: { origin: "*", headers: "content-type, authorization, accept" },
     exposeErrors: false,
-    plugins: Object.values(plugins),
+    plugins: [...Object.values(plugins), publico],
     routes: [
       ...rutasGenericas({
         config: o.config,

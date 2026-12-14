@@ -186,7 +186,34 @@ vigila, y tiene dos formas: por el controller del servidor (`GET /api/errores/co
 solo lectura ([`agents/scripts/verificar-errores.ts`](agents/scripts/verificar-errores.ts)). El turno de quien la
 consulta está en [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md).
 
-## 5. El worker
+## 5. Los controllers de cliente: un solo endpoint
+
+El API sirve por **un único endpoint** los controllers de cliente de DER, para que **ningún front tenga que traerse su
+propia copia** (vendor) del lado cliente de DER: los carga desde el API.
+
+| Ruta                                        | Qué es                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------- |
+| `GET /api/public-controllers`               | el **manifiesto**: el contrato del API, el núcleo y los módulos.     |
+| `GET /api/public-controllers/core.<hash>.js`  | el **núcleo**: el lado cliente de DER + zod (UNA sola copia).        |
+| `GET /api/public-controllers/<modulo>.<hash>.js` | un **módulo ESM** por plugin montado y por las entidades de la app. |
+
+- Todo es **público** (como `GET /api/contratos`): el front carga los módulos antes de tener sesión.
+- El **hash va en el nombre**: la URL ES la versión (los módulos se cachean para siempre; el manifiesto se revalida).
+- Un módulo se importa por su URL: `const { crear } = await import(`${api}/${modulo.url}`)`, y `crear({ baseUrl, token })`
+  devuelve lo mismo que `createClient` con el JSON del plugin.
+- El módulo de las entidades propias de la app se llama **`app`** (el mismo nombre que su sistema en el catálogo).
+
+**El núcleo no está versionado en este repo**: la base importa DER por CDN con un SHA fijo, así que el núcleo se baja
+de ese pin por HTTP (una vez, a memoria). Esta API es solo Deno (no hay Worker): **no hay artefacto**
+(`public-controllers.gen.json`); el runtime genera el manifiesto del estado montado y DER lo resuelve **una vez por
+router**, así que la primera petición paga la generación y las siguientes son un mapa ya hecho
+(`x-der-origen: generado`). Si el `deno.json` sube de pin, el núcleo sube con él: no hay dos copias que puedan
+desincronizarse. Todo el montaje está en [`src/public-controllers.ts`](src/public-controllers.ts).
+
+Hoja de DER: [Public-controllers](https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@253f230e3e0a6a7d10f23698ed87362d2717ffbf/docs/050-Plugins/270-Public-controllers.md) ·
+runbook: [`agents/runbooks/public-controllers.md`](agents/runbooks/public-controllers.md).
+
+## 6. El worker
 
 - Corre las tareas de la base (`salud:latido`, `archivos:purgar-vencidos`, la purga de errores atendidos) y las que
   registre la app.
@@ -196,7 +223,7 @@ consulta está en [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/adm
 
 El detalle está en [`agents/specs/worker.md`](agents/specs/worker.md).
 
-## 6. Comandos
+## 7. Comandos
 
 ```bash
 deno task check     # comprueba los tipos de todo (main, mod, src, tests, utils, adjuntos, raíces)
@@ -235,7 +262,7 @@ deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/s
 - **La creación no toca GitHub**: publicar los repos y empujar es otro paso (la luz verde).
 - Los repos que se crean no se borran: lo que se descarta, se aparta.
 
-## 7. Despliegue (VPS)
+## 8. Despliegue (VPS)
 
 El servicio se instala con un **script de CDN**: no hace falta clonar nada y no hay scripts de shell que se puedan
 desincronizar.
@@ -257,7 +284,7 @@ deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/s
   servicio: el corte de los servicios en producción lo hace el orquestador, no este repo.
 - El servicio tiene `Restart=always`: si el proceso **muere**, el sistema lo vuelve a levantar a los 5 segundos.
 
-## 8. Secretos y datos
+## 9. Secretos y datos
 
 | Qué               | Dónde                                                                                                                                          |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -267,7 +294,7 @@ deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/s
 
 Nunca se escriben secretos en un `.md`, ni en el código, ni en el log: el log dice **que** falta, no su valor.
 
-## 9. Mapa del repo
+## 10. Mapa del repo
 
 ```
 muestralo-api/
@@ -281,6 +308,7 @@ muestralo-api/
     config.ts          la configuración: el archivo de app, el entorno, los secretos, root/ y su carga
     extension.ts       el punto de extensión de la app
     plugins.ts         el init: los plugins genéricos, los transversales y el de la propia app
+    public-controllers.ts  el endpoint único de los controllers de cliente (el manifiesto, el núcleo y los módulos)
     servicio.ts        el servicio: la salud, las tareas y el latido
   utils/               los plugins DER TRANSVERSALES (los que usa más de una app): whatsapp, clientes, admin
     plugins/           un plugin transversal por carpeta (index.ts, schemas.ts, server.ts y su README)
@@ -316,7 +344,7 @@ Un plugin declara **su definición (tipos + JSON) y sus controllers** en un solo
 `der/src/03-plugins/com-mensajes/index.ts`. En esta base, el que se arma es `src/plugins.ts` (los plugins genéricos
 que monta en cualquier app); el de una app concreta va en su API privada.
 
-## 10. El material de los agentes
+## 11. El material de los agentes
 
 Todo lo que un agente necesita para **administrar esta API** y para **atender lo que llega por WhatsApp** vive en
 [`agents/`](agents/):
@@ -338,6 +366,6 @@ agente, sus datos y las herramientas que le dejan consultar precios y productos.
 **procedimientos** ([`agents/runbooks/raiz-de-app-para-el-bot.md`](agents/runbooks/raiz-de-app-para-el-bot.md) ·
 [`agents/runbooks/catalogo-de-la-raiz.md`](agents/runbooks/catalogo-de-la-raiz.md)).
 
-## 11. Licencia
+## 12. Licencia
 
 MIT. Ver [`LICENSE`](LICENSE).
