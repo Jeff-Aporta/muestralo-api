@@ -211,9 +211,9 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
     env,
   });
 
-  // LA BANDEJA (sin botón): el plugin de errores de DER trae un disparador que lanza el comando de agentes cuando
-  // se acumulan N errores, pero SOLO corre si la app lo declara. Esta app NO lo declara: la tabla es un buzón, no un
-  // botón. Nadie se despierta por un error (quien vigila la consulta).
+  // LA BANDEJA (sin botón): el plugin de errores de DER NO agrupa ni programa (la atención de los reportes la llevan
+  // los disparadores genéricos de DER, que esta app no declara). La tabla es un buzón, no un botón: nadie se despierta
+  // por un error (quien vigila la consulta).
   const errores = createServer(erroresServer, {
     db: o.db,
     cfg: { secret: secreto },
