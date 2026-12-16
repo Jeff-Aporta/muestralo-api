@@ -13,7 +13,7 @@
   },
   "imports": {
     "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@3c955e463a072aa691bb4370c78681b742cf450c/",
-    "@jeff-aporta/deno-utils/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@58ed5eeb3592c92f2798fd8b5402163fd5c0a44b/",
+    "@jeff-aporta/deno-utils/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@0aa2aa163af4a66aac9769a592bd9a6e7ae2cb8f/",
     "zod": "npm:zod@4.6.7",
     "kysely": "npm:kysely@0.28.17",
     "@Jeff-Aporta/wc-base/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/",
