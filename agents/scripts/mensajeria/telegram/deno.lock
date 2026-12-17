@@ -84,6 +84,12 @@
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@58ed5eeb3592c92f2798fd8b5402163fd5c0a44b/ia-gratis/estado.mjs": "3ac519352c51f4b77b3cb5bcff4e78a26e4bfba4e9f4b88cabf4062db10c0ae9",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@58ed5eeb3592c92f2798fd8b5402163fd5c0a44b/ia-gratis/llaves.mjs": "b0ef38c637fcf22f829b105a293666670c9fc2b07cb0e69e60cd62616324de59",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@58ed5eeb3592c92f2798fd8b5402163fd5c0a44b/ia-gratis/mod.mjs": "eb97a2f5df71870eafe227fb9ad09ea438cc4321e79008a677bd686ca3b148c2",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@d1f8990f204f9f07b6c705803dfac17bf5dbc17c/free-ai/cli.mjs": "56965cc7201ff8e6992dd1855cf2433bb5ac1f8a30a0b6e70ed893d573e58c6d",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@d1f8990f204f9f07b6c705803dfac17bf5dbc17c/free-ai/keys.mjs": "80a453acbc30b43a3e7ef74d15fa6ded153a29c746e777e8637c0b700c4e00bf",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@d1f8990f204f9f07b6c705803dfac17bf5dbc17c/free-ai/mod.mjs": "a7dc1e9bde2303fd92114db61251459a937f1e9b4a3afda2e460a8249345b517",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@d1f8990f204f9f07b6c705803dfac17bf5dbc17c/free-ai/state.mjs": "2b7917ff31551f032f7691bf1131d43e054969a4b76d0c837ef6bf9469cee733",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@d1f8990f204f9f07b6c705803dfac17bf5dbc17c/ia-gratis/cli.mjs": "0f0418f0271d0f2f1e0066f66a90f49e5a07436cf45d1f2bcf20ebfcd85e8bca",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@d1f8990f204f9f07b6c705803dfac17bf5dbc17c/ia-gratis/mod.mjs": "a6d6472d911d3ec9447f2ec9921bfd9576a53f7a9dee27fca2fbf597b4294d93",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/components/diagrams/schemas/diagram-types.schemas.ts": "38e21f341f0e856b27c1ed9696fef072753ffd2b110963ce3cbb37be7ba25229",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/lib/obj.ts": "78066151a12c053c7419d085c1cda22333b5534d8c6e3a423361c040b6d549e9",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/schemas.ts": "d2537fe6089c7eec5af83af6f31efa0d4559287b5ed93e43fe21fde6f40f6f2c"
