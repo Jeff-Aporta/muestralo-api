@@ -45,8 +45,8 @@
        lista de tags que el visor usa: el loader precarga SOLO esos y deja el resto del plugin perezoso. -->
   <script type="application/json" data-iswc-plugin>
     [
-      {"usuario":"Jeff-Aporta","repo":"iswc-ui-kit","sha":"75fdf0aee19297704f37110c18ffd58576b47aff","tipo":"componentes","tags":["iswc-button","iswc-drawer","iswc-split-panel","iswc-copy-button","iswc-code","iswc-theme-toggle","iswc-palette-selector","iswc-prefs-clear","iswc-input"]},
-      {"usuario":"Jeff-Aporta","repo":"iswc-docs-kit","sha":"9eea300f376426fd49603d17a2fa734649963543","tipo":"componentes","tags":["docs-book","docs-layout"]}
+      {"usuario":"Jeff-Aporta","repo":"iswc-ui-kit","sha":"603d9a1406fbf22a6df970cb9dad21fe4a222a33","tipo":"componentes","tags":["iswc-button","iswc-drawer","iswc-split-panel","iswc-copy-button","iswc-code","iswc-theme-toggle","iswc-palette-selector","iswc-prefs-clear","iswc-input"]},
+      {"usuario":"Jeff-Aporta","repo":"iswc-docs-kit","sha":"ce606ba20b4643c4588d975eb1a897d9be8aec9b","tipo":"componentes","tags":["docs-book","docs-layout"]}
     ]
   </script>
 
@@ -54,7 +54,7 @@
     // Arranque mínimo del kit: el loader (trae is-base.min.css y las paletas), los plugins declarados
     // arriba y el autoloader, que define cada tag del kit o de sus plugins en cuanto aparece en la
     // página. Sin listas de tags y sin lógica de visor: la lógica vive en <docs-book>.
-    const { iswcLoader: L } = await import('https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@c76119ba7c0b1f2dcdde8f72a2690a4b13122245/dist/cdn/core/loader.min.mjs');
+    const { iswcLoader: L } = await import('https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@cdada0caa90addd486967538e29685e0fb2ac17f/dist/cdn/core/loader.min.mjs');
     await Promise.all([L.loadPageStyles(['iswc-palettes-default']), L.cargarDeclarativos()]);
     await L.observar();
   </script>

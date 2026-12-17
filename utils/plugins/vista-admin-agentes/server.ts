@@ -51,7 +51,7 @@ export * from "./schemas.ts";
 /** La plantilla de iswc-ui-kit fijada por SHA (la vista admin-agentes). */
 export const PLANTILLA_ADMIN_AGENTES: TemplateAdminAgentes = {
   url:
-    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/iswc-ui-kit@639c61b246dce13bf2d6973ce2e7b9845da13ec0/views/admin-agentes.template.html",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/iswc-ui-kit@603d9a1406fbf22a6df970cb9dad21fe4a222a33/views/admin-agentes.template.html",
   sha: "639c61b246dce13bf2d6973ce2e7b9845da13ec0",
 };
 
