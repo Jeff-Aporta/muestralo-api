@@ -43,18 +43,18 @@
 
   <!-- Los plugins del kit que usa el visor (forma declarativa del loader). «tipo»: «componentes» + la
        lista de tags que el visor usa: el loader precarga SOLO esos y deja el resto del plugin perezoso. -->
-  <script type="application/json" data-iswc-plugin>
-    [
-      {"usuario":"Jeff-Aporta","repo":"iswc-ui-kit","sha":"da910632bc62f97b111fa4e35b8b107caaa01319","tipo":"componentes","tags":["iswc-button","iswc-drawer","iswc-split-panel","iswc-copy-button","iswc-code","iswc-theme-toggle","iswc-palette-selector","iswc-prefs-clear","iswc-input"]},
-      {"usuario":"Jeff-Aporta","repo":"iswc-docs-kit","sha":"b2d2290cf70b69198d2e2adc02ef62147f412f3f","tipo":"componentes","tags":["docs-book","docs-layout"]}
-    ]
-  </script>
+<script type="application/json" data-iswc-plugin>
+  [
+    {"usuario":"Jeff-Aporta","repo":"iswc-docs-kit","sha":"b2d2290cf70b69198d2e2adc02ef62147f412f3f","tipo":"componentes","tags":["docs-book","docs-layout"]},
+    {"usuario":"Jeff-Aporta","repo":"iswc-ui-kit","sha":"da910632bc62f97b111fa4e35b8b107caaa01319","tipo":"componentes","tags":["iswc-button","iswc-code","iswc-copy-button","iswc-drawer","iswc-input","iswc-palette-selector","iswc-prefs-clear","iswc-split-panel","iswc-theme-toggle"]}
+  ]
+</script>
 
   <script type="module">
     // Arranque mínimo del kit: el loader (trae is-base.min.css y las paletas), los plugins declarados
     // arriba y el autoloader, que define cada tag del kit o de sus plugins en cuanto aparece en la
     // página. Sin listas de tags y sin lógica de visor: la lógica vive en <docs-book>.
-    const { iswcLoader: L } = await import('https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@cdada0caa90addd486967538e29685e0fb2ac17f/dist/cdn/core/loader.min.mjs');
+    const { iswcLoader: L } = await import('https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@bf4028d1d8f538a32ad7b5b30e16e8fb465c581b/dist/cdn/core/loader.min.mjs');
     await Promise.all([L.loadPageStyles(['iswc-palettes-default']), L.cargarDeclarativos()]);
     await L.observar();
   </script>
