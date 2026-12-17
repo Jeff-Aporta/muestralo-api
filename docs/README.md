@@ -1,5 +1,5 @@
 ---
-title: muestralo-api · Documentación
+title: Documentación
 description: "El índice de la documentación de muestralo-api: qué es, cómo se usa y dónde está cada cosa."
 Estado: vigente
 Autor: Jeff Aporta
@@ -7,7 +7,7 @@ tags: [docs, indice]
 aliases: [README, readme]
 ---
 
-# muestralo-api · Documentación
+# Documentación
 
 > **Para agentes LLM:** lee primero esta página y después solo la hoja del tema que necesites.
 
