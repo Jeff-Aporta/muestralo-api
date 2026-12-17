@@ -77,7 +77,7 @@
 const OWNER = "Jeff-Aporta";
 
 /** El kit ISWC (`Jeff-Aporta/is-webcomponents`): los componentes y el loader. */
-const PIN_KIT = "7ebfd622f11afbd0a8708517493d13c0aa8bb117";
+const PIN_KITa5819970d89bffeec2694e47ac760e5cfeec591c";
 
 /** La base del backend (`Jeff-Aporta/muestralo-api`). */
 const PIN_API = "40363ed8021f5b7ece67fe513f3d8ca127a1b677";
