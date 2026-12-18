@@ -90,7 +90,7 @@ export type { ContextoApp, ContextoSeed, ExtensionApp, ReglaApp, RutaApp, TareaA
 
 // ------------------------------------------------------------------------------------- el servicio (salud, tareas, latido)
 
-export { arrancarLatido, crearNotificador, INTERVALO_SUPERVISOR_MS, Monitor, Supervisor } from "./servicio.ts";
+export { arrancarLatido, crearNotificador, INTERVALO_SUPERVISOR_MS, Monitor, Supervisor } from "./service.ts";
 export type { AvisoSd, EstadoSalud, EstadoTarea, Notificador, OpcionesSupervisor, Tarea } from "./schemas.ts";
 
 // ------------------------------------------------------------------------------------- el catálogo del sistema
@@ -132,7 +132,7 @@ export type {
 
 // ------------------------------------------------------------------------------------- las herramientas de los agentes
 
-export { herramientasDe, permitido, ZGet, ZInsert, ZUpdate } from "./herramientas.ts";
+export { herramientasDe, permitido, ZGet, ZInsert, ZUpdate } from "./tools.ts";
 export { ZCanalHerramienta, ZPoliticaHerramientas, ZVerboHerramienta } from "./schemas.ts";
 export type {
   CanalHerramienta,

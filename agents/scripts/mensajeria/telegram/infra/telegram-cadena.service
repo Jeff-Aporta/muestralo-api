@@ -19,7 +19,7 @@ After=network-online.target
 [Service]
 # --- lo que hay que AJUSTAR en cada nodo ---------------------------------------
 # WorkingDirectory: la raíz del repo desplegado en este nodo.
-# ExecStart: el bot de este repo (scripts/iniciar.ts: el motor + el perfil de DSH que contesta).
+# ExecStart: el bot de este repo (scripts/start.ts: el motor + el perfil de DSH que contesta).
 # TELEGRAM_ESTADO_DIR: la carpeta de estado (tablas, permisos, logs, bases del chat).
 # TELEGRAM_NODO: pc | vps (decide el nombre de la base del chat y la identidad).
 # TELEGRAM_MODO: privado (solo el chat del autor) | completo (también los grupos).
@@ -27,7 +27,7 @@ After=network-online.target
 # TELEGRAM_TOKEN: el SECRETO. Va en un EnvironmentFile fuera del repo, nunca aquí.
 # --------------------------------------------------------------------------------
 WorkingDirectory=/opt/muestralo-tg
-ExecStart=/usr/local/bin/deno run -A --config=/opt/muestralo-tg/deno.json /opt/muestralo-tg/scripts/iniciar.ts
+ExecStart=/usr/local/bin/deno run -A --config=/opt/muestralo-tg/deno.json /opt/muestralo-tg/scripts/start.ts
 EnvironmentFile=/etc/muestralo-tg/telegram.env
 Environment=TELEGRAM_NODO=vps
 Environment=TELEGRAM_MAQUINA=vps

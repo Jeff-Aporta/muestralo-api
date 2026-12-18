@@ -1,17 +1,24 @@
 {
   "name": "@jeff-aporta/dsh-chat-assistant-whatsapp",
   "version": "1.0.0",
-  "exports": "./src/index.ts",
+  "exports": "./src/core/index.ts",
   "tasks": {
-    "iniciar": "deno run -A src/index.ts",
-    "migrar": "deno run -A src/migrar.ts",
-    "migrar-bus": "deno run -A scripts/migrar-bus.ts",
-    "secretos": "deno run -A src/config.ts",
+    "start": "deno run -A src/core/index.ts",
+    "migrate": "deno run -A src/core/migrate.ts",
+    "migrate-bus": "deno run -A scripts/migrate-bus.ts",
+    "secrets": "deno run -A src/core/config.ts",
     "check": "deno check src/ tests/ scripts/ plugin/",
     "test": "deno test -A tests/",
-    "enviar": "deno run -A scripts/enviar.ts",
-    "errores": "deno run -A scripts/errores.ts",
-    "ramas": "deno run -A scripts/ramas.ts"
+    "send": "deno run -A scripts/send.ts",
+    "errors": "deno run -A scripts/errors.ts",
+    "branches": "deno run -A scripts/branches.ts",
+    "iniciar": "deno run -A src/core/index.ts",
+    "migrar": "deno run -A src/core/migrate.ts",
+    "migrar-bus": "deno run -A scripts/migrate-bus.ts",
+    "secretos": "deno run -A src/core/config.ts",
+    "enviar": "deno run -A scripts/send.ts",
+    "errores": "deno run -A scripts/errors.ts",
+    "ramas": "deno run -A scripts/branches.ts"
   },
   "imports": {
     "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@55a05712abacff0cf8d2a31f276d20544711ef9a/",

@@ -8,7 +8,7 @@ Type=simple
 WorkingDirectory=/opt/whatsapp-bot
 EnvironmentFile=/etc/whatsapp-bot/whatsapp.env
 Environment=DENO_DIR=/var/lib/whatsapp-bot/deno
-ExecStart=/usr/local/bin/deno run -A src/index.ts
+ExecStart=/usr/local/bin/deno run -A src/core/index.ts
 Restart=always
 RestartSec=5
 TimeoutStopSec=40

@@ -32,7 +32,7 @@ import type {
   TablaDer,
 } from "./schemas.ts";
 import { SISTEMAS_BASE, ZCatalogoDer } from "./schemas.ts";
-import { sembrarPermisos } from "./semilla.ts";
+import { sembrarPermisos } from "./seed.ts";
 
 /**
  * El JSON TRANSVERSAL de la base: el plugin `sistema`, el del catálogo. No tiene tablas propias (la base de datos

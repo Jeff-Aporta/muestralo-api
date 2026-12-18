@@ -18,7 +18,7 @@ export { crearWhatsapp } from "./plugins/whatsapp/server.ts";
 export * from "./plugins/clientes/index.ts";
 export { clientesServer, crearClientes } from "./plugins/clientes/server.ts";
 export type { EntidadJson, PluginJson } from "./plugins/schemas.ts";
-export * from "./plugins/vista-admin-agentes/schemas.ts";
+export * from "./plugins/admin-agents-view/schemas.ts";
 export {
   ACCION_ADMIN_AGENTES,
   contextoAdminAgentes,
@@ -33,4 +33,4 @@ export {
   varsAdminAgentes,
   VISTA_ADMIN_AGENTES,
   vistaAdminAgentes,
-} from "./plugins/vista-admin-agentes/server.ts";
+} from "./plugins/admin-agents-view/server.ts";

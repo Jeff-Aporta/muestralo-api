@@ -20,7 +20,7 @@
  * Los TIPOS están en `src/schemas.ts`; aquí solo la lógica.
  */
 
-import { contextoAdminAgentes } from "../utils/plugins/vista-admin-agentes/server.ts";
+import { contextoAdminAgentes } from "../utils/plugins/admin-agents-view/server.ts";
 import { createRouter } from "@Jeff-Aporta/DER/src/02-controllers/server/router.ts";
 import type { ExtraRoute } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
@@ -28,13 +28,13 @@ import { purgarDisco } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disc
 import { onErrorRegistrando as onErrorDelPlugin } from "@Jeff-Aporta/DER/src/03-plugins/05-operacion-y-pagos/ops-errores/server.ts";
 import { entornoActual, leerSecretos, prepararRoot, rutaSecretos, rutaSqlite, rutasRoot } from "./config.ts";
 import { abrirBase, catalogoDe, controllersDe, sembrar } from "./der.ts";
-import { falloDeSistema, registrarFallo } from "./errores.ts";
+import { falloDeSistema, registrarFallo } from "./errors.ts";
 import type { ContextoApp } from "./extension.ts";
 import { normalizarExtension } from "./extension.ts";
 import type { PluginsMontados } from "./plugins.ts";
 import { armarPlugins, rutaAdminDe, sembrarRootInicial } from "./plugins.ts";
 import { crearPluginPublicControllers } from "./public-controllers.ts";
-import { Monitor, Supervisor } from "./servicio.ts";
+import { Monitor, Supervisor } from "./service.ts";
 import type { Api, CatalogoDer, OpcionesApi, OpcionesRutas, RutasRoot, Tarea } from "./schemas.ts";
 import { ZPluginConTareas, ZPluginConVerify, ZTareas } from "./schemas.ts";
 

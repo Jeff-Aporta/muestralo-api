@@ -7,7 +7,7 @@ Wants=network-online.target whatsapp-bot.service
 [Service]
 Type=simple
 EnvironmentFile=/etc/whatsapp-bot/whatsapp.env
-ExecStart=/opt/whatsapp-bot/infra/tunel.sh
+ExecStart=/opt/whatsapp-bot/infra/tunnel.sh
 Restart=always
 RestartSec=10
 KillMode=control-group

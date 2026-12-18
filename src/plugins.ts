@@ -39,7 +39,7 @@ import { discoAlmacen } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-dis
 import { registry } from "@Jeff-Aporta/DER/src/01-objects/registry.ts";
 import { clientesServer } from "../utils/plugins/clientes/server.ts";
 import { whatsappServer } from "../utils/plugins/whatsapp/server.ts";
-import { fuenteHttp, montarAdminAgentes, politicasAdminAgentes } from "../utils/plugins/vista-admin-agentes/server.ts";
+import { fuenteHttp, montarAdminAgentes, politicasAdminAgentes } from "../utils/plugins/admin-agents-view/server.ts";
 import { buscarSecreto, ErrorConfigApp, secretoEfimero } from "./config.ts";
 import type { AdminAgentesMontado, OpcionesPlugins, PluginsMontados } from "./schemas.ts";
 import { ZEnriquecedorSesion } from "./schemas.ts";

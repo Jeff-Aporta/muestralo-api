@@ -5,7 +5,7 @@
  */
 
 import { assert, assertEquals } from "@std/assert";
-import { Supervisor } from "../src/servicio.ts";
+import { Supervisor } from "../src/service.ts";
 
 /** Un reloj controlable. */
 function reloj(inicial: number): { ahora: () => number; avanzar(ms: number): void } {

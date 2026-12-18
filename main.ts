@@ -15,9 +15,9 @@
 
 import { construirApi } from "./src/api.ts";
 import { cargarApp, carpetaDeApp, configModoBase, hayArchivoDeApp } from "./src/config.ts";
-import { falloDeSistema, registrarFallo } from "./src/errores.ts";
+import { falloDeSistema, registrarFallo } from "./src/errors.ts";
 import type { AppCargada } from "./src/schemas.ts";
-import { arrancarLatido, crearNotificador } from "./src/servicio.ts";
+import { arrancarLatido, crearNotificador } from "./src/service.ts";
 
 /** Qué app se sirve: la del entorno, la de este directorio o la base pelada. */
 async function appDelProceso(): Promise<AppCargada> {

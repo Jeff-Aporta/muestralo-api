@@ -1,15 +1,19 @@
 {
   "name": "@jeff-aporta/dsh-chat-assistant-telegram",
   "version": "1.0.0",
-  "exports": "./src/index.ts",
+  "exports": "./src/core/index.ts",
   "tasks": {
     "check": "deno check src/ tests/ scripts/",
     "test": "deno test -A tests/",
-    "atajos": "deno run -A scripts/atajos.ts",
-    "consulta": "deno run -A scripts/consulta-chat.ts",
-    "chat-bd": "deno run -A scripts/chat-bd.ts",
-    "iniciar": "deno run -A scripts/iniciar.ts",
-    "stt": "deno run -A scripts/stt.ts"
+    "shortcuts": "deno run -A scripts/shortcuts.ts",
+    "query": "deno run -A scripts/chat-query.ts",
+    "chat-db": "deno run -A scripts/chat-db.ts",
+    "start": "deno run -A scripts/start.ts",
+    "stt": "deno run -A scripts/stt.ts",
+    "atajos": "deno run -A scripts/shortcuts.ts",
+    "consulta": "deno run -A scripts/chat-query.ts",
+    "chat-bd": "deno run -A scripts/chat-db.ts",
+    "iniciar": "deno run -A scripts/start.ts"
   },
   "imports": {
     "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@3c955e463a072aa691bb4370c78681b742cf450c/",
