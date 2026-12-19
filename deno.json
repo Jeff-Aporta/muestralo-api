@@ -15,6 +15,7 @@
     "test": "deno test -A tests/ utils/tests/",
     "serve": "deno run -A main.ts",
     "example": "deno run -A docs/999-Attachments/other-app-via-index.ts",
+    "salud": "deno run -A --no-check agents/scripts/salud.ts",
     "lint": "deno lint",
     "fmt": "deno fmt",
     "pin:der": "deno run -A agents/scripts/verify-der-pin.ts",
