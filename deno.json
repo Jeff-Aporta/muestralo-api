@@ -6,6 +6,7 @@
     "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@7262894fb356e24b231a6a6eb6dbf04d6bdcd9cd/",
     "@Jeff-Aporta/wc-base/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/",
     "@Jeff-Aporta/wc-diagrams/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/components/diagrams/schemas/",
+    "@Jeff-Aporta/wc-salud/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@a563b931960517bcc0ce45d1d4dedfa6d90def3d/agents/plugins/iswc-salud/",
     "zod": "npm:zod@4.6.7",
     "kysely": "npm:kysely@0.28.17",
     "@std/assert": "jsr:@std/assert@1"

@@ -1,0 +1,164 @@
+{
+  "app": "muestralo-api",
+  "api": "muestralo-api",
+  "admin": "admin-muestralo-api",
+  "intervaloMin": 30,
+  "checks": [
+    {
+      "caso": "api-salud",
+      "descripcion": "La API responde que el proceso esta vivo",
+      "tipo": "endpoint",
+      "endpoint": "http://127.0.0.1:8432/api/salud",
+      "criterio": "http 200 (el proceso esta vivo)",
+      "intervaloMin": 30,
+      "timeoutMs": 30000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "api-info",
+      "descripcion": "La API responde con su ficha",
+      "tipo": "endpoint",
+      "endpoint": "http://127.0.0.1:8432/api/info",
+      "criterio": "http 200 (la API responde su ficha en /api/info)",
+      "intervaloMin": 30,
+      "timeoutMs": 30000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "autonomia",
+      "descripcion": "Las capacidades declaradas de la app se siguen cumpliendo",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/verify-autonomy.ts",
+      "criterio": "codigo 0 (todas las capacidades en verde)",
+      "intervaloMin": 30,
+      "timeoutMs": 120000,
+      "reconfirmacion": {
+        "cadaMin": 2,
+        "holguraMin": 5
+      }
+    },
+    {
+      "caso": "salud-api",
+      "descripcion": "El API contesta 200 en /api/salud y su servicio esta activo",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/invariants.ts --caso salud-api",
+      "criterio": "GET /api/salud responde 200 y el servicio esta active",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "plugin-registrado-pero-no-cargado",
+      "descripcion": "Todo plugin que declara el ensamblado esta montado en el API",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/invariants.ts --caso plugin-registrado-pero-no-cargado",
+      "criterio": "Todo plugin declarado en el ensamblado aparece en la lista de plugins cargados",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "entidad-sin-tabla",
+      "descripcion": "Toda entidad declarada tiene su tabla en la base desplegada",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/invariants.ts --caso entidad-sin-tabla",
+      "criterio": "Ninguna entidad del esquema se queda sin tabla en la base desplegada",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "replica-desfasada",
+      "descripcion": "La tabla desplegada tiene las columnas que declara el ensamblado",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/invariants.ts --caso replica-desfasada",
+      "criterio": "El SHA de la tabla desplegada es el de su fuente de verdad (las columnas que declara el codigo)",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "operacion-lenta",
+      "descripcion": "Ninguna operacion abierta ha pasado de su SLA",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/invariants.ts --caso operacion-lenta",
+      "criterio": "Ninguna operacion abierta supera su presupuesto declarado (el SLA de su paso)",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "error-cola-abierta",
+      "descripcion": "Ningun error de la bandeja lleva mas de una hora sin atender",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/invariants.ts --caso error-cola-abierta",
+      "criterio": "ops_errores no tiene errores pendientes de mas de 1 h",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "token-de-sesion-vencido-aceptado",
+      "descripcion": "Una peticion con un token de sesion vencido devuelve 401",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/invariants.ts --caso token-de-sesion-vencido-aceptado",
+      "criterio": "Una peticion con token expirado devuelve 401 (nunca 200)",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "permiso-fuera-de-catalogo",
+      "descripcion": "Ninguna celda de la matriz usa una clave fuera del catalogo",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/invariants.ts --caso permiso-fuera-de-catalogo",
+      "criterio": "Toda clave usada en id_matriz esta en id_acciones",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    },
+    {
+      "caso": "pago-transicion-ilegal",
+      "descripcion": "Todo cambio de estado de un pago esta en la tabla canonica",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/invariants.ts --caso pago-transicion-ilegal",
+      "criterio": "Para cada pag_eventos, (estadoAnterior, estado) esta en TRANSICIONES_PAGO",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": {
+        "cadaMin": 1,
+        "holguraMin": 2
+      }
+    }
+  ]
+}

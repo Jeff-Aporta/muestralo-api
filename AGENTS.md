@@ -162,6 +162,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [consult-order](agents/runbooks/consult-order.md) — Consultar el estado de un pedido (o los pedidos de un cliente) por los controllers de DER, con la herramienta get.
 - [create-order](agents/runbooks/create-order.md) — Crear un pedido a partir de lo que el cliente confirmó, por los controllers de DER, con la herramienta insert.
 - [der-tools](agents/runbooks/der-tools.md) — Las herramientas de los agentes (get, insert, update) sobre los controllers de DER de una app: qué hacen, cómo se llaman, cómo se restringen por canal y qué devuelven.
+- [invariants-muestralo-api](agents/runbooks/invariants-muestralo-api.md) — Mirar el estado real de los casos base de inconsistencia de la API base (muestralo-api), correr la vuelta de consistencia con su reconfirmación y su reporte, y dar de alta un caso nuevo.
 - [modify-appointment](agents/runbooks/modify-appointment.md) — Modificar la solicitud o el horario de una cita existente por los controllers de DER, con las herramientas get y update.
 - [public-controllers](agents/runbooks/public-controllers.md) — El API sirve por un solo endpoint (GET /api/public-controllers) los controllers de cliente de DER como módulos ES: el manifiesto, el núcleo (core.<hash>.js) y un módulo por plugin y por las entidades de la app. El front los carga desde el API (sin vendor de DER) y el detector de vendor va en su gate.
 - [repos-up-to-date](agents/runbooks/repos-up-to-date.md) — Poner al día los repos de la app (la base y luego la app) con el script determinista repos-al-dia: fetch, pull --rebase --autostash y push, sin tocar nunca un working tree con cambios sin commitear y sin resolver conflictos a lo bruto.
@@ -174,6 +175,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [autonomy](agents/specs/autonomy.md) — Las capacidades de esta base que un SCRIPT tiene que poder hacer solo (la salud, la bandeja de errores, los runbooks con script y ninguna tarea periódica que dependa de un agente) y cuál de ellas ya lo hace. Lo comprueba agents/scripts/verify-autonomy.ts y el gate de la cola 4399.
 - [bots-anchored-to-agents](agents/specs/bots-anchored-to-agents.md) — Los bots de WhatsApp y Telegram anclados a agents/: la personalidad en assistant-cli, los intermediarios en agents/scripts/messaging y lo que NO vive en el repo.
 - [extension](agents/specs/extension.md) — El contrato que cumple la extension.ts de una API privada de una app para registrar su extensión sobre esta base.
+- [invariants-muestralo-api](agents/specs/invariants-muestralo-api.md) — "Invariantes de muestralo-api — el catálogo de casos base de inconsistencia"
 - [limits](agents/specs/limits.md) — Qué NO trae la base muestralo-api y de dónde sale lo que sí trae: la lógica de la app, sus datos y su raíz.
 - [root](agents/specs/root.md) — La convención root/: dónde vive cada cosa de una app (datos, contexto, scripts, runbooks y agentes) y qué se monta en el bot.
 - [worker](agents/specs/worker.md) — El worker de la base: salud, tareas y reinicio automático, y cómo garantiza que el servicio no se caiga.
@@ -194,7 +196,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [](agents/assistant-cli/storage/db/.md) — Aquí se guarda el **registro de todos los chats del sistema** (WhatsApp y Telegram), para poder verificar el contexto de
 - [](agents/assistant-cli/storage/files/received/.md) — Aquí se organizan los archivos que los usuarios envían (imágenes, PDF, audios, videos y demás), en carpetas por
 - [](agents/assistant-cli/storage/files/to-send/.md) — Aquí van los archivos generales que el asistente **envía** a los usuarios: **menús y catálogos en PDF**, **guías y
-- [README](agents/health/README.md) — Esta carpeta es el **semillero de los chequeos de salud** de esta API: el contexto `consistencia`
+- [README](agents/salud/README.md) — "Salud de la API (muestralo-api) — el semillero de los chequeos de consistencia"
 - [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno), el verificador del pin de DER, el verificador de los errores de la app (solo lectura) y los bots de mensajería (los intermediarios).
 - [AGENTS](agents/scripts/messaging/AGENTS.md) — Los bots de mensajeria son un subproyecto: su estructura y sus rutas relativas no se tocan.
 - [README](agents/scripts/messaging/README.md) — Aquí viven los **bots de mensajería** del estudio: el de **WhatsApp** (`whatsapp/`) y el de **Telegram**
