@@ -35,7 +35,7 @@
       "comprobacion": "runbooks",
       "script": "agents/scripts/verify-autonomy.ts",
       "carpeta": "agents/runbooks",
-      "excluir": ["README.md", "PLANTILLA.md"]
+      "excluir": [".md", "PLANTILLA.md"]
     },
     "tareas-periodicas": {
       "titulo": "Ninguna tarea periódica de la app depende de un agente",

@@ -78,5 +78,5 @@ detectores.
 | Las reglas del canal de WhatsApp | [`assistant-wpp.md`](assistant-wpp.md) |
 | Las reglas del canal de Telegram | [`assistant-tg.md`](assistant-tg.md) |
 | El patrón del perfil de asistente de una app | [`assistant-app.md`](assistant-app.md) |
-| Los procedimientos (CÓMO) | [`../runbooks/`](../runbooks/) |
-| Los intermediarios de mensajería (el código) | [`../scripts/messaging/`](../scripts/messaging/) |
+| Los procedimientos (CÓMO) | [`../runbooks/`](../runbooks/.md) |
+| Los intermediarios de mensajería (el código) | [`../scripts/messaging/`](../scripts/messaging/.md) |

@@ -15,7 +15,7 @@ La carpeta `docs/` es el libro de la documentación de este repo. Su estructura 
 
 | Carpeta | Qué contiene |
 |---|---|
-| `docs/` | La raíz del libro: `README.md` (la hoja principal) e `index.html` (el visor). |
+| `docs/` | La raíz del libro: `.md` (la hoja principal) e `index.html` (el visor). |
 | `docs/NN-Nombre/` | Una sección. El prefijo de dos dígitos da el **orden de lectura**; el nombre dice de qué va. |
 | `docs/999-Attachments/` | Lo que **no** es guía de uso: diagramas, imágenes y archivos que las hojas embeben. |
 
@@ -28,7 +28,7 @@ Una hoja es un `.md` con el nombre de la sección y un número de orden dentro d
 
 ```
 docs/
-  README.md                        (la hoja principal del libro)
+  .md                        (la hoja principal del libro)
   index.html                       (el visor)
   010-General/
     010-What-is-it.md
@@ -72,7 +72,7 @@ aliases: [documentar, iswc]
 2. **Escribir el fichero** `NN-Nombre/NN-Titulo.md`, con el frontmatter de arriba.
 3. **Añadir la hoja a la lista del visor**: el bloque `<script type="application/json" id="lista">` de
    `docs/index.html`, con la ruta **relativa a `docs/`** y en orden de lectura. Sin esto, el visor no la abre.
-4. **Enlazarla desde el índice**: `docs/README.md` lista las hojas por sección, con su wikilink
+4. **Enlazarla desde el índice**: `docs/.md` lista las hojas por sección, con su wikilink
    (`[[030-Documentos-y-adjuntos|Documentos y adjuntos]]`).
 5. **Comprobar** que la lista JSON coincide con los ficheros en disco (mismo número de entradas y mismos nombres) y que
    el enlace abre la hoja nueva.

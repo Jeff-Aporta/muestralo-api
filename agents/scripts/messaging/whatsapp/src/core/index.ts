@@ -4,7 +4,7 @@
  *
  * La cascada: guardián (src/guard.ts) → reglas del registro de bifurcaciones → clasificación (local → modelo)
  * → (si toca) sub-agente con el modelo que dice el registro → acción real (api-crm o cola local de errores).
- * `deno task iniciar` · ver README.md.
+ * `deno task iniciar` · ver .md.
  */
 import { dirname } from "@std/path";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";

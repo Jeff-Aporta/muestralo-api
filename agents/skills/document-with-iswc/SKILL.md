@@ -1,6 +1,6 @@
 ---
 name: documentar-con-iswc
-description: Documentar esta base (o cualquier repo de Muéstralo) con el visor del kit ISWC (iswc-md-docs-vault): las hojas .md con frontmatter, los wikilinks, los embeds, los adjuntos y el pin quemado del kit. Úsala cuando hay que crear, rehacer o ampliar docs/index.html, docs/README.md o las hojas, o cuando hay que quitar un visor escrito a mano. Ningún componente se implementa a mano.
+description: Documentar esta base (o cualquier repo de Muéstralo) con el visor del kit ISWC (iswc-md-docs-vault): las hojas .md con frontmatter, los wikilinks, los embeds, los adjuntos y el pin quemado del kit. Úsala cuando hay que crear, rehacer o ampliar docs/index.html, docs/.md o las hojas, o cuando hay que quitar un visor escrito a mano. Ningún componente se implementa a mano.
 ---
 
 # documentar-con-iswc
@@ -40,7 +40,7 @@ de la raíz (el índice maestro: los `.md` que añades tienen que estar enlazado
 3. **Primero el plan**: `--simular` (o la equivalente) antes de escribir en disco, cuando el paso escribe
    algo.
 4. **Una hoja, una fila**: al añadir una hoja, se añade su ruta a la lista JSON **y** su fila al índice de
-   `docs/README.md` **y** su enlace en el `AGENTS.md` de la raíz.
+   `docs/.md` **y** su enlace en el `AGENTS.md` de la raíz.
 5. **La lista JSON coincide con el disco**: se comprueba (mismo número de hojas, mismas rutas).
 6. **Los enlaces del CDN devuelven 200**: se comprueba con `curl` antes de dar el trabajo por terminado.
 7. **Nada de secretos** en una hoja, y **nada de lógica de negocio** de una app concreta.
@@ -51,12 +51,12 @@ de la raíz (el índice maestro: los `.md` que añades tienen que estar enlazado
 1. **Inventariar**: `ls docs/` y `find docs -name '*.md'` para saber qué hay y qué falta en la lista JSON.
 2. **El visor**: partir de `der/docs/index.html` y cambiar **solo** el `title`, la descripción, el favicon,
    la marca (`strong`/`span`), el prefijo de las funciones y la lista JSON.
-3. **La hoja principal** (`docs/README.md`): el índice del libro, con la tabla de hojas y de "también en la
-   raíz del repo". Es la que abre `main="README.md"`.
+3. **La hoja principal** (`docs/.md`): el índice del libro, con la tabla de hojas y de "también en la
+   raíz del repo". Es la que abre `main=".md"`.
 4. **Las hojas**: frontmatter con `title`, `Estado`, `Autor` y `tags`; contenido en Markdown normal. Los
    enlaces internos, wikilinks (con el `|` escapado dentro de las tablas).
 5. **Los adjuntos**: `999-Attachments/` (o junto a la hoja si son de esa hoja).
-6. **Los índices**: `docs/README.md` y el `AGENTS.md` de la raíz (índice maestro, cero huérfanos).
+6. **Los índices**: `docs/.md` y el `AGENTS.md` de la raíz (índice maestro, cero huérfanos).
 7. **Verificar**: `curl` de las URLs del CDN (200), la lista JSON contra el disco, y el gate del repo
    (`deno task check`).
 

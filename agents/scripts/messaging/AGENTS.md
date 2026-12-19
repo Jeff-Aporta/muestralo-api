@@ -17,8 +17,8 @@ aliases: [AGENTS mensajeria, bots]
 >
 > Lo que hay dentro:
 >
-> - [`whatsapp/`](whatsapp/) — el bot de WhatsApp (el gateway multi-número de la Cloud API de Meta).
-> - [`telegram/`](telegram/) — el bot de Telegram (notificaciones y administración).
+> - [`whatsapp/`](whatsapp/.md) — el bot de WhatsApp (el gateway multi-número de la Cloud API de Meta).
+> - [`telegram/`](telegram/.md) — el bot de Telegram (notificaciones y administración).
 > - [`PINES.json`](PINES.json) — el pin de DER de cada bot (declarado: el gate lo comprueba).
 >
 > La **personalidad** de los bots no está aquí: está en [`../../assistant-cli/`](../../assistant-cli/) (lo común y lo

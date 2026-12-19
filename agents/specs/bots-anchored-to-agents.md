@@ -30,7 +30,7 @@ agents/
 │   └── invoke.ts                      la invocación del asistente (sesión, perfil concatenado, modelo)
 └── scripts/
     └── mensajeria/                    LOS INTERMEDIARIOS (el código)
-        ├── README.md                  qué es cada intermediario y qué NO es
+        ├── .md                  qué es cada intermediario y qué NO es
         ├── PINES.json                 el pin de DER de cada bot (declarado, no accidental)
         ├── whatsapp/                  el bot de WhatsApp: webhook de Meta, envío por Graph API, bus, voz, enlaces
         └── telegram/                  el bot de Telegram: bus de Telegram, envío, voz, hilos

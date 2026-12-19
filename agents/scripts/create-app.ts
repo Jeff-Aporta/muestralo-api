@@ -11,7 +11,7 @@
  *     moustralo-<prefijo>-api/                        (API privada de la app)
  *     moustralo-<prefijo>-app/                        (hueco reservado para Android)
  *
- * Cada repo sale con sus ficheros base (README, configuración, `.gitignore`
+ * Cada repo sale con sus ficheros base (el índice `.md`, configuración, `.gitignore`
  * determinista y, en la API, su `root/`), con `git init -b main` y su commit
  * inicial. **Sin push y sin repo en GitHub**: eso es otro paso (la luz verde).
  *
@@ -140,7 +140,7 @@ function nameRepo(prefix: string, tipo: TypeRepo): string {
 const TEMPLATES: Record<TypeRepo, Record<string, string>> = {
   /* --------------------------------------------------------------------- */
   full: {
-    "README.md": `# {{NOMBRE}} — repositorio contenedor
+    ".md": `# {{NOMBRE}} — repositorio contenedor
 
 Este es el repositorio **contenedor** de la app **{{NOMBRE}}**. No tiene código propio:
 reúne a los repos hijos y dice cómo se relacionan.
@@ -174,7 +174,7 @@ git submodule update --init --recursive
 
 | Fichero | Qué es |
 |---|---|
-| \`README.md\` | Este mapa. |
+| \`.md\` | Este mapa. |
 | \`AGENTS.md\` | Las reglas para los agentes que trabajan en esta app. |
 | \`.muestralo-app.json\` | Los datos de la app: nombre, prefijo, repos, visibilidad y pins. |
 | \`.gitignore\` | El \`.gitignore\` del contenedor (los hijos son repos aparte). |
@@ -281,7 +281,7 @@ una base avanza, el pin se actualiza **en los dos sitios** en el mismo commit.
   },
   /* --------------------------------------------------------------------- */
   cli: {
-    "README.md": `# {{NOMBRE}} — front cliente
+    ".md": `# {{NOMBRE}} — front cliente
 
 Front cliente (el que ve el usuario final) de la app **{{NOMBRE}}**.
 
@@ -389,7 +389,7 @@ construir.
   },
   /* --------------------------------------------------------------------- */
   crm: {
-    "README.md": `# {{NOMBRE}} — front CRM
+    ".md": `# {{NOMBRE}} — front CRM
 
 Front CRM (la Conversación con el cliente) de la app **{{NOMBRE}}**.
 
@@ -503,7 +503,7 @@ es el orquestador quien publica la base y quien avanza el pin aquí.
   },
   /* --------------------------------------------------------------------- */
   api: {
-    "README.md": `# {{NOMBRE}} — API privada
+    ".md": `# {{NOMBRE}} — API privada
 
 API privada de la app **{{NOMBRE}}**. Aquí vive **todo lo de la app**: su lógica, sus
 datos y sus secretos.
@@ -614,7 +614,7 @@ base (\`@jeff-aporta/muestralo-api/utils/\`), que va quemado en ese script (y aq
   },
   "fmt": {
     "lineWidth": 120,
-    "exclude": ["root/", "README.md"]
+    "exclude": ["root/", ".md"]
   },
   "exclude": ["root/"]
 }
@@ -660,7 +660,7 @@ import type { ExtensionApp } from "@jeff-aporta/muestralo-api";
 export type { ExtensionApp };
 export { extension } from "./extension.ts";
 `,
-    "root/db/README.md": `# \`root/db/\` — las bases de datos de la app
+    "root/db/.md": `# \`root/db/\` — las bases de datos de la app
 
 Aquí viven las **bases SQLite** de la app: los datos, las conversaciones y los registros.
 
@@ -670,7 +670,7 @@ Aquí viven las **bases SQLite** de la app: los datos, las conversaciones y los 
 - Una copia de una base con datos de clientes **no** sale de esta carpeta sin que el autor
   lo pida: lo publicado se archiva, no se elimina.
 `,
-    "root/md/README.md": `# \`root/md/\` — los documentos de la app
+    "root/md/.md": `# \`root/md/\` — los documentos de la app
 
 Los \`.md\` que la app usa como **contexto**: lo que se le da de leer a sus agentes.
 
@@ -679,7 +679,7 @@ Los \`.md\` que la app usa como **contexto**: lo que se le da de leer a sus agen
   aquí, en el \`.md\` que corresponda.
 - **Sin secretos**: ni tokens, ni claves, ni números de teléfono reales.
 `,
-    "root/rag/README.md": `# \`root/rag/\` — el RAG de la app
+    "root/rag/.md": `# \`root/rag/\` — el RAG de la app
 
 Los índices de recuperación de la app: lo que se indexa y lo que se busca.
 
@@ -687,7 +687,7 @@ Los índices de recuperación de la app: lo que se indexa y lo que se busca.
 - Las **fuentes** que se indexan sí se versionan (viven en \`root/md/\` o en su sitio).
 - La base de la app (DER) es la dueña de los datos; aquí solo vive el material indexado.
 `,
-    "root/scripts/README.md": `# \`root/scripts/\` — los scripts de la app
+    "root/scripts/.md": `# \`root/scripts/\` — los scripts de la app
 
 Los scripts **propios de la app**: los que usa su API, sus agentes o sus tareas.
 
@@ -695,7 +695,7 @@ Los scripts **propios de la app**: los que usa su API, sus agentes o sus tareas.
 - Sin secretos en el código: se leen del entorno o de \`root/secrets.json\`.
 - Si el script sirve para **toda** app, su sitio es la base (\`muestralo-api\`), no aquí.
 `,
-    "root/runbooks/README.md": `# \`root/runbooks/\` — los procedimientos de la app
+    "root/runbooks/.md": `# \`root/runbooks/\` — los procedimientos de la app
 
 Los procedimientos **repetibles** de la app: pasos numerados, un comando por acción,
 verificación por paso y qué hacer si falla.
@@ -704,7 +704,7 @@ verificación por paso y qué hacer si falla.
   (\`runbooks/\`), no aquí.
 - El runbook lleva sus rutas de PC y de VPS, y un informe de cierre con formato fijo.
 `,
-    "root/agentes/README.md": `# \`root/agentes/\` — los agentes de la app
+    "root/agentes/.md": `# \`root/agentes/\` — los agentes de la app
 
 Los agentes **propios de la app**: sus instrucciones, sus herramientas y sus permisos.
 
@@ -717,7 +717,7 @@ Los agentes **propios de la app**: sus instrucciones, sus herramientas y sus per
   },
   /* --------------------------------------------------------------------- */
   app: {
-    "README.md": `# {{NOMBRE}} — hueco reservado para Android
+    ".md": `# {{NOMBRE}} — hueco reservado para Android
 
 Esta carpeta está **RESERVADA**. Hoy no hay nada implementado: es el sitio donde vivirá
 la app Android de **{{NOMBRE}}** cuando se calibre.

@@ -56,7 +56,7 @@ import type { Install } from "./schemas.ts";
 const UNIT_TEMPLATE = `[Unit]
 # Unidad de plantilla: una instancia por app (el %i es el prefijo de la app).
 Description=API de Muéstralo (%i) — backend base muestralo-api
-Documentation=file:{{BASE}}/README.md
+Documentation=file:{{BASE}}/.md
 After=network-online.target
 Wants=network-online.target
 # Si el arranque falla 5 veces en 5 minutos, systemd deja de insistir (y el \`status\` lo dice).

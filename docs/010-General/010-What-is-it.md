@@ -63,5 +63,5 @@ terminado, las dos últimas tareas van en verde.
 - El plan del ecosistema: `muestralo-full/agents/specs/PLAN-REORGANIZACION.md`.
 - El estándar de estructura de esta carpeta: `docs/`, `agents/` y `AGENTS.md` (ver [[030-Documentos-y-adjuntos|Documentos y adjuntos]]).
 - Cómo se documenta en Muéstralo: [[020-Documentar-con-ISWC|Documentar con ISWC]].
-- El índice de la documentación: [[README|README]].
+- El índice de la documentación: [[.md|README]].
 - `AGENTS.md` (en la raíz del repo): el índice maestro, sin huérfanos.

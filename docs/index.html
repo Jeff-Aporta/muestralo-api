@@ -22,18 +22,18 @@
   <!-- El visor: <docs-book> es del plugin iswc-docs-kit. Trae el armazón (docs-layout), el índice de
        hojas con buscador, la hoja (iswc-md-render del kit), el índice de la hoja con scroll-spy, el
        pager y el estado de navegación (?s=). Aquí no hay lógica de visor: solo la lista de hojas. -->
-  <docs-book brand="Muéstralo API" icon="mdi:web" main="README.md">
+  <docs-book brand="Muéstralo API" icon="mdi:web" main=".md">
     <iswc-theme-toggle slot="cabecera" scope="root" dark="true"
       aria-label="Cambiar entre claro y oscuro"></iswc-theme-toggle>
     <iswc-palette-selector slot="cabecera" scope="root" aria-label="Elegir paleta"></iswc-palette-selector>
     <iswc-prefs-clear slot="cabecera" scope="cache" color="brand" title="Borrar la caché de esta app y recargar"
       aria-label="Borrar caché"></iswc-prefs-clear>
 
-    <!-- Las hojas del libro: rutas relativas a esta carpeta, en orden de lectura. README.md es la vista
+    <!-- Las hojas del libro: rutas relativas a esta carpeta, en orden de lectura. .md es la vista
          principal. La lista tiene que ser el PRIMER bloque JSON del visor. -->
     <script type="application/json" id="lista">
       [
-        "README.md",
+        ".md",
         "010-General/010-What-is-it.md",
         "010-General/020-Documenting-with-ISWC.md",
         "010-General/030-Documents-and-attachments.md"

@@ -220,7 +220,7 @@ function checkErrors(cap: DeclaredCapability): CapabilityResult {
 function checkRunbooks(cap: DeclaredCapability, patrones: string[]): CapabilityResult {
   const title = cap.titulo ?? cap.id;
   const folder = join(RAIZ, cap.carpeta ?? "agents/runbooks");
-  const excluir = new Set(cap.excluir ?? ["README.md", "PLANTILLA.md"]);
+  const excluir = new Set(cap.excluir ?? [".md", "README.md", "PLANTILLA.md"]);
   const runbooks = list(folder, (n) => n.endsWith(".md")).filter((f) => !excluir.has(basename(f)));
   if (!runbooks.length) {
     return failure(cap.id, title, `no hay runbooks en ${cap.carpeta ?? "agents/runbooks"}`, { file: folder });

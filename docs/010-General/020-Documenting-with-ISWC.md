@@ -44,7 +44,7 @@ hace citando el kit: si aparece un `<iswc-…>` en una hoja `.md`, está mal.
    `iswc-md-docs-vault` enumera las hojas del libro, con rutas **relativas a `docs/`** y en orden de lectura. La lista
    tiene que coincidir con los ficheros en disco: si se añade una hoja, se añade a la lista (ver
    [[030-Documentos-y-adjuntos|Documentos y adjuntos]]).
-6. **La hoja principal es `README.md`**: el atributo `main="README.md"` del vault dice cuál se abre primero.
+6. **La hoja principal es `.md`**: el atributo `main=".md"` del vault dice cuál se abre primero.
 7. **El kit manda.** Del tema y de la paleta decide el kit (y la preferencia guardada del usuario): el `index.html`
    solo pone el punto de partida (`initApp({ theme: 'light', palette: 'delfin' })`) y los tokens de sus variables CSS.
    No se reimplementa ningún control.

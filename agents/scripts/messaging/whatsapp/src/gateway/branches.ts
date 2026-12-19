@@ -11,7 +11,7 @@
  * etiqueta por id de rama: añadir una rama = sus ejemplos en `datos/enrutador.jsonl` del clasificador) y, si duda,
  * con el modelo. No hay patrones de frases (dependerían del idioma).
  *
- * Ver `README.md` → «Bifurcaciones».
+ * Ver `.md` → «Bifurcaciones».
  */
 import { parse } from "@std/yaml";
 import { loadPersonalidad } from "../agent/personality.ts";

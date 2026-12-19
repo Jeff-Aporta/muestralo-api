@@ -88,8 +88,8 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 
 | Documento                                              | Qué responde                                                         |
 | ------------------------------------------------------ | -------------------------------------------------------------------- |
-| [`README.md`](README.md)                               | Cómo se usa la base (archivo de app, extensión, worker, despliegue). |
-| [`agents/README.md`](agents/README.md)                 | Qué hay en `agents/`: el material de los agentes y los perfiles.      |
+| [`.md`](.md)                               | Cómo se usa la base (archivo de app, extensión, worker, despliegue). |
+| [`agents/.md`](agents/.md)                 | Qué hay en `agents/`: el material de los agentes y los perfiles.      |
 | [`agents/ADMIN-COMMON-GOAL.md`](agents/ADMIN-COMMON-GOAL.md) | El contrato de los administradores de esta app: el objetivo común (dejar el sistema autónomo). |
 | [`agents/specs/root.md`](agents/specs/root.md)         | La convención `root/` (dónde vive cada cosa de la app).              |
 | [`agents/specs/extension.md`](agents/specs/extension.md) | El punto de extensión (qué puede registrar una app).                 |
@@ -154,7 +154,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 <!-- INICIO ÍNDICE GENERADO POR migrar-agents.mjs -->
 ## Runbooks
 
-- [README](agents/runbooks/README.md) — Los procedimientos repetibles de este repo, uno por archivo, con su disparador y su script.
+- [runbooks](agents/runbooks/.md) — Los procedimientos repetibles de este repo, uno por archivo, con su disparador y su script.
 - [admin-muestralo-api](agents/runbooks/admin-muestralo-api.md) — El turno del administrador de una app sobre esta base: mirar la salud, vaciar la bandeja de errores (la tabla que se llena sola), escribir el handoff y dormir cuando no hay nada.
 - [anchor-bots-to-agents](agents/runbooks/anchor-bots-to-agents.md) — Anclar los bots a agents/ y desplegarlos: el estado previo de las unidades, los drop-ins con su .bak, la verificacion y como volver atras.
 - [app-root-for-the-bot](agents/runbooks/app-root-for-the-bot.md) — Montar, refrescar y desplegar la raiz de una app (la carpeta que el bot de WhatsApp monta en solo lectura): actualizar el catalogo desde la API, precalentar los vectores, apuntar la tabla de raices al sitio nuevo, instalar la copia de solo lectura y comprobar que el bot responde.
@@ -169,7 +169,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 
 ## Especificaciones
 
-- [README](agents/specs/README.md) — Las especificaciones de la base muestralo-api: qué hace, qué garantiza y qué contrato cumple.
+- [specs](agents/specs/.md) — Las especificaciones de la base muestralo-api: qué hace, qué garantiza y qué contrato cumple.
 - [app-root](agents/specs/app-root.md) — Que es la raiz de una app (la carpeta que el bot monta para el agente de WhatsApp), que ficheros la forman, como declara su runtime, que salida JSON espera el bot y donde vive.
 - [autonomy](agents/specs/autonomy.md) — Las capacidades de esta base que un SCRIPT tiene que poder hacer solo (la salud, la bandeja de errores, los runbooks con script y ninguna tarea periódica que dependa de un agente) y cuál de ellas ya lo hace. Lo comprueba agents/scripts/verify-autonomy.ts y el gate de la cola 4399.
 - [bots-anchored-to-agents](agents/specs/bots-anchored-to-agents.md) — Los bots de WhatsApp y Telegram anclados a agents/: la personalidad en assistant-cli, los intermediarios en agents/scripts/messaging y lo que NO vive en el repo.
@@ -180,47 +180,47 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 
 ## Skills
 
-- [README](agents/skills/README.md) — Las skills (las reglas que se cargan)
-- [SKILL](agents/skills/document-with-iswc/SKILL.md) — Documentar esta base (o cualquier repo de Muéstralo) con el visor del kit ISWC (iswc-md-docs-vault): las hojas .md con frontmatter, los wikilinks, los embeds, los adjuntos y el pin quemado del kit. Úsala cuando hay que crear, rehacer o ampliar docs/index.html, docs/README.md o las hojas, o cuando hay que quitar un visor escrito a mano. Ningún componente se implementa a mano.
+- [skills](agents/skills/.md) — Las skills (las reglas que se cargan)
+- [SKILL](agents/skills/document-with-iswc/SKILL.md) — Documentar esta base (o cualquier repo de Muéstralo) con el visor del kit ISWC (iswc-md-docs-vault): las hojas .md con frontmatter, los wikilinks, los embeds, los adjuntos y el pin quemado del kit. Úsala cuando hay que crear, rehacer o ampliar docs/index.html, docs/.md o las hojas, o cuando hay que quitar un visor escrito a mano. Ningún componente se implementa a mano.
 
 ## Herramientas y scripts
 
+- [agents](agents/.md) — Qué hay en agents/: las specs (el QUÉ), los runbooks (el CÓMO), los scripts de los agentes y los perfiles de asistente.
 - [ADMIN-COMMON-GOAL](agents/ADMIN-COMMON-GOAL.md) — Contrato de los administradores de todas las APIs con admin. Lo lee **todo** agente que toque esta app.
-- [README](agents/README.md) — Qué hay en agents/: las specs (el QUÉ), los runbooks (el CÓMO), los scripts de los agentes y los perfiles de asistente.
 - [assistant-app](agents/assistant-cli/assistant-app.md) — Qué es el perfil de asistente de una app (el AGENTS.md que el bot monta en su raíz), qué reglas tiene y dónde vive.
 - [assistant-tg](agents/assistant-cli/assistant-tg.md) — Las reglas del asistente de Telegram: el canal de notificaciones y administracion, y a quien responde.
 - [assistant-wpp](agents/assistant-cli/assistant-wpp.md) — Las reglas del asistente de WhatsApp: el canal, la politica de asistencia, la derivacion y el lineamiento de cada rama.
 - [assistant](agents/assistant-cli/assistant.md) — La personalidad comun de los asistentes: lo que tienen en comun el bot de WhatsApp y el de Telegram.
-- [](agents/assistant-cli/storage/db/.md) — Aquí se guarda el **registro de todos los chats del sistema** (WhatsApp y Telegram), para poder verificar el contexto de
-- [](agents/assistant-cli/storage/files/received/.md) — Aquí se organizan los archivos que los usuarios envían (imágenes, PDF, audios, videos y demás), en carpetas por
-- [](agents/assistant-cli/storage/files/to-send/.md) — Aquí van los archivos generales que el asistente **envía** a los usuarios: **menús y catálogos en PDF**, **guías y
-- [README](agents/health/README.md) — Esta carpeta es el **semillero de los chequeos de salud** de esta API: el contexto `consistencia`
-- [README](agents/scripts/README.md) — Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno), el verificador del pin de DER, el verificador de los errores de la app (solo lectura) y los bots de mensajería (los intermediarios).
+- [db](agents/assistant-cli/storage/db/.md) — Aquí se guarda el **registro de todos los chats del sistema** (WhatsApp y Telegram), para poder verificar el contexto de
+- [received](agents/assistant-cli/storage/files/received/.md) — Aquí se organizan los archivos que los usuarios envían (imágenes, PDF, audios, videos y demás), en carpetas por
+- [to-send](agents/assistant-cli/storage/files/to-send/.md) — Aquí van los archivos generales que el asistente **envía** a los usuarios: **menús y catálogos en PDF**, **guías y
+- [health](agents/health/.md) — Esta carpeta es el **semillero de los chequeos de salud** de esta API: el contexto `consistencia`
+- [scripts](agents/scripts/.md) — Los scripts que ejecutan los agentes: el create-app, el instalador (scripts CDN de Deno), el verificador del pin de DER, el verificador de los errores de la app (solo lectura) y los bots de mensajería (los intermediarios).
+- [messaging](agents/scripts/messaging/.md) — Aquí viven los **bots de mensajería** del estudio: el de **WhatsApp** (`whatsapp/`) y el de **Telegram**
 - [AGENTS](agents/scripts/messaging/AGENTS.md) — Los bots de mensajeria son un subproyecto: su estructura y sus rutas relativas no se tocan.
-- [README](agents/scripts/messaging/README.md) — Aquí viven los **bots de mensajería** del estudio: el de **WhatsApp** (`whatsapp/`) y el de **Telegram**
-- [README](agents/scripts/messaging/telegram/README.md) — El bot de **notificaciones y administración**: habla con el autor por hilos, razona sobre lo que le escriben y
-- [README](agents/scripts/messaging/whatsapp/README.md) — El gateway multi-número de la **Cloud API de Meta** con el bot de agente detrás: recibe el webhook, encola,
+- [telegram](agents/scripts/messaging/telegram/.md) — El bot de **notificaciones y administración**: habla con el autor por hilos, razona sobre lo que le escriben y
+- [whatsapp](agents/scripts/messaging/whatsapp/.md) — El gateway multi-número de la **Cloud API de Meta** con el bot de agente detrás: recibe el webhook, encola,
 - [public-profile](agents/scripts/messaging/whatsapp/infra/public-profile.md) — Atiendes a personas DESCONOCIDAS por WhatsApp en nombre de un negocio. Este archivo lo instala
-- [README](agents/scripts/messaging/whatsapp/plugin/whatsapp/README.md) — El plugin whatsapp (de este repo)
+- [whatsapp](agents/scripts/messaging/whatsapp/plugin/whatsapp/.md) — El plugin whatsapp (de este repo)
 - [contract](agents/scripts/messaging/whatsapp/tests/fixtures/apps/other/contract.md) — Eres el WhatsApp de la otra app de prueba.
 - [contract](agents/scripts/messaging/whatsapp/tests/fixtures/apps/test-app/contract.md) — Eres el WhatsApp de la app de prueba.
 
 ## Subproyectos
 
+- [docs](docs/.md) — El índice de la documentación de muestralo-api: qué es, cómo se usa y dónde está cada cosa.
 - [010-What-is-it](docs/010-General/010-What-is-it.md) — Qué es la base muestralo-api, qué resuelve y qué NO trae: la lógica de cada app vive en su API privada.
 - [020-Documenting-with-ISWC](docs/010-General/020-Documenting-with-ISWC.md) — Cómo se documenta en Muéstralo: el visor del kit ISWC con el pin quemado, el frontmatter de las hojas, los wikilinks, los embeds y el índice en JSON.
 - [030-Documents-and-attachments](docs/010-General/030-Documents-and-attachments.md) — La convención de carpetas de la documentación (NN-Nombre/ y 999-Attachments/), cómo se nombra una hoja y los pasos para añadir una hoja nueva.
-- [README](docs/README.md) — El índice de la documentación de muestralo-api: qué es, cómo se usa y dónde está cada cosa.
-- [README](utils/README.md) — La carpeta utils/ de la base muestralo-api: los plugins DER que usa más de una app y es igual en todas (el canal de WhatsApp, los clientes y la vista del agente administrador). Se consume por CDN desde el repo muestralo-api, con el SHA quemado.
-- [README](utils/plugins/README.md) — El contrato de un plugin DER transversal: qué es, cómo se declara, cómo se monta y qué no puede traer.
-- [README](utils/plugins/admin-agents-view/README.md) — La vista protegida del agente administrador de una app y su endpoint de datos, con politica de roles global y por app, validacion Zod y rechazo de datos de otra app.
-- [README](utils/plugins/clientes/README.md) — plugins/clientes — RUTA VIEJA (deprecada)
-- [README](utils/plugins/clients/README.md) — Qué guarda y qué garantiza el plugin transversal de clientes: clientes, contactos y contextos por cliente.
-- [README](utils/plugins/whatsapp/README.md) — El plugin DER que guarda lo que pasa por la Cloud API de Meta: apps, números, contactos, conversaciones, mensajes y eventos. Es transversal: lo monta cualquier API que hable con WhatsApp.
+- [utils](utils/.md) — La carpeta utils/ de la base muestralo-api: los plugins DER que usa más de una app y es igual en todas (el canal de WhatsApp, los clientes y la vista del agente administrador). Se consume por CDN desde el repo muestralo-api, con el SHA quemado.
+- [plugins](utils/plugins/.md) — El contrato de un plugin DER transversal: qué es, cómo se declara, cómo se monta y qué no puede traer.
+- [admin-agents-view](utils/plugins/admin-agents-view/.md) — La vista protegida del agente administrador de una app y su endpoint de datos, con politica de roles global y por app, validacion Zod y rechazo de datos de otra app.
+- [clientes](utils/plugins/clientes/.md) — plugins/clientes — RUTA VIEJA (deprecada)
+- [clients](utils/plugins/clients/.md) — Qué guarda y qué garantiza el plugin transversal de clientes: clientes, contactos y contextos por cliente.
+- [whatsapp](utils/plugins/whatsapp/.md) — El plugin DER que guarda lo que pasa por la Cloud API de Meta: apps, números, contactos, conversaciones, mensajes y eventos. Es transversal: lo monta cualquier API que hable con WhatsApp.
 
 ## Documentación
 
-- [README](README.md) — La base privada del backend de las apps de la familia Muéstralo: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión.
+- [índice](.md) — La base privada del backend de las apps de la familia Muéstralo: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión.
 
 ## Excepciones
 

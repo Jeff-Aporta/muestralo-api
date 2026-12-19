@@ -157,5 +157,5 @@ Telegram.
 | --- | --- |
 | La personalidad común | [`assistant.md`](assistant.md) |
 | El patrón del perfil de asistente de una app | [`assistant-app.md`](assistant-app.md) |
-| Los procedimientos (CÓMO) | [`../runbooks/`](../runbooks/) |
-| El bot (el intermediario) | [`../scripts/messaging/whatsapp/`](../scripts/messaging/whatsapp/) |
+| Los procedimientos (CÓMO) | [`../runbooks/`](../runbooks/.md) |
+| El bot (el intermediario) | [`../scripts/messaging/whatsapp/`](../scripts/messaging/whatsapp/.md) |

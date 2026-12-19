@@ -9,7 +9,7 @@
  * archivado: su contenido vive aquí.
  *
  * CÓMO se consume: por CDN con el **SHA quemado** (nunca `latest`) de `muestralo-api`, o por ruta relativa dentro de
- * la propia base. Ver el `README.md` de esta carpeta.
+ * la propia base. Ver el `.md` de esta carpeta.
  *
  * Lo que NO entra aquí: la lógica de negocio de una app concreta (eso va en su API privada, `root/extension.ts`).
  */
