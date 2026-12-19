@@ -50,7 +50,7 @@ const NAME_AUDITABLE = new Set([".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".
  * Carpetas cuya convención es fija (una skill = `SKILL.md`, una spec = `spec.md`, una vista = `index.html`):
  * su nombre en español es parte del estándar y no se audita.
  */
-const CARPETAS_CONVENCION = /^(agents\/(skills|specs|runbooks|scripts|tests)\/[^/]+\/?|agents\/(herramientas|scripts|skills|specs|runbooks|tests)\/?|view\/[^/]+\/?|demo\/[^/]+\/?|\.github\/workflows\/?)$/;
+const CONVENTION_FOLDERS = /^(agents\/(skills|specs|runbooks|scripts|tests)\/[^/]+\/?|agents\/(herramientas|scripts|skills|specs|runbooks|tests)\/?|view\/[^/]+\/?|demo\/[^/]+\/?|\.github\/workflows\/?)$/;
 
 /** Palabras inglesas que delatan un comentario en inglés. */
 const WORDS_EN = /\b(the|and|with|from|this|that|when|where|while|not|but|for|are|was|were|been|being|have|has|had|will|would|should|could|uses?|used|using|returns?|return|create[sd]?|makes?|make|must|can|only|also|into|out|than|then|them|they|their|there|here|each|every|any|all|first|last|next|new|old|one|two|more|less|most|least|very|much|some|such|only|same|does|did|get|gets|set|sets|add|adds|remove|removes|list|lists|read|reads|write|writes|send|sends|value|values|key|keys|name|names|type|types|option|options|default|state|states|data|file|files|folder|folders|path|paths|case|cases|note|notes|step|steps|check|checks)\b/gi;
@@ -136,8 +136,8 @@ export function wordsInSpanish(name) {
 export function excepciones(raiz) {
   try {
     const crudo = readFileSync(join(raiz, "agents", "herramientas", "language-exceptions.json"), "utf8");
-    const datos = JSON.parse(crudo);
-    return datos && typeof datos === "object" ? datos : {};
+    const parsed = JSON.parse(crudo);
+    return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
     return {};
   }
@@ -163,7 +163,7 @@ export function audit(root) {
       const rel = relative(root, route).split("\\").join("/");
       if (e.isDirectory()) {
         if (SALTAR.has(e.name)) continue;
-        if (!CARPETAS_CONVENCION.test(rel + "/") && wordsInSpanish(e.name).length && !esExcepcion("nombres", rel)) {
+        if (!CONVENTION_FOLDERS.test(rel + "/") && wordsInSpanish(e.name).length && !esExcepcion("nombres", rel)) {
           output.names.push(`${rel}/  (carpeta)`);
         }
         walk(route);
@@ -206,8 +206,8 @@ export function audit(root) {
           if (!obj || typeof obj !== "object") return;
           for (const [k, v] of Object.entries(obj)) {
             const es = wordsInSpanish(k);
-            const esTareaVieja = prefix === "tasks" && (exc.tasks ?? []).some((t) => t.path === rel);
-            if (es.length && !esExcepcion("claves", rel) && !esTareaVieja && (prefix === "tasks" || prefix === "imports" || prefix === "")) {
+            const isOldTask = prefix === "tasks" && (exc.tasks ?? []).some((t) => t.path === rel);
+            if (es.length && !esExcepcion("claves", rel) && !isOldTask && (prefix === "tasks" || prefix === "imports" || prefix === "")) {
               output.keys.push(`${rel}: ${prefix ? `${prefix}.` : ""}${k}  (${es.join(", ")})`);
             }
             if (v && typeof v === "object") walkKeys(v, prefix ? `${prefix}.${k}` : k);
@@ -226,7 +226,7 @@ if (!ES_MODULO) {
   const iRaiz = args.indexOf("--raiz");
   const root = iRaiz >= 0 ? args[iRaiz + 1] : join(fileURLToPath(import.meta.url), "..", "..", "..");
   const r = audit(root);
-  const total = r.names.length + r.exports.length + r.comentarios.length + r.keys.length;
+  const count = r.names.length + r.exports.length + r.comentarios.length + r.keys.length;
   if (args.includes("--json")) {
     console.log(JSON.stringify(r, null, 2));
   } else {
@@ -239,7 +239,7 @@ if (!ES_MODULO) {
     for (const x of r.comentarios) console.log(`    - ${x}`);
     console.log(`  claves/tareas ES:       ${r.keys.length}`);
     for (const x of r.keys) console.log(`    - ${x}`);
-    console.log(`  TOTAL: ${total}`);
+    console.log(`  TOTAL: ${count}`);
   }
-  process.exit(total === 0 ? 0 : 1);
+  process.exit(count === 0 ? 0 : 1);
 }

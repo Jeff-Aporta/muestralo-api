@@ -82,6 +82,7 @@ export function putAlias(raiz, oldTag, newTag) {
     ` * @deprecated Renombrado a \`${newTag}\` (${AVISO}).`,
     " * Se retira en la Ola 6 (limpieza de alias). No usar en codigo nuevo.",
     " */",
+    // @iswc-ok: el alias extiende la clase del componente del kit y solo cambia el nombre del tag.
     `customElements.define('${oldTag}', class extends ${info.class} {});`,
     "",
   ].join("\n");

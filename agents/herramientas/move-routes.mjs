@@ -84,7 +84,7 @@ export function normalize(spec) {
  * @param {string} viejo
  * @param {string} destino
  */
-function mover(oldPath, destino, raiz) {
+function move(oldPath, destino, raiz) {
   try {
     execFileSync("git", ["mv", oldPath, destino], { cwd: raiz });
   } catch {
@@ -110,7 +110,7 @@ if (!ES_MODULO) {
     const destino = mapa[d];
     if (!existsSync(join(raiz, d))) { console.log(`AVISO: no existe la carpeta ${d}`); continue; }
     mkdirSync(dirname(join(raiz, destino)), { recursive: true });
-    mover(d, destino, raiz);
+    move(d, destino, raiz);
     moved.push({ kind: "carpeta", de: d, a: destino });
   }
   // 2. los ficheros: si su carpeta se movio, la ruta vieja se recalcula con la carpeta ya movida
@@ -126,7 +126,7 @@ if (!ES_MODULO) {
     if (oldPath === destino) continue;
     if (!existsSync(join(raiz, oldPath))) { console.log(`AVISO: no existe ${oldPath}`); continue; }
     mkdirSync(dirname(join(raiz, destino)), { recursive: true });
-    mover(oldPath, destino, raiz);
+    move(oldPath, destino, raiz);
     moved.push({ kind: "fichero", de: oldPath, a: destino });
   }
 
@@ -150,9 +150,9 @@ if (!ES_MODULO) {
     const before = txt;
     const newTxt = txt.replace(/(from\s*|import\s*\(\s*|export\s+\*\s+from\s*)(["'])([^"']+)\2/g, (all, pre, q, spec) => {
       if (!spec.startsWith(".")) return all;
-      const destinoViejo = resolveSpec(f, spec, all);
-      if (!destinoViejo) return all;
-      const destinoNew = newOf(destinoViejo);
+      const oldTarget = resolveSpec(f, spec, all);
+      if (!oldTarget) return all;
+      const destinoNew = newOf(oldTarget);
       let rel = relative(dirname(newF), destinoNew).split(sep).join("/");
       if (!rel.startsWith(".")) rel = `./${rel}`;
       // se conserva la extensión del especificador viejo (el front importa con `.js` aunque el fuente sea `.ts`)

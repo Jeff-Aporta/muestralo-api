@@ -55,12 +55,12 @@ function relativa(desde, upTo) {
  * @param {string} relViejo
  * @returns {string|null}
  */
-function findMoved(relViejo) {
-  if (movidos.has(relViejo)) return movidos.get(relViejo);
-  const m = /\.(js|mjs|ts|tsx|mts|json|scss|md)$/.exec(relViejo);
+function findMoved(oldRel) {
+  if (movidos.has(oldRel)) return movidos.get(oldRel);
+  const m = /\.(js|mjs|ts|tsx|mts|json|scss|md)$/.exec(oldRel);
   if (!m) return null;
-  const extViejo = m[1];
-  const base = relViejo.slice(0, -extViejo.length - 1);
+  const oldExt = m[1];
+  const base = oldRel.slice(0, -oldExt.length - 1);
   for (const ext of [".ts", ".tsx", ".mts", ".js", ".mjs"]) {
     const cand = base + ext;
     if (!movidos.has(cand)) continue;
@@ -68,7 +68,7 @@ function findMoved(relViejo) {
     // el import conserva SU extension (un `.ts` se importa como `.js`)
     const m2 = /\.[^./]+$/.exec(newPath);
     const newExt = m2 ? m2[0] : "";
-    return newPath.slice(0, newPath.length - newExt.length) + "." + extViejo;
+    return newPath.slice(0, newPath.length - newExt.length) + "." + oldExt;
   }
   return null;
 }
@@ -81,13 +81,13 @@ for (const route of ficheros(raiz)) {
   const txt = readFileSync(route, "utf8");
   const newDir = dirname(route);
   const oldRoute = newPaths.get(rel) ?? rel;
-  const dirViejo = resolve(raiz, dirname(oldRoute));
+  const oldDir = resolve(raiz, dirname(oldRoute));
   const newPath = txt.replace(patron, (all, pre, comilla, esp) => {
     if (!esp.startsWith(".")) return all;
-    const destinoViejo = resolve(dirViejo, esp);
-    const relViejo = relative(raiz, destinoViejo).split(sep).join("/");
-    const movido = findMoved(relViejo);
-    const newTarget = movido ?? relViejo;
+    const oldTarget = resolve(oldDir, esp);
+    const oldRel = relative(raiz, oldTarget).split(sep).join("/");
+    const movido = findMoved(oldRel);
+    const newTarget = movido ?? oldRel;
     const newSpec = relativa(newDir, resolve(raiz, newTarget));
     if (newSpec === esp) return all;
     imports++;

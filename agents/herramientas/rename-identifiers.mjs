@@ -47,14 +47,14 @@ export function renombrar(txt, mapa) {
   const m = mask(txt);
   /** @type {{ inicio: number, fin: number, nuevo: string }[]} */
   const parches = [];
-  for (const [viejo, created] of Object.entries(mapa)) {
-    if (!viejo || !created || viejo === created) continue;
+  for (const [old, created] of Object.entries(mapa)) {
+    if (!old || !created || old === created) continue;
     if (RESERVADAS.has(created)) continue;
-    const re = new RegExp(`(?<![\\w$])${viejo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w$])`, "g");
+    const re = new RegExp(`(?<![\\w$])${old.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w$])`, "g");
     let x;
     while ((x = re.exec(m))) {
-      if (m.slice(x.index, x.index + viejo.length) !== viejo) continue;
-      parches.push({ inicio: x.index, fin: x.index + viejo.length, nuevo: created });
+      if (m.slice(x.index, x.index + old.length) !== old) continue;
+      parches.push({ inicio: x.index, fin: x.index + old.length, nuevo: created });
     }
   }
   parches.sort((a, b) => a.inicio - b.inicio || b.fin - a.fin);

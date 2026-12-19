@@ -361,8 +361,8 @@ export function isObjectLike(masked, i) {
   if (ch === ":") {
     // `case 'x': { ... }` es un BLOQUE; `f(): { a: string }` es un tipo literal
     const before = masked.slice(Math.max(0, a - 240), a);
-    const desde = Math.max(before.lastIndexOf(";"), before.lastIndexOf("{"), before.lastIndexOf("}"));
-    const chunk = before.slice(desde + 1);
+    const fromIndex = Math.max(before.lastIndexOf(";"), before.lastIndexOf("{"), before.lastIndexOf("}"));
+    const chunk = before.slice(fromIndex + 1);
     if (/\bcase\b/.test(chunk) || /\bdefault\b/.test(chunk)) return false;
     return true;
   }
@@ -590,8 +590,8 @@ export function position(masked, id, group) {
   // en el CUERPO de un tipo (clase, interface, type, enum) el miembro es la forma del dato:
   // no se renombra, para que la clase y su interface sigan casando.
   if (group && group.clase) {
-    const despues = masked.slice(id.end);
-    const esMiembro = /^(\s*\??\s*[:=(;])/.test(despues) || /^\s*\(/.test(despues);
+    const after = masked.slice(id.end);
+    const esMiembro = /^(\s*\??\s*[:=(;])/.test(after) || /^\s*\(/.test(after);
     const line = masked.slice(Math.max(0, iniDecl - 200), iniDecl).split("\n").pop() ?? "";
     const inPosition = prev === "{" || prev === "," || prev === ";" || a < 0 || /^[\s]*$/.test(line);
     if (esMiembro && inPosition) return "clave";
@@ -602,12 +602,15 @@ export function position(masked, id, group) {
   if (prev === ":") return "valor";
   // la rama de un ternario (`cond ? valor : otro`): es un VALOR, no una clave
   if (prev === "?") return "valor";
-  // la clave o el miembro: `clave: Tipo`, `clave?: Tipo`, `metodo(...)`
+  // la clave o el miembro: `clave: Tipo`, `clave?: Tipo`, `metodo(...)`.
+  // Solo es CLAVE si el nombre va en posicion de miembro (`{ a: 1 }`, `interface X { a: string }`).
+  // Una anotacion de tipo (`const a: Tipo = ...`) es una DECLARACION: el nombre se renombra.
   let c = b;
   if (masked[c] === "?" || masked[c] === "!") c++;
-  if (masked[c] === ":") return "clave";
-  // desestructuracion con valor por defecto (`{ clave = 1 }`): la clave es la forma del dato
-  if (masked[b] === "=") return "porDefecto";
+  if (masked[c] === ":" && (prev === "{" || prev === "," || prev === ";")) return "clave";
+  // desestructuracion con valor por defecto (`{ clave = 1 }`): la clave es la forma del dato.
+  // Solo dentro de un patron (`{ a = 1 }`, `[a = 1]`); una asignacion normal (`const a = ...`) NO lo es.
+  if (masked[b] === "=" && (prev === "{" || prev === "," || prev === "[")) return "porDefecto";
   // metodo: `{ metodo() {} }` o `interface X { f(): void }`. Solo en posicion de miembro:
   // una llamada (`f(x)`) no es un metodo. Un miembro puede empezar la linea.
   let lineStart = id.ini - 1;

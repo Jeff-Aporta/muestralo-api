@@ -28,7 +28,7 @@ for (const line of g(["diff", "--cached", "--name-status", "-M"]).split("\n")) {
 }
 
 /** @type {Map<string, string>} ruta nueva -> ruta vieja */
-const newPaths = new Map([...movidos].map(([viejo, newPath]) => [newPath, viejo]));
+const newPaths = new Map([...movidos].map(([old, newPath]) => [newPath, old]));
 
 const SALTAR = new Set(["node_modules", ".git", "dist", "vendor", "build", "coverage", ".deno", ".tmp", ".cache"]);
 const CODE = new Set([".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs"]);
@@ -48,8 +48,8 @@ function ficheros(dir) {
 }
 
 /** Ruta relativa desde `desde` hasta `hasta`, con `./` al principio y separadores POSIX. */
-function relativa(desde, until) {
-  let r = relative(desde, until).split(sep).join("/");
+function relativa(fromIndex, until) {
+  let r = relative(fromIndex, until).split(sep).join("/");
   if (!r.startsWith(".")) r = `./${r}`;
   return r;
 }
@@ -60,26 +60,26 @@ function relativa(desde, until) {
  * @param {string} relViejo
  * @returns {string|null}
  */
-function searchMovido(relViejo) {
-  if (movidos.has(relViejo)) return movidos.get(relViejo);
-  const m = /\.(js|mjs|ts|tsx|mts|json|scss|md|ogg)$/.exec(relViejo);
+function searchMovido(oldRel) {
+  if (movidos.has(oldRel)) return movidos.get(oldRel);
+  const m = /\.(js|mjs|ts|tsx|mts|json|scss|md|ogg)$/.exec(oldRel);
   if (!m) return null;
-  const extViejo = m[1];
-  const base = relViejo.slice(0, -extViejo.length - 1);
+  const oldExt = m[1];
+  const base = oldRel.slice(0, -oldExt.length - 1);
   for (const ext of [".ts", ".tsx", ".mts", ".js", ".mjs", ".json", ".ogg", ".md"]) {
     const cand = base + ext;
     if (!movidos.has(cand)) continue;
     const newPath = movidos.get(cand);
     const m2 = /\.[^./]+$/.exec(newPath);
     const extCreated = m2 ? m2[0] : "";
-    return newPath.slice(0, newPath.length - extCreated.length) + "." + extViejo;
+    return newPath.slice(0, newPath.length - extCreated.length) + "." + oldExt;
   }
   return null;
 }
 
 /** La ruta de un destino viejo, tal cual (con su extension), o `null` si no existe. */
-function routeOf(relViejo) {
-  return relViejo;
+function routeOf(oldRel) {
+  return oldRel;
 }
 
 // `new URL("<spec>", import.meta.url)` y `new URL("<spec>", import.meta.url)`
@@ -91,17 +91,17 @@ let tocados = 0;
 let routes = 0;
 for (const route of ficheros(raiz)) {
   const rel = relative(raiz, route).split(sep).join("/");
-  const routeVieja = newPaths.get(rel) ?? rel;
-  const dirViejo = resolve(raiz, dirname(routeVieja));
+  const oldRoute = newPaths.get(rel) ?? rel;
+  const oldDir = resolve(raiz, dirname(oldRoute));
   const dirCreated = dirname(route);
   const txt = readFileSync(route, "utf8");
 
   let newPath = txt.replace(patronUrl, (all, comilla, spec) => {
     if (!spec.startsWith(".")) return all;
-    const destinoViejo = resolve(dirViejo, spec);
-    const relViejo = relative(raiz, destinoViejo).split(sep).join("/");
-    const movido = searchMovido(relViejo);
-    const destinoCreated = movido ?? routeOf(relViejo);
+    const oldTarget = resolve(oldDir, spec);
+    const oldRel = relative(raiz, oldTarget).split(sep).join("/");
+    const movido = searchMovido(oldRel);
+    const destinoCreated = movido ?? routeOf(oldRel);
     const espCreated = relativa(dirCreated, resolve(raiz, destinoCreated));
     if (espCreated === spec) return all;
     routes++;
@@ -113,10 +113,10 @@ for (const route of ficheros(raiz)) {
     if (!parts.length) return all;
     const first = parts[0];
     if (!first.startsWith("..")) return all;
-    const destinoViejo = resolve(dirViejo, parts.join("/"));
-    const relViejo = relative(raiz, destinoViejo).split(sep).join("/");
-    const movido = searchMovido(relViejo);
-    const destinoCreated = movido ?? routeOf(relViejo);
+    const oldTarget = resolve(oldDir, parts.join("/"));
+    const oldRel = relative(raiz, oldTarget).split(sep).join("/");
+    const movido = searchMovido(oldRel);
+    const destinoCreated = movido ?? routeOf(oldRel);
     const relCreated = relative(dirCreated, resolve(raiz, destinoCreated)).split(sep).join("/");
     if (relCreated === parts.join("/")) return all;
     const createdArgs = relCreated.split("/").map((p) => JSON.stringify(p)).join(", ");
