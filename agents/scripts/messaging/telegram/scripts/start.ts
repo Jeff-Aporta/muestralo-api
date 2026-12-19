@@ -9,7 +9,7 @@
  * El entorno lo dice TODO (plantillas/telegram.env.example). Si falta el token, el bot lo dice y
  * sale: es mejor que quedarse mudo.
  */
-import { createCliente } from "../src/channel/telegram-api.ts";
+import { createClient } from "../src/channel/telegram-api.ts";
 import { createMotor } from "../src/agent/bot.ts";
 import { loadConfig, summaryConfig } from "../src/core/config.ts";
 import { writeHeartbeat } from "../src/core/heartbeat.ts";
@@ -39,8 +39,8 @@ const FICHERO_SESSIONS = path.join(cfg.estadoDir, "sesiones.json");
 /** Lee las sesiones guardadas. */
 function readSessions(): Record<string, string> {
   try {
-    const dato = JSON.parse(fs.readFileSync(FICHERO_SESSIONS, "utf8")) as unknown;
-    return dato && typeof dato === "object" ? (dato as Record<string, string>) : {};
+    const item = JSON.parse(fs.readFileSync(FICHERO_SESSIONS, "utf8")) as unknown;
+    return item && typeof item === "object" ? (item as Record<string, string>) : {};
   } catch {
     return {};
   }
@@ -58,7 +58,7 @@ function saveSessions(mapa: Record<string, string>): void {
 
 const sessions = readSessions();
 
-const cliente = createCliente({
+const client = createClient({
   token: cfg.token,
   base: cfg.apiBase,
   timeoutMs: 60_000,
@@ -67,7 +67,7 @@ const cliente = createCliente({
 // La identidad real del bot (para saber si el autor cita a este bot).
 let botId: number | null = null;
 try {
-  const me = await cliente.getMe();
+  const me = await client.getMe();
   botId = Number((me as { id?: number })?.id ?? 0) || null;
   log.info("identidad del bot", { bot_id: botId, nombre: (me as { username?: string })?.username ?? null });
 } catch (e) {
@@ -77,7 +77,7 @@ try {
 }
 
 const motor = createMotor({
-  cliente,
+  cliente: client,
   botId,
   // EL STT: la nota de voz se transcribe con el módulo COMPARTIDO (ia-gratis de deno-utils), el mismo que
   // usa el bot de WhatsApp. Las llaves se leen de los ficheros que declara la configuración.
@@ -179,14 +179,14 @@ function recorte(text: string, max = 3500): string {
 async function createPensando(chatId: number, threadId: number) {
   let id: number | null = null;
   try {
-    const m = await cliente.sendMessage({ chat: chatId, thread: threadId }, "Pensando…");
+    const m = await client.sendMessage({ chat: chatId, thread: threadId }, "Pensando…");
     id = Number((m as { message_id?: number })?.message_id ?? 0) || null;
   } catch { /* sin mensaje de pensando */ }
   let last = 0;
   let enCurso: Promise<unknown> = Promise.resolve();
   const edit = (text: string) => {
     if (!id) return;
-    enCurso = enCurso.then(() => cliente.editMessageText(chatId, id!, text)).catch(() => {});
+    enCurso = enCurso.then(() => client.editMessageText(chatId, id!, text)).catch(() => {});
   };
   return {
     actualizar(p: string) {
@@ -204,7 +204,7 @@ async function createPensando(chatId: number, threadId: number) {
         edit(text);
         await enCurso;
       } else {
-        await cliente.sendMessage({ chat: chatId, thread: threadId }, text).catch(() => {});
+        await client.sendMessage({ chat: chatId, thread: threadId }, text).catch(() => {});
       }
     },
   };

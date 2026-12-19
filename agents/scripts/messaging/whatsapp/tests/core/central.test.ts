@@ -11,14 +11,14 @@ import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlit
 import { createWhatsapp } from "../../plugin/whatsapp/server.ts";
 import { createQueue } from "../../src/core/queue.ts";
 import { createGateway } from "../../src/gateway/gateway.ts";
-import { createRegistroCentral } from "../../src/core/central.ts";
+import { createCentralRegistry } from "../../src/core/central.ts";
 import { sign } from "../../src/gateway/signature.ts";
 import type { Dispatch } from "../../src/core/schemas.ts";
 import { extrasGateway } from "../gateway/_helpers.ts";
 
 const SECRET = "app-secret-de-prueba";
 const PHONE = "1522115044307992";
-const CLIENTE = "573000000000"; // un número inventado: nada sale de esta máquina
+const CLIENT = "573000000000"; // un número inventado: nada sale de esta máquina
 
 /** El gateway con el registro central ENCENDIDO (la base de la app, en un temporal). */
 async function montar() {
@@ -31,7 +31,7 @@ async function montar() {
   });
   await wa.seed();
   const queue = createQueue(2);
-  const central = createRegistroCentral({ activo: true, raiz: tmp });
+  const central = createCentralRegistry({ activo: true, raiz: tmp });
   const gw = createGateway({
     ...EXTRAS,
     cfg: { ...EXTRAS.cfg, roots: ["573107257814"] },
@@ -61,13 +61,13 @@ const payload = (from: string, id: string, text: string) => ({
 Deno.test("central: lo que sale y lo que llega queda en la base de la app (con wamid y hash)", async () => {
   const { tmp, db, gw, post, central, cola: queue } = await montar();
   const base = join(tmp, "apps", "chat-assistant", "db", "chat-assistant.sqlite");
-  await post(payload(CLIENTE, "wamid.ENTRANTE.1", "hola"));
+  await post(payload(CLIENT, "wamid.ENTRANTE.1", "hola"));
   await queue.drenar(5000);
   // EL HILO (la conversación) y los dos mensajes (el que llegó y el que salió).
   const registry = new DatabaseSync(base, { readOnly: true });
   const threads = registry.prepare("SELECT clave, appid, canal, chat_id FROM hilos").all() as Record<string, unknown>[];
   assertEquals(threads.length, 1, "la conversación abre un hilo");
-  assertEquals(threads[0]!["clave"], `chat-assistant:wpp:${CLIENTE}`);
+  assertEquals(threads[0]!["clave"], `chat-assistant:wpp:${CLIENT}`);
   assertEquals(threads[0]!["appid"], "chat-assistant");
   const messages = registry.prepare("SELECT tdespacio, iref, direccion, estado, id_externo FROM com_mensajes ORDER BY id").all() as Record<string, unknown>[];
   assertEquals(messages.length, 2, "el entrante y el saliente");
@@ -93,7 +93,7 @@ Deno.test("central: el `hash` único impide duplicar (registrar dos veces deja U
   const { tmp, db, central } = await montar();
   const input = {
     appid: "chat-assistant",
-    destino: CLIENTE,
+    destino: CLIENT,
     direccion: "out" as const,
     texto: "el mismo mensaje",
     tipo: "text",

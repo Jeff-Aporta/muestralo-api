@@ -11,9 +11,9 @@ const keys = new Map<string, CryptoKey>();
 async function keyOf(secret: string): Promise<CryptoKey> {
   const previa = keys.get(secret);
   if (previa) return previa;
-  const llave = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
-  keys.set(secret, llave);
-  return llave;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  keys.set(secret, key);
+  return key;
 }
 
 /** Hex → bytes (null si no es hex válido de 64 caracteres). */
@@ -39,12 +39,12 @@ export async function signatureValida(body: string, header: string | null, secre
   if (!secret || !header?.startsWith("sha256=")) return false;
   const signature = bytesOfHex(header.slice(7));
   if (!signature) return false;
-  const llave = await keyOf(secret);
+  const key = await keyOf(secret);
   const data = new TextEncoder().encode(body);
-  if (await crypto.subtle.verify("HMAC", llave, signature, data)) return true;
+  if (await crypto.subtle.verify("HMAC", key, signature, data)) return true;
   const escapado = escaparUnicode(body);
   if (escapado === body) return false;
-  return await crypto.subtle.verify("HMAC", llave, signature, new TextEncoder().encode(escapado));
+  return await crypto.subtle.verify("HMAC", key, signature, new TextEncoder().encode(escapado));
 }
 
 /** Firma un cuerpo (para pruebas y para simular a Meta). */

@@ -184,7 +184,7 @@ export function normalizeUpdate(
  * Es solo la memoria de las huellas (el que las guarda en disco es el motor): cuando se llena,
  * se queda con las ultimas, para no crecer sin fin.
  */
-export class RegistroHuellas {
+export class FingerprintRegistry {
   #list: string[] = [];
 
   constructor(

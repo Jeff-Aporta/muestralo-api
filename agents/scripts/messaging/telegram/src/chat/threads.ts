@@ -110,8 +110,8 @@ export type MessageTelegram = {
 };
 
 /** ¿Es esto un objeto con campos (y no un null, un array ni un valor simple)? */
-export function esObject(valor: unknown): valor is Record<string, unknown> {
-  return typeof valor === "object" && valor !== null && !Array.isArray(valor);
+export function esObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // ---------- donde vive el estado ----------
@@ -155,10 +155,10 @@ function readJson(fichero: string, porDefecto: unknown): unknown {
 }
 
 /** Escribe un JSON del estado (crea la carpeta si hace falta). */
-function saveJson(fichero: string, dato: unknown): boolean {
+function saveJson(fichero: string, item: unknown): boolean {
   try {
     fs.mkdirSync(path.dirname(fichero), { recursive: true });
-    fs.writeFileSync(fichero, JSON.stringify(dato, null, 1), "utf8");
+    fs.writeFileSync(fichero, JSON.stringify(item, null, 1), "utf8");
     return true;
   } catch {
     return false;
@@ -242,7 +242,7 @@ export function nameTopic(chat: number | string, thread?: number | string | null
 }
 
 /** ¿Este hilo es un tema con nombre propio (no el "general" del foro)? */
-function esTopicConName(chat: number | string, thread?: number | string | null): boolean {
+function isTopicWithName(chat: number | string, thread?: number | string | null): boolean {
   const saved = topics()[keyThread(chat, thread)];
   const name = String(saved?.nombre ?? "").trim();
   return !!(name && !/^general$/i.test(name));
@@ -260,7 +260,7 @@ export function threadOf(msg: { chat?: ChatTelegram; message_thread_id?: number 
   const esForo = esGroup && (msg?.chat?.is_forum === true || Number(msg?.message_thread_id ?? 0) > 0);
   let thread = Number(msg?.message_thread_id ?? 0) || 0;
   if (!esGroup) thread = 0;
-  else if (thread === 1 && !esTopicConName(chat, 1)) thread = 0;
+  else if (thread === 1 && !isTopicWithName(chat, 1)) thread = 0;
   return { chat, thread, clave: keyThread(chat, thread), esGrupo: esGroup, esForo, tipo };
 }
 
@@ -294,14 +294,14 @@ export function allowed(): Allowed {
   const users: number[] = Array.isArray(usersBruto)
     ? usersBruto.map((x: unknown) => Number(x)).filter((x: number) => Number.isFinite(x))
     : [];
-  const numero = (v: unknown): number | null => {
+  const phone = (v: unknown): number | null => {
     if (v == null || v === "") return null;
     const n = Number(v);
     return Number.isFinite(n) ? n : null;
   };
   return {
-    chat: numero(bruto["chat"]),
-    owner: numero(bruto["owner"]),
+    chat: phone(bruto["chat"]),
+    owner: phone(bruto["owner"]),
     usuarios: users,
     temas: esObject(bruto["temas"]) ? (bruto["temas"] as Record<string, number[]>) : {},
     grupos: esObject(bruto["grupos"]) ? (bruto["grupos"] as Record<string, Group>) : {},
@@ -347,11 +347,11 @@ export function openGroup(chat: number | string, open = true): Group {
   saveJson(routeState(FICHEROS.gruposAbiertos), abiertos);
   // 2) y tambien en permitidos.json (informativo)
   const list = allowed();
-  const anterior = list.grupos[key] ?? { chat: Number(chat) || 0, nombre: null, activo: true };
+  const previous = list.grupos[key] ?? { chat: Number(chat) || 0, nombre: null, activo: true };
   const group: Group = {
-    ...anterior,
+    ...previous,
     chat: Number(chat) || 0,
-    activo: anterior.activo !== false,
+    activo: previous.activo !== false,
     abierto: !!open,
     actualizado: now(),
   };
@@ -373,11 +373,11 @@ export function groups(): Record<string, Group> {
 export function registrarGroup(chat: number | string, name: string | null | undefined): Group {
   const list = allowed();
   const key = String(chat);
-  const anterior = list.grupos[key] ?? { chat: Number(chat) || 0, nombre: null, activo: true };
+  const previous = list.grupos[key] ?? { chat: Number(chat) || 0, nombre: null, activo: true };
   const group: Group = {
-    ...anterior,
+    ...previous,
     chat: Number(chat) || 0,
-    nombre: String(name ?? anterior.nombre ?? "").trim() || null,
+    nombre: String(name ?? previous.nombre ?? "").trim() || null,
     activo: true,
     ultimo: now(),
     actualizado: now(),
@@ -412,36 +412,36 @@ export type Client = {
 };
 
 /** Los chats marcados como de cliente. */
-export function clientes(): Record<string, Client> {
+export function clients(): Record<string, Client> {
   const bruto = readJson(routeState(FICHEROS.clientes), {});
   return esObject(bruto) ? (bruto as Record<string, Client>) : {};
 }
 
 /** ¿Este chat esta en modo cliente? */
-export function esCliente(chat: number | string): boolean {
+export function isClient(chat: number | string): boolean {
   const id = Number(chat);
   if (!Number.isFinite(id) || id === 0) return false;
-  const ficha = clientes()[String(id)];
+  const ficha = clients()[String(id)];
   if (!ficha || typeof ficha !== "object") return false;
   return ficha.activo !== false;
 }
 
 /** Marca un chat como de cliente (devuelve la ficha). */
-export function markCliente(
+export function markClient(
   chat: number | string,
   { autor: author = null, nombre: name = null }: { autor?: number | null; nombre?: string | null } = {},
 ): Client | null {
   const id = Number(chat);
   if (!Number.isFinite(id) || id === 0) return null;
-  const list = clientes();
+  const list = clients();
   const key = String(id);
-  const anterior = list[key] ?? ({} as Client);
+  const previous = list[key] ?? ({} as Client);
   const ficha: Client = {
-    ...anterior,
+    ...previous,
     chat: id,
-    nombre: String(name ?? anterior.nombre ?? "").trim() || null,
+    nombre: String(name ?? previous.nombre ?? "").trim() || null,
     activo: true,
-    autor: author != null ? Number(author) : (anterior.autor ?? null),
+    autor: author != null ? Number(author) : (previous.autor ?? null),
     ts: now(),
   };
   list[key] = ficha;
@@ -450,20 +450,20 @@ export function markCliente(
 }
 
 /** Quita la marca de cliente (devuelve la ficha que habia, o null). */
-export function removeCliente(chat: number | string): Client | null {
+export function removeClient(chat: number | string): Client | null {
   const id = Number(chat);
-  const list = clientes();
+  const list = clients();
   const key = String(id);
-  const anterior = list[key] ?? null;
-  if (!anterior) return null;
+  const previous = list[key] ?? null;
+  if (!previous) return null;
   delete list[key];
   saveJson(routeState(FICHEROS.clientes), list);
-  return anterior;
+  return previous;
 }
 
 /** Los chats en modo cliente. */
-export function listClientes(): Client[] {
-  return Object.values(clientes()).filter((x) => x && typeof x === "object" && x.activo !== false);
+export function listClients(): Client[] {
+  return Object.values(clients()).filter((x) => x && typeof x === "object" && x.activo !== false);
 }
 
 // ---------- la puerta: quien puede hablar con el bot ----------

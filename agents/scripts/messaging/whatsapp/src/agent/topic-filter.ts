@@ -30,7 +30,7 @@
  * Ver `specs/prueba-app.md` (el QUÉ) y `specs/whatsapp.md`.
  */
 import { log } from "../core/log.ts";
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 import { readJson } from "../core/json-file.ts";
 import { writeJson } from "../core/json-file.ts";
 import type { Embebedor } from "./clean-response.ts";
@@ -175,7 +175,7 @@ export function createStorageTopic(route: string): StorageTopic {
 }
 
 /** Los ajustes por defecto del filtro (los del autor: tres avisos y dos horas). */
-export const AJUSTES_TOPIC_POR_DEFECTO: AjustesTopic = {
+export const DEFAULT_SETTINGS_TOPIC: AjustesTopic = {
   activa: true,
   avisos: 3,
   penalizacionMin: 120,
@@ -243,7 +243,7 @@ export function createDecideTopic(launcher: Launcher, op: { modelo: string; perf
       if (t.includes("en_tema")) return "en_tema";
       return "indefinido";
     } catch (e) {
-      logError("tema_modelo_error", e);
+      logFailure("tema_modelo_error", e);
       return "indefinido";
     }
   };
@@ -276,13 +276,13 @@ const MAX_CACHE_TOPIC = 32;
 
 /** Crea el filtro de tema. */
 export function createFilterTopic(op: OptionsFilterTopic): FilterTopic {
-  const ajustes: AjustesTopic = { ...AJUSTES_TOPIC_POR_DEFECTO, ...(op.ajustes ?? {}) };
-  const maxAvisos = Math.max(1, Number(ajustes.avisos) || AJUSTES_TOPIC_POR_DEFECTO.avisos);
-  const minutes = Math.max(1, Number(ajustes.penalizacionMin) || AJUSTES_TOPIC_POR_DEFECTO.penalizacionMin);
-  const margin = Number(ajustes.margen ?? AJUSTES_TOPIC_POR_DEFECTO.margen) || AJUSTES_TOPIC_POR_DEFECTO.margen;
-  const marginOutside = Number(ajustes.margenFuera ?? AJUSTES_TOPIC_POR_DEFECTO.margenFuera) ||
-    AJUSTES_TOPIC_POR_DEFECTO.margenFuera;
-  const minimo = Number(ajustes.minimo ?? AJUSTES_TOPIC_POR_DEFECTO.minimo) || AJUSTES_TOPIC_POR_DEFECTO.minimo;
+  const settings: AjustesTopic = { ...DEFAULT_SETTINGS_TOPIC, ...(op.ajustes ?? {}) };
+  const maxAvisos = Math.max(1, Number(settings.avisos) || DEFAULT_SETTINGS_TOPIC.avisos);
+  const minutes = Math.max(1, Number(settings.penalizacionMin) || DEFAULT_SETTINGS_TOPIC.penalizacionMin);
+  const margin = Number(settings.margen ?? DEFAULT_SETTINGS_TOPIC.margen) || DEFAULT_SETTINGS_TOPIC.margen;
+  const marginOutside = Number(settings.margenFuera ?? DEFAULT_SETTINGS_TOPIC.margenFuera) ||
+    DEFAULT_SETTINGS_TOPIC.margenFuera;
+  const minimo = Number(settings.minimo ?? DEFAULT_SETTINGS_TOPIC.minimo) || DEFAULT_SETTINGS_TOPIC.minimo;
 
   // LOS VECTORES DE LOS EJEMPLOS, POR APP (cacheados): los ejemplos del `app.yml` no cambian en cada mensaje.
   const cache = new Map<string, VectoresTopic>();
@@ -309,7 +309,7 @@ export function createFilterTopic(op: OptionsFilterTopic): FilterTopic {
     const saved = cache.get(key);
     if (saved) return saved;
     const v = await op.embebedor([...inside, ...outside]).catch((e) => {
-      logError("tema_embebedor_error", e);
+      logFailure("tema_embebedor_error", e);
       return null;
     });
     if (!v || v.length !== inside.length + outside.length) return null;
@@ -328,7 +328,7 @@ export function createFilterTopic(op: OptionsFilterTopic): FilterTopic {
     const vectores = await vectoresOf(app);
     if (!vectores) return "indefinido";
     const vm = await op.embebedor([text]).catch((e) => {
-      logError("tema_embebedor_error", e);
+      logFailure("tema_embebedor_error", e);
       return null;
     });
     if (!vm || vm.length !== 1) return "indefinido";
@@ -371,7 +371,7 @@ export function createFilterTopic(op: OptionsFilterTopic): FilterTopic {
       const text = String(turn.texto ?? "").trim();
       const slug = String(turn.app?.slug ?? "").trim();
       const phone = String(turn.telefono ?? "").replace(/\D/g, "");
-      if (!ajustes.activa || !text || !slug || !phone) {
+      if (!settings.activa || !text || !slug || !phone) {
         return { veredicto: "en_tema", respuesta: null, silencio: false, avisos: 0, penalizado: false, ignorado: false };
       }
       const state = await op.almacen.estado(phone, slug);

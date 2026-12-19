@@ -11,7 +11,7 @@
  */
 
 import { assertEquals, assertExists, assertNotEquals } from "@std/assert";
-import { huellaMessage, normalizeUpdate, RegistroHuellas, textOf } from "../../src/channel/reception.ts";
+import { huellaMessage, normalizeUpdate, FingerprintRegistry, textOf } from "../../src/channel/reception.ts";
 
 Deno.test("el texto de una foto llega en caption (no se pierde)", () => {
   const message = normalizeUpdate({
@@ -172,7 +172,7 @@ Deno.test("la cita del autor se queda en el mensaje normalizado", () => {
 });
 
 Deno.test("el registro de huellas no deja pasar dos veces el mismo mensaje", () => {
-  const registry = new RegistroHuellas(10, 5);
+  const registry = new FingerprintRegistry(10, 5);
   assertEquals(registry.visto("abc"), false);
   assertEquals(registry.marcar("abc"), true);
   assertEquals(registry.visto("abc"), true);
@@ -182,7 +182,7 @@ Deno.test("el registro de huellas no deja pasar dos veces el mismo mensaje", () 
 });
 
 Deno.test("el registro de huellas se queda con las ultimas cuando se llena", () => {
-  const registry = new RegistroHuellas(4, 2);
+  const registry = new FingerprintRegistry(4, 2);
   for (let i = 0; i < 4; i++) registry.marcar(`h${i}`);
   assertEquals(registry.tamano(), 4);
   // al pasar del maximo, se queda con las ultimas (no crece sin fin)

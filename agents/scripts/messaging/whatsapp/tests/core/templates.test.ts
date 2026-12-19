@@ -18,7 +18,7 @@ import { loadApps } from "../../src/gateway/apps.ts";
 import { fromFileUrl } from "@std/path";
 import { bodyTemplate } from "../../src/gateway/graph.ts";
 import { decide } from "../../src/gateway/graph.ts";
-import { esErrorOfTemplate } from "../../src/gateway/graph.ts";
+import { isFailureFromTemplate } from "../../src/gateway/graph.ts";
 import { extrasGateway } from "../gateway/_helpers.ts";
 import type { AppDef } from "../../src/core/schemas.ts";
 import type { Dispatch } from "../../src/core/schemas.ts";
@@ -31,7 +31,7 @@ const PHONE = "573100000000";
 
 const OK = (): Dispatch => ({ ok: true, wamid: "wamid.OK", error: null, codigo: null, intentos: 1, reintentable: false });
 
-const APP_CON_PLANILLA: AppDef = {
+const APP_WITH_TEMPLATE: AppDef = {
   slug: "demo",
   nombre: "App de ejemplo",
   descripcion: "",
@@ -48,7 +48,7 @@ const APP_CON_PLANILLA: AppDef = {
   iapp: "demo",
   api: true,
 };
-const APP_SIN_PLANILLA: AppDef = { ...APP_CON_PLANILLA, plantillaFueraVentana: null };
+const APP_WITHOUT_TEMPLATE: AppDef = { ...APP_WITH_TEMPLATE, plantillaFueraVentana: null };
 
 /** El gateway con una app (con o sin plantilla) y un número: sin ventana abierta (nadie ha escrito). */
 async function montarGateway(options: { app?: AppDef; plantillas?: boolean } = {}) {
@@ -68,7 +68,7 @@ async function montarGateway(options: { app?: AppDef; plantillas?: boolean } = {
     ...extras,
     cfg,
     wa,
-    apps: [options.app ?? APP_CON_PLANILLA],
+    apps: [options.app ?? APP_WITH_TEMPLATE],
     cola: createQueue(2),
     enviar: (iphone, body) => {
       sent.push({ iphone, cuerpo: body });
@@ -94,7 +94,7 @@ Deno.test("W-3: fuera de la ventana de 24 h, si la app tiene plantilla, sale la 
 });
 
 Deno.test("W-3: fuera de la ventana y SIN plantilla no se manda nada (el aviso queda en cola)", async () => {
-  const { gw, enviados: sent, db } = await montarGateway({ app: APP_SIN_PLANILLA });
+  const { gw, enviados: sent, db } = await montarGateway({ app: APP_WITHOUT_TEMPLATE });
   const ok = await gw.avisar(PHONE, "demo", "Tu pago está aprobado");
   assertEquals(ok, false, "sin plantilla no se puede escribir");
   assertEquals(sent.length, 0, "no sale ningún mensaje");
@@ -121,17 +121,17 @@ Deno.test("W-3: la plantilla lleva sus parámetros ({{1}}, {{2}}…)", () => {
 Deno.test("W-3: la app de negocio declara su plantilla fuera de ventana (con su categoría)", () => {
   // Las apps no están en este repo: la que declara la plantilla es un FIXTURE (`tests/fixtures/apps/`).
   const apps = loadApps(RAIZ);
-  const conBusiness = apps.find((a) => a.slug === "test-app")!;
-  assert(conBusiness.plantillaFueraVentana, "la app con negocio declara la plantilla");
-  assertEquals(conBusiness.plantillaFueraVentana?.nombre, "aviso_pago_confirmado");
-  assertEquals(conBusiness.plantillaFueraVentana?.idioma, "es");
-  assertEquals(conBusiness.plantillaFueraVentana?.categoria, "UTILITY");
+  const withBusiness = apps.find((a) => a.slug === "test-app")!;
+  assert(withBusiness.plantillaFueraVentana, "la app con negocio declara la plantilla");
+  assertEquals(withBusiness.plantillaFueraVentana?.nombre, "aviso_pago_confirmado");
+  assertEquals(withBusiness.plantillaFueraVentana?.idioma, "es");
+  assertEquals(withBusiness.plantillaFueraVentana?.categoria, "UTILITY");
 });
 
 Deno.test("W-3: los errores de plantilla de Meta no se reintentan (son de configuración)", () => {
   for (const code of [132000, 132001, 132005, 132007]) {
-    assert(esErrorOfTemplate(code), String(code));
+    assert(isFailureFromTemplate(code), String(code));
     assertEquals(decide(code, 400, 1).reintentar, false, String(code));
   }
-  assertEquals(esErrorOfTemplate(131047), false, "el de la ventana no es de plantilla");
+  assertEquals(isFailureFromTemplate(131047), false, "el de la ventana no es de plantilla");
 });

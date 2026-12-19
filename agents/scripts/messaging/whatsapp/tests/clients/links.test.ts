@@ -75,8 +75,8 @@ Deno.test("enlaces: /url/{codigo}?json=1 dice el destino (y no gasta el enlace)"
   assertEquals(res.status, 200);
   const data = await res.json();
   assertEquals(data.destino, WOMPI, "dice a dónde lleva");
-  const despues = await gw.fetch(new Request(`https://bot.ejemplo/url/${corto!.codigo}`));
-  assertEquals(despues.status, 302, "consultar no gastó el enlace");
+  const after = await gw.fetch(new Request(`https://bot.ejemplo/url/${corto!.codigo}`));
+  assertEquals(after.status, 302, "consultar no gastó el enlace");
   await db.destroy();
 });
 
@@ -93,8 +93,8 @@ Deno.test("cdn: el bot publica sus archivos (con su ETag) y no deja salir de la 
   assertEquals(res.status, 200);
   assert((res.headers.get("content-type") ?? "").includes("text/html"), "con su tipo MIME");
   assert(res.headers.get("etag"), "con su ETag (para la caché)");
-  const conEtag = await gw.fetch(new Request("https://bot.ejemplo/cdn/wa/resolver.html", { headers: { "if-none-match": res.headers.get("etag")! } }));
-  assertEquals(conEtag.status, 304, "con el ETag ya descargado no se vuelve a mandar");
+  const withEtag = await gw.fetch(new Request("https://bot.ejemplo/cdn/wa/resolver.html", { headers: { "if-none-match": res.headers.get("etag")! } }));
+  assertEquals(withEtag.status, 304, "con el ETag ya descargado no se vuelve a mandar");
   const outside = await gw.fetch(new Request("https://bot.ejemplo/cdn/wa/..%2F..%2Fdeno.json"));
   assertEquals(outside.status, 400, "no se sale de la carpeta");
   await db.destroy();

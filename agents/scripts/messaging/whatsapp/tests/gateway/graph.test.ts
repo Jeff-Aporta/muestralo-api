@@ -8,13 +8,13 @@ import { split } from "../../src/gateway/graph.ts";
 
 /** fetch de mentira que contesta en orden las respuestas dadas. */
 function fetchFalse(responses: [number, unknown][]) {
-  const pedidos: string[] = [];
+  const orders: string[] = [];
   const f = (url: string | URL | Request) => {
-    pedidos.push(String(url));
+    orders.push(String(url));
     const [status, json] = responses.shift() ?? [500, {}];
     return Promise.resolve(new Response(JSON.stringify(json), { status, headers: { "content-type": "application/json" } }));
   };
-  return { f: f as typeof fetch, pedidos };
+  return { f: f as typeof fetch, pedidos: orders };
 }
 
 Deno.test("graph: decidir reintenta 5xx, red y throttling; no reintenta ventana, pago ni destinatario de prueba", () => {
@@ -26,17 +26,17 @@ Deno.test("graph: decidir reintenta 5xx, red y throttling; no reintenta ventana,
 });
 
 Deno.test("graph: un 500 y luego ok = enviado al segundo intento, con el wamid", async () => {
-  const { f, pedidos } = fetchFalse([[500, { error: { code: 1, message: "tmp" } }], [200, { messages: [{ id: "wamid.OK" }] }]]);
+  const { f, pedidos: orders } = fetchFalse([[500, { error: { code: 1, message: "tmp" } }], [200, { messages: [{ id: "wamid.OK" }] }]]);
   const send = createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0, intentos: 3 });
   const r = await send("PH1", bodyText("57300", "hola"));
   assertEquals([r.ok, r.wamid, r.intentos], [true, "wamid.OK", 2]);
-  assertEquals(pedidos[0], "https://graph.facebook.com/v25.0/PH1/messages");
+  assertEquals(orders[0], "https://graph.facebook.com/v25.0/PH1/messages");
 });
 
 Deno.test("graph: cuenta bloqueada por pago (131042) falla de una, sin reintentos y sin lanzar", async () => {
-  const { f, pedidos } = fetchFalse([[400, { error: { code: 131042, message: "Business eligibility payment issue" } }]]);
+  const { f, pedidos: orders } = fetchFalse([[400, { error: { code: 131042, message: "Business eligibility payment issue" } }]]);
   const r = await createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0 })("PH1", bodyText("57300", "hola"));
-  assertEquals([r.ok, r.codigo, pedidos.length], [false, 131042, 1]);
+  assertEquals([r.ok, r.codigo, orders.length], [false, 131042, 1]);
   assert(r.error?.startsWith("131042"));
 });
 

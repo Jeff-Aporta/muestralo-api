@@ -103,23 +103,23 @@ export function migrarNameBd(routes: RoutesBdChat, log: Log = logPorDefecto): {
   antiguaIntacta: boolean;
   aviso: string | null;
 } {
-  const resultado = { migrada: false, antiguaIntacta: false, aviso: null as string | null };
+  const result = { migrada: false, antiguaIntacta: false, aviso: null as string | null };
   try {
-    if (!fs.existsSync(routes.antigua)) return resultado;
+    if (!fs.existsSync(routes.antigua)) return result;
     if (fs.existsSync(routes.propia)) {
-      resultado.antiguaIntacta = true;
-      resultado.aviso = `la base antigua ${routes.antigua} sigue junto a la de este nodo (${
+      result.antiguaIntacta = true;
+      result.aviso = `la base antigua ${routes.antigua} sigue junto a la de este nodo (${
         path.basename(routes.propia)
       }): no se toca. Lo que le falte se recupera del historial.jsonl.`;
-      return resultado;
+      return result;
     }
     fs.renameSync(routes.antigua, routes.propia);
-    resultado.migrada = true;
+    result.migrada = true;
     log(`[bd] la base del chat ahora es ${path.basename(routes.propia)} (el nombre lleva el nodo)`);
   } catch (e) {
-    resultado.aviso = "no se pudo renombrar la base del chat: " + ((e as Error)?.message ?? e);
+    result.aviso = "no se pudo renombrar la base del chat: " + ((e as Error)?.message ?? e);
   }
-  return resultado;
+  return result;
 }
 
 /**

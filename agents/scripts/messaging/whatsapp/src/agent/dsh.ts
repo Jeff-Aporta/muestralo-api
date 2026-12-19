@@ -6,7 +6,7 @@
 import { readEnvironment } from "../core/environment.ts";
 
 /** Quita el razonamiento `<think>…</think>` (prohibido guardarlo o enviarlo). */
-export function sinReasoning(text: string): string {
+export function withoutReasoning(text: string): string {
   return String(text ?? "")
     .replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, "")
     .replace(/<think(?:ing)?>[\s\S]*$/i, "")
@@ -71,7 +71,7 @@ export type Usage = {
 export function parsearDsh(output: string): { sesionId: string | null; texto: string; error: string | null; uso: Usage | null } {
   let sessionId: string | null = null;
   let final: string | null = null;
-  let error: string | null = null;
+  let failure: string | null = null;
   let usage: Usage | null = null;
   const chunks: string[] = [];
   for (const line of output.split(/\r?\n/)) {
@@ -85,7 +85,7 @@ export function parsearDsh(output: string): { sesionId: string | null; texto: st
     }
     if (j.type === "session" && j.sessionId) sessionId = String(j.sessionId);
     else if (j.type === "text") {
-      const x = sinReasoning(j.text ?? "");
+      const x = withoutReasoning(j.text ?? "");
       if (x) chunks.push(x);
     } else if (j.type === "status" && j.usage) {
       usage = {
@@ -94,12 +94,12 @@ export function parsearDsh(output: string): { sesionId: string | null; texto: st
         cache: Number(j.usage.cacheReadTokens ?? 0) || 0,
       };
     } else if (j.type === "final") {
-      final = sinReasoning(j.text ?? "");
-      if (!final && j.reason?.kind === "error") error = String(j.reason?.error?.message ?? j.reason?.error?.code ?? "error del modelo");
-    } else if (j.type === "error") error = String(j.message ?? "error");
+      final = withoutReasoning(j.text ?? "");
+      if (!final && j.reason?.kind === "error") failure = String(j.reason?.error?.message ?? j.reason?.error?.code ?? "error del modelo");
+    } else if (j.type === "error") failure = String(j.message ?? "error");
   }
   const text = separateReasoning(final !== null && final.trim() ? final : chunks.join("")).texto;
-  return { sesionId: sessionId, texto: text, error, uso: usage };
+  return { sesionId: sessionId, texto: text, error: failure, uso: usage };
 }
 
 /**

@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   confirmarDescarte,
-  huellaOfCarpeta,
+  fingerprintOfFolder,
   messagesQueAnuncian,
   normaliza,
   prepareDescarte,
@@ -76,7 +76,7 @@ Deno.test("la prueba queda antes de borrar: ruta, tamaño y sha256", () => {
     const fichero = path.join(dir, "nota.txt");
     fs.writeFileSync(fichero, "hola");
     assertEquals(sha256Of(fichero), sha256Of(fichero));
-    const huella = huellaOfCarpeta(dir);
+    const huella = fingerprintOfFolder(dir);
     assertEquals(huella.ruta, dir);
     assert(huella.tamano > 0);
     assert(huella.ficheros?.some((f) => f.endsWith("nota.txt")));

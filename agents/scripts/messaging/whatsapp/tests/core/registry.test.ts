@@ -18,7 +18,7 @@ import { assert } from "@std/assert";
 import { assertEquals } from "@std/assert";
 import { DatabaseSync } from "node:sqlite";
 import { dirname, join } from "@std/path";
-import { createRegistro } from "../../src/core/registry.ts";
+import { createRegistry } from "../../src/core/registry.ts";
 import { createAssignment } from "../../src/gateway/assignment.ts";
 import { createQueue } from "../../src/core/queue.ts";
 import { createGateway } from "../../src/gateway/gateway.ts";
@@ -38,7 +38,7 @@ const PH2 = "1376983168842821";
  * Se replica aquí a propósito: el bot NO debe depender de la ruta del meta repo (el proyecto es hermético)
  * y el test tiene que correr en cualquier máquina, sin red y sin el otro repo.
  */
-const SCHEMA_REGISTRO = `
+const REGISTRY_SCHEMA = `
 CREATE TABLE duenos (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL UNIQUE, contacto TEXT, nota TEXT);
 CREATE TABLE canales (nombre TEXT PRIMARY KEY, tipo TEXT NOT NULL DEFAULT 'mensajeria', descripcion TEXT);
 CREATE TABLE apps (
@@ -60,21 +60,21 @@ INSERT OR IGNORE INTO canales (nombre, tipo) VALUES ('whatsapp', 'mensajeria'), 
 `;
 
 /** Crea una base de registro general temporal con la semilla que se le pida. */
-function registroTemporal(
+function temporaryRegistry(
   dir: string,
   semilla: { apps?: [string, string, string][]; numeros?: [string, string, string | null][]; vinculos?: [string, string][] },
 ): string {
   const route = join(dir, "registro.sqlite");
   const db = new DatabaseSync(route);
-  db.exec(SCHEMA_REGISTRO);
+  db.exec(REGISTRY_SCHEMA);
   for (const [name, prefix, state] of semilla.apps ?? []) {
     db.prepare("INSERT INTO apps (nombre, prefijo, estado) VALUES (?, ?, ?)").run(name, prefix, state);
   }
-  for (const [canal, valor, label] of semilla.numeros ?? []) {
-    db.prepare("INSERT INTO numeros (canal, valor, etiqueta) VALUES (?, ?, ?)").run(canal, valor, label);
+  for (const [canal, value, label] of semilla.numeros ?? []) {
+    db.prepare("INSERT INTO numeros (canal, valor, etiqueta) VALUES (?, ?, ?)").run(canal, value, label);
   }
-  for (const [valor, prefix] of semilla.vinculos ?? []) {
-    const num = db.prepare("SELECT id FROM numeros WHERE valor = ?").get(valor) as { id: number } | undefined;
+  for (const [value, prefix] of semilla.vinculos ?? []) {
+    const num = db.prepare("SELECT id FROM numeros WHERE valor = ?").get(value) as { id: number } | undefined;
     const app = db.prepare("SELECT id FROM apps WHERE prefijo = ?").get(prefix) as { id: number } | undefined;
     if (!num || !app) continue;
     db.prepare("INSERT INTO vinculos (numero_id, app_id, rol) VALUES (?, ?, 'principal')").run(num.id, app.id);
@@ -109,8 +109,8 @@ const APPS: AppDef[] = [appDef("chat-assistant", "Chat Assistant"), appDef("nego
 Deno.test("registro general: con el flag apagado no se abre la base y no hay dato", () => {
   const dir = Deno.makeTempDirSync();
   try {
-    const route = registroTemporal(dir, { apps: [["Negocio", "negocio", "activa"]] });
-    const reg = createRegistro({ ruta: route, activo: false });
+    const route = temporaryRegistry(dir, { apps: [["Negocio", "negocio", "activa"]] });
+    const reg = createRegistry({ ruta: route, activo: false });
     assertEquals(reg.activo, false, "con el flag apagado el servicio no está activo");
     assertEquals(reg.disponible, false, "con el flag apagado no hay base disponible");
     assertEquals(reg.apps(), [], "con el flag apagado no se lee ninguna app");
@@ -124,7 +124,7 @@ Deno.test("registro general: con el flag apagado no se abre la base y no hay dat
 Deno.test("registro general: la base se abre en SOLO LECTURA (el bot no escribe en el registro de otro repo)", () => {
   const dir = Deno.makeTempDirSync();
   try {
-    const route = registroTemporal(dir, { apps: [["Negocio", "negocio", "activa"]] });
+    const route = temporaryRegistry(dir, { apps: [["Negocio", "negocio", "activa"]] });
     // LA MISMA FORMA DE ABRIR QUE USA EL SERVICIO: en solo lectura. Con esa conexión, escribir falla.
     const onlyReading = new DatabaseSync(route, { readOnly: true });
     let escribio = false;
@@ -138,7 +138,7 @@ Deno.test("registro general: la base se abre en SOLO LECTURA (el bot no escribe 
     assertEquals(escribio, false, "la conexión de solo lectura no permite escribir en el registro");
 
     // Y EL SERVICIO NO EXPONE NINGUNA ESCRITURA: su superficie es solo de lectura.
-    const reg = createRegistro({ ruta: route, activo: true });
+    const reg = createRegistry({ ruta: route, activo: true });
     assertEquals(reg.disponible, true, "la base se abre");
     assertEquals(reg.apps().length, 1, "se lee la app");
     const surface = Object.getOwnPropertyNames(Object.getPrototypeOf(reg)).filter((n) => n !== "constructor");
@@ -156,12 +156,12 @@ Deno.test("registro general: la base se abre en SOLO LECTURA (el bot no escribe 
 Deno.test("registro general: el número se resuelve por el registro (por el Phone Number ID o por el teléfono)", () => {
   const dir = Deno.makeTempDirSync();
   try {
-    const route = registroTemporal(dir, {
+    const route = temporaryRegistry(dir, {
       apps: [["Negocio", "negocio", "activa"]],
       numeros: [["whatsapp", PH2, "principal"]],
       vinculos: [[PH2, "negocio"]],
     });
-    const reg = createRegistro({ ruta: route, activo: true });
+    const reg = createRegistry({ ruta: route, activo: true });
     const v = reg.appDeNumero(PH2);
     assert(v, "el número tiene app en el registro");
     assertEquals(v.prefijo, "negocio", "la app del número es la del registro");
@@ -175,12 +175,12 @@ Deno.test("registro general: el número se resuelve por el registro (por el Phon
 Deno.test("registro general: el teléfono visible también encuentra el número (con o sin formato)", () => {
   const dir = Deno.makeTempDirSync();
   try {
-    const route = registroTemporal(dir, {
+    const route = temporaryRegistry(dir, {
       apps: [["Negocio", "negocio", "activa"]],
       numeros: [["whatsapp", "573107257814", null]],
       vinculos: [["573107257814", "negocio"]],
     });
-    const reg = createRegistro({ ruta: route, activo: true });
+    const reg = createRegistry({ ruta: route, activo: true });
     const v = reg.appDeNumero(["1376983168842821", "+57 310 725 7814"]);
     assert(v, "el teléfono visible encuentra el número del registro");
     assertEquals(v.prefijo, "negocio", "la app del número es la del registro");
@@ -193,12 +193,12 @@ Deno.test("registro general: el teléfono visible también encuentra el número 
 Deno.test("registro general: una app pausada o retirada NO atiende (su número cae al genérico)", () => {
   const dir = Deno.makeTempDirSync();
   try {
-    const route = registroTemporal(dir, {
+    const route = temporaryRegistry(dir, {
       apps: [["Negocio", "negocio", "pausada"], ["Otro", "otro", "retirada"]],
       numeros: [["whatsapp", PH1, null], ["whatsapp", PH2, null]],
       vinculos: [[PH1, "negocio"], [PH2, "otro"]],
     });
-    const reg = createRegistro({ ruta: route, activo: true });
+    const reg = createRegistry({ ruta: route, activo: true });
     assertEquals(reg.appDeNumero(PH1), null, "una app pausada no atiende");
     assertEquals(reg.appDeNumero(PH2), null, "una app retirada no atiende");
     assertEquals(reg.apps().length, 2, "las dos apps se leen igual (con su estado)");
@@ -211,7 +211,7 @@ Deno.test("registro general: una app pausada o retirada NO atiende (su número c
 Deno.test("registro general: si la base no está, el bot NO se queda mudo (sigue con su tabla)", async () => {
   const dir = Deno.makeTempDirSync();
   try {
-    const reg = createRegistro({ ruta: join(dir, "no-existe.sqlite"), activo: true });
+    const reg = createRegistry({ ruta: join(dir, "no-existe.sqlite"), activo: true });
     assertEquals(reg.activo, true, "el flag está encendido");
     assertEquals(reg.disponible, false, "pero no hay base legible");
     assertEquals(reg.appDeNumero(PH2), null, "no se resuelve ningún número");
@@ -241,12 +241,12 @@ Deno.test("asignación: con el flag APAGADO el comportamiento NO cambia (mismo a
   const dir = Deno.makeTempDirSync();
   try {
     // El registro SÍ sabe la app del número, pero el flag está apagado: el bot no lo mira.
-    const route = registroTemporal(dir, {
+    const route = temporaryRegistry(dir, {
       apps: [["Negocio", "negocio", "activa"]],
       numeros: [["whatsapp", PH2, null]],
       vinculos: [[PH2, "negocio"]],
     });
-    const reg = createRegistro({ ruta: route, activo: false });
+    const reg = createRegistry({ ruta: route, activo: false });
     const db = sqliteDatabase();
     const wa = createWhatsapp({
       db,
@@ -257,10 +257,10 @@ Deno.test("asignación: con el flag APAGADO el comportamiento NO cambia (mismo a
       },
     });
     await wa.seed();
-    const conFlag = createAssignment({ wa, apps: APPS, appGenerica: "chat-assistant", registro: reg });
-    const sinRegistro = createAssignment({ wa, apps: APPS, appGenerica: "chat-assistant" });
-    const a = await conFlag.resolver(PH2);
-    const b = await sinRegistro.resolver(PH2);
+    const withFlag = createAssignment({ wa, apps: APPS, appGenerica: "chat-assistant", registro: reg });
+    const withoutRegistry = createAssignment({ wa, apps: APPS, appGenerica: "chat-assistant" });
+    const a = await withFlag.resolver(PH2);
+    const b = await withoutRegistry.resolver(PH2);
     assertEquals(a.slug, b.slug, "con el flag apagado, el app que atiende es el de siempre");
     assertEquals(a.generica, b.generica, "con el flag apagado, el genérico es el de siempre");
     assertEquals(a.motivo, b.motivo, "con el flag apagado, el motivo es el de siempre");
@@ -273,12 +273,12 @@ Deno.test("asignación: con el flag APAGADO el comportamiento NO cambia (mismo a
 Deno.test("asignación: con el flag ENCENDIDO, el número lo atiende la app que dice el registro", async () => {
   const dir = Deno.makeTempDirSync();
   try {
-    const route = registroTemporal(dir, {
+    const route = temporaryRegistry(dir, {
       apps: [["Negocio", "negocio", "activa"]],
       numeros: [["whatsapp", PH2, null]],
       vinculos: [[PH2, "negocio"]],
     });
-    const reg = createRegistro({ ruta: route, activo: true });
+    const reg = createRegistry({ ruta: route, activo: true });
     const db = sqliteDatabase();
     const wa = createWhatsapp({
       db,
@@ -302,8 +302,8 @@ Deno.test("asignación: con el flag ENCENDIDO, el número lo atiende la app que 
 Deno.test("asignación: con el flag encendido, un número que el registro NO conoce lo atiende el genérico", async () => {
   const dir = Deno.makeTempDirSync();
   try {
-    const route = registroTemporal(dir, { apps: [["Negocio", "negocio", "activa"]] });
-    const reg = createRegistro({ ruta: route, activo: true });
+    const route = temporaryRegistry(dir, { apps: [["Negocio", "negocio", "activa"]] });
+    const reg = createRegistry({ ruta: route, activo: true });
     const db = sqliteDatabase();
     const wa = createWhatsapp({
       db,
@@ -328,12 +328,12 @@ Deno.test("asignación: el registro general no cambia la app que YA está en la 
   const dir = Deno.makeTempDirSync();
   try {
     // El registro dice "negocio", pero la tabla local (el dato caliente) dice "chat-assistant": manda la tabla.
-    const route = registroTemporal(dir, {
+    const route = temporaryRegistry(dir, {
       apps: [["Negocio", "negocio", "activa"]],
       numeros: [["whatsapp", PH2, null]],
       vinculos: [[PH2, "negocio"]],
     });
-    const reg = createRegistro({ ruta: route, activo: true });
+    const reg = createRegistry({ ruta: route, activo: true });
     const db = sqliteDatabase();
     const wa = createWhatsapp({
       db,
@@ -395,12 +395,12 @@ Deno.test("gateway: /registro pide x-admin-token y con el flag apagado dice que 
 Deno.test("gateway: /registro con el flag encendido enseña las apps y los números del registro general", async () => {
   const dir = Deno.makeTempDirSync();
   try {
-    const route = registroTemporal(dir, {
+    const route = temporaryRegistry(dir, {
       apps: [["Negocio", "negocio", "activa"]],
       numeros: [["whatsapp", PH2, "principal"]],
       vinculos: [[PH2, "negocio"]],
     });
-    const reg = createRegistro({ ruta: route, activo: true });
+    const reg = createRegistry({ ruta: route, activo: true });
     const db = sqliteDatabase();
     const wa = createWhatsapp({
       db,

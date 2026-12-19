@@ -20,13 +20,13 @@ import {
   uniqueNotice,
   keyThread,
   dirState,
-  esCliente,
+  isClient,
   groupOpen,
   groupActive,
   threadOf,
-  markCliente,
+  markClient,
   nameTopic,
-  removeCliente,
+  removeClient,
   removeTopic,
   registrarGroup,
   registrarTopic,
@@ -35,12 +35,12 @@ import {
 } from "../../src/chat/threads.ts";
 
 // La carpeta de estado de las pruebas: una temporal,isolada de la de verdad.
-const carpeta = await Deno.makeTempDir({ prefix: "hilos-test-" });
-Deno.env.set(VAR_STATE, carpeta);
+const folder = await Deno.makeTempDir({ prefix: "hilos-test-" });
+Deno.env.set(VAR_STATE, folder);
 
 /** Escribe la lista de permitidos de la prueba. */
 async function writeAllowed(data: Record<string, unknown>): Promise<void> {
-  await Deno.writeTextFile(`${carpeta}/permitidos.json`, JSON.stringify(data));
+  await Deno.writeTextFile(`${folder}/permitidos.json`, JSON.stringify(data));
 }
 
 Deno.test("la clave de un hilo es chat_id:message_thread_id", () => {
@@ -152,12 +152,12 @@ Deno.test("un grupo abierto deja hablar a todo el mundo", async () => {
 });
 
 Deno.test("el modo cliente se marca y se quita", () => {
-  assertEquals(esCliente(-1000), false);
-  const ficha = markCliente(-1000, { autor: 7, nombre: "Cliente de prueba" });
+  assertEquals(isClient(-1000), false);
+  const ficha = markClient(-1000, { autor: 7, nombre: "Cliente de prueba" });
   assertExists(ficha);
-  assertEquals(esCliente(-1000), true);
-  assertEquals(removeCliente(-1000)?.chat, -1000);
-  assertEquals(esCliente(-1000), false);
+  assertEquals(isClient(-1000), true);
+  assertEquals(removeClient(-1000)?.chat, -1000);
+  assertEquals(isClient(-1000), false);
 });
 
 Deno.test("el aviso a un usuario no autorizado se hace una sola vez", () => {
@@ -168,11 +168,11 @@ Deno.test("el aviso a un usuario no autorizado se hace una sola vez", () => {
 
 Deno.test("la carpeta de estado sale de la variable de entorno", () => {
   // no hay ninguna ruta fija en el codigo: la carpeta la dice el entorno
-  assertEquals(Deno.env.get(VAR_STATE), carpeta);
-  assertEquals(dirState(), carpeta);
+  assertEquals(Deno.env.get(VAR_STATE), folder);
+  assertEquals(dirState(), folder);
 });
 
 Deno.test("se borra la carpeta de estado temporal", async () => {
   Deno.env.delete(VAR_STATE);
-  await Deno.remove(carpeta, { recursive: true });
+  await Deno.remove(folder, { recursive: true });
 });

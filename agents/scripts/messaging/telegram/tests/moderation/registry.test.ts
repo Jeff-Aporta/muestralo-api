@@ -9,7 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createRegistro, resolveApp } from "../../src/moderation/registry.ts";
+import { createRegistry, resolveApp } from "../../src/moderation/registry.ts";
 
 /** El esquema del registro general (una copia mínima: el bot solo necesita estas tablas). */
 const SCHEMA = `
@@ -61,7 +61,7 @@ function baseTemporal(): { ruta: string; borrar: () => void } {
 Deno.test("flag apagado: no se abre la base y el comportamiento no cambia", () => {
   const base = baseTemporal();
   try {
-    const svc = createRegistro({ ruta: base.ruta, activo: false });
+    const svc = createRegistry({ ruta: base.ruta, activo: false });
     assertFalse(svc.activo);
     assertFalse(svc.disponible);
     assertEquals(svc.apps(), []);
@@ -74,7 +74,7 @@ Deno.test("flag apagado: no se abre la base y el comportamiento no cambia", () =
 });
 
 Deno.test("sin ruta: el servicio no existe (el bot sigue como siempre)", () => {
-  const svc = createRegistro({ ruta: "", activo: true });
+  const svc = createRegistry({ ruta: "", activo: true });
   assertFalse(svc.disponible);
   assertEquals(svc.appDeChat("8707019767"), null);
 });
@@ -82,7 +82,7 @@ Deno.test("sin ruta: el servicio no existe (el bot sigue como siempre)", () => {
 Deno.test("la base se abre en SOLO LECTURA", () => {
   const base = baseTemporal();
   try {
-    const svc = createRegistro({ ruta: base.ruta, activo: true });
+    const svc = createRegistry({ ruta: base.ruta, activo: true });
     assert(svc.disponible);
     // Se lee...
     assertEquals(svc.apps().length, 2);
@@ -105,7 +105,7 @@ Deno.test("la base se abre en SOLO LECTURA", () => {
 Deno.test("el chat se resuelve por su valor y por sus solo dígitos", () => {
   const base = baseTemporal();
   try {
-    const svc = createRegistro({ ruta: base.ruta, activo: true });
+    const svc = createRegistry({ ruta: base.ruta, activo: true });
     const v = svc.appDeChat("8707019767");
     assert(v);
     assertEquals(v.prefijo, "prueba");
@@ -123,7 +123,7 @@ Deno.test("el chat se resuelve por su valor y por sus solo dígitos", () => {
 Deno.test("una app pausada NO atiende", () => {
   const base = baseTemporal();
   try {
-    const svc = createRegistro({ ruta: base.ruta, activo: true });
+    const svc = createRegistry({ ruta: base.ruta, activo: true });
     assertEquals(svc.appDeChat("555000111"), null);
     svc.cerrar();
   } finally {
@@ -134,7 +134,7 @@ Deno.test("una app pausada NO atiende", () => {
 Deno.test("el canal de otro bot no se mezcla", () => {
   const base = baseTemporal();
   try {
-    const svc = createRegistro({ ruta: base.ruta, activo: true });
+    const svc = createRegistry({ ruta: base.ruta, activo: true });
     assertEquals(svc.vinculos("telegram").length, 3);
     assertEquals(svc.vinculos("whatsapp").length, 0);
     // Un número de WhatsApp no resuelve como chat de Telegram.
@@ -146,7 +146,7 @@ Deno.test("el canal de otro bot no se mezcla", () => {
 });
 
 Deno.test("una base que no está: el bot SIGUE (no se queda mudo)", () => {
-  const svc = createRegistro({ ruta: "/tmp/no-existe-esta-base-muestralo-tg.sqlite", activo: true });
+  const svc = createRegistry({ ruta: "/tmp/no-existe-esta-base-muestralo-tg.sqlite", activo: true });
   assert(svc.activo);
   assertFalse(svc.disponible);
   assertEquals(svc.apps(), []);
@@ -156,7 +156,7 @@ Deno.test("una base que no está: el bot SIGUE (no se queda mudo)", () => {
 Deno.test("el servicio NO expone ninguna forma de escribir", () => {
   const base = baseTemporal();
   try {
-    const svc = createRegistro({ ruta: base.ruta, activo: true });
+    const svc = createRegistry({ ruta: base.ruta, activo: true });
     const prohibido = ["insertar", "escribir", "alta", "baja", "borrar", "update", "delete", "exec", "sql"];
     for (const key of Object.keys(svc)) {
       assertFalse(
@@ -173,13 +173,13 @@ Deno.test("el servicio NO expone ninguna forma de escribir", () => {
 Deno.test("NO pisa lo vivo: la asignación local manda sobre la del registro", () => {
   const base = baseTemporal();
   try {
-    const svc = createRegistro({ ruta: base.ruta, activo: true });
-    const conLocal = resolveApp({ registro: svc, chat: "8707019767", local: { prefijo: "mila" } });
-    assertEquals(conLocal?.prefijo, "mila");
-    assertEquals(conLocal?.origen, "local");
-    const sinLocal = resolveApp({ registro: svc, chat: "8707019767", local: null });
-    assertEquals(sinLocal?.prefijo, "prueba");
-    assertEquals(sinLocal?.origen, "registro");
+    const svc = createRegistry({ ruta: base.ruta, activo: true });
+    const withLocal = resolveApp({ registro: svc, chat: "8707019767", local: { prefijo: "mila" } });
+    assertEquals(withLocal?.prefijo, "mila");
+    assertEquals(withLocal?.origen, "local");
+    const withoutLocal = resolveApp({ registro: svc, chat: "8707019767", local: null });
+    assertEquals(withoutLocal?.prefijo, "prueba");
+    assertEquals(withoutLocal?.origen, "registro");
     // Si el registro no lo sabe: nada (el bot sigue con lo suyo).
     assertEquals(resolveApp({ registro: svc, chat: "123456789", local: null }), null);
     svc.cerrar();

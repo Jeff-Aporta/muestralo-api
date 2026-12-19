@@ -114,14 +114,14 @@ export function date(v: unknown): Date | null {
 }
 
 /** ¿Este valor es una lista de adjuntos con algo dentro? */
-function listOfAdjuntos(valor: unknown): boolean {
-  if (valor == null) return false;
-  if (Array.isArray(valor)) return valor.length > 0;
-  if (typeof valor === "string") {
-    const s = valor.trim();
+function listOfAdjuntos(value: unknown): boolean {
+  if (value == null) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "string") {
+    const s = value.trim();
     return s.length > 0 && s !== "[]" && s !== "null" && s !== "{}";
   }
-  if (typeof valor === "object") return Object.keys(valor).length > 0;
+  if (typeof value === "object") return Object.keys(value).length > 0;
   return false;
 }
 
@@ -201,10 +201,10 @@ export function esTextual(row: RowRetention | null | undefined): boolean {
 }
 
 /** ¿La fila ya pasó su ventana de 8 horas? */
-export function pasoWindow(dateRow: unknown, now: Date, horas: number = WINDOW_HOURS): boolean {
+export function pasoWindow(dateRow: unknown, now: Date, hours: number = WINDOW_HOURS): boolean {
   const f = date(dateRow);
   if (!f) return false;
-  return f.getTime() + horas * 3600 * 1000 <= now.getTime();
+  return f.getTime() + hours * 3600 * 1000 <= now.getTime();
 }
 
 /** La clave que empareja una fila del plugin con su fila de Telegram (el hilo y el índice). */
@@ -219,7 +219,7 @@ function keyEmparejada(row: RowRetention): string {
  * @param ahora        el momento de referencia
  * @param horas        la ventana (8 por defecto)
  */
-export function planPurgeChat(data: DataPurge, now: Date = new Date(), horas: number = WINDOW_HOURS): PlanPurge {
+export function planPurgeChat(data: DataPurge, now: Date = new Date(), hours: number = WINDOW_HOURS): PlanPurge {
   const messages = Array.isArray(data?.mensajes) ? data.mensajes : [];
   const companion = Array.isArray(data?.companion) ? data.companion : [];
   const turns = Array.isArray(data?.turnos) ? data.turnos : [];
@@ -234,13 +234,13 @@ export function planPurgeChat(data: DataPurge, now: Date = new Date(), horas: nu
 
   // 1. Los mensajes de la conversación: de solo texto y de más de 8 horas.
   const messagesOutside = new Map<string, RowRetention>();
-  const conAdjunto = new Set<string>();
+  const withAttachment = new Set<string>();
   const conservados = new Set<string>();
   for (const m of messages) {
     const key = keyEmparejada(m);
     if (tieneAdjuntos(m)) {
       // Un archivo: el mensaje que lo describe se queda.
-      conAdjunto.add(key);
+      withAttachment.add(key);
       continue;
     }
     if (esConservado(m)) {
@@ -252,28 +252,28 @@ export function planPurgeChat(data: DataPurge, now: Date = new Date(), horas: nu
       // REGLA DEL AUTOR: los mensajes del autor no se borran NUNCA.
       continue;
     }
-    if (pasoWindow(dateOf(m), now, horas)) messagesOutside.set(key, m);
+    if (pasoWindow(dateOf(m), now, hours)) messagesOutside.set(key, m);
   }
 
   // 2. Las filas de Telegram: de más de 8 horas y sin adjunto (ni propio ni del mensaje que
   //    describen).
   const rowsOutside: RowRetention[] = [];
-  const paraDelete: PlanPurge["telegram"] = [];
+  const forDelete: PlanPurge["telegram"] = [];
   for (const f of companion) {
     const key = String(f.iref ?? f.clave ?? "");
     const imensaje = String(f.imensaje ?? "");
     if (tieneAdjuntos(f)) continue;
     if (esConservado(f)) continue;
-    if (conAdjunto.has(`${key}\u0000${imensaje}`)) continue;
+    if (withAttachment.has(`${key}\u0000${imensaje}`)) continue;
     if (conservados.has(`${key}\u0000${imensaje}`)) continue;
-    if (!pasoWindow(dateOf(f), now, horas)) continue;
+    if (!pasoWindow(dateOf(f), now, hours)) continue;
     const address = String(f.direccion ?? "in");
     // REGLA DEL AUTOR: los mensajes del autor NUNCA se borran. Solo se purgan los del bot.
     if (address === "in") continue;
     rowsOutside.push(f);
     const msgId = f.msg_id_telegram == null ? null : Number(f.msg_id_telegram);
     if (Number.isFinite(msgId) && msgId) {
-      paraDelete.push({
+      forDelete.push({
         chat_id: String(f.chat_id ?? ""),
         message_id: msgId,
         direccion: address,
@@ -284,13 +284,13 @@ export function planPurgeChat(data: DataPurge, now: Date = new Date(), horas: nu
   }
 
   // 3. Los turnos: los de más de 8 horas (su traza queda en el informe de auditoría).
-  const turnsOutside = turns.filter((t) => pasoWindow(dateOf(t), now, horas));
+  const turnsOutside = turns.filter((t) => pasoWindow(dateOf(t), now, hours));
 
   return {
     mensajes: [...messagesOutside.values()],
     companion: rowsOutside,
     turnos: turnsOutside,
     // Los mensajes de Telegram que hay que borrar del chat (los del bot).
-    telegram: paraDelete,
+    telegram: forDelete,
   };
 }

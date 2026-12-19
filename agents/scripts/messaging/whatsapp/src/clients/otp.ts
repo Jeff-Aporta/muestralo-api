@@ -8,7 +8,7 @@
  *
  * Se guarda en un fichero JSON (sobrevive a un reinicio) y caduca a los 10 minutos.
  */
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 
 /** Un código vivo. */
 export type CodeOtp = { para: string; proposito: string; codigo: string; expira: string; intentos: number; usado: boolean };
@@ -16,9 +16,9 @@ export type CodeOtp = { para: string; proposito: string; codigo: string; expira:
 /** El almacén de códigos. */
 export type StorageOtp = {
   /** Crea un código para `para` y lo devuelve (queda vivo 10 min). */
-  crear: (para: string, proposito: string) => Promise<{ codigo: string; expira_en: string }>;
+  crear: (target: string, proposito: string) => Promise<{ codigo: string; expira_en: string }>;
   /** Valida un código (un solo uso; si falla muchas veces, se anula). */
-  verificar: (para: string, code: string, proposito: string) => Promise<{ ok: boolean; motivo: string }>;
+  verificar: (target: string, code: string, proposito: string) => Promise<{ ok: boolean; motivo: string }>;
   /** Los códigos vivos (para depurar). */
   vivos: () => Promise<CodeOtp[]>;
 };
@@ -50,20 +50,20 @@ async function read(route: string): Promise<Fichero> {
 
 async function write(route: string, f: Fichero): Promise<void> {
   try {
-    const carpeta = route.replace(/[\\/][^\\/]*$/, "");
-    if (carpeta) await Deno.mkdir(carpeta, { recursive: true }).catch(() => {});
+    const folder = route.replace(/[\\/][^\\/]*$/, "");
+    if (folder) await Deno.mkdir(folder, { recursive: true }).catch(() => {});
     await Deno.writeTextFile(route, JSON.stringify(f, null, 2));
   } catch (e) {
-    logError("otp_guardar", e, { ruta: route });
+    logFailure("otp_guardar", e, { ruta: route });
   }
 }
 
 /** Crea el almacén de códigos. */
 export function createStorageOtp(route: string): StorageOtp {
   return {
-    async crear(para, proposito) {
+    async crear(target, proposito) {
       const f = await read(route);
-      const tel = normalizaPhone(para);
+      const tel = normalizaPhone(target);
       const now = Date.now();
       // se limpian los caducados y los usados
       f.codigos = f.codigos.filter((c) => !c.usado && new Date(c.expira).getTime() > now);
@@ -77,9 +77,9 @@ export function createStorageOtp(route: string): StorageOtp {
       await write(route, f);
       return { codigo: code, expira_en: `${VIDA_MIN} min` };
     },
-    async verificar(para, code, proposito) {
+    async verificar(target, code, proposito) {
       const f = await read(route);
-      const tel = normalizaPhone(para);
+      const tel = normalizaPhone(target);
       const c = f.codigos.find((x) => x.para === tel && x.proposito === proposito && !x.usado);
       if (!c) return { ok: false, motivo: "no hay ningun codigo vivo para ese numero" };
       if (new Date(c.expira).getTime() <= Date.now()) {

@@ -5,8 +5,8 @@
  */
 import { loadConfig } from "../src/core/config.ts";
 import { loadSecrets } from "../src/core/config.ts";
-import { loadRegistro } from "../src/gateway/branches.ts";
+import { loadRegistry } from "../src/gateway/branches.ts";
 
 const cfg = loadConfig(loadSecrets());
-const registry = loadRegistro(cfg.ramas);
+const registry = loadRegistry(cfg.ramas);
 console.log(JSON.stringify({ registro: cfg.ramas, ...registry }, null, 2));

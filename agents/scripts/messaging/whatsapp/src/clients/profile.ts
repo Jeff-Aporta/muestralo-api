@@ -11,7 +11,7 @@
  *   - NUNCA rompe la conversación: si el CRM o el embebedor fallan, el turno sigue (y queda en el log).
  *   - La marca de riesgo (`riesgo`) se guarda en el perfil del sistema pero NO va al contexto de recomendación.
  */
-import { log, logError } from "../core/log.ts";
+import { log, logFailure } from "../core/log.ts";
 import type { ClienteCrm } from "../payments/crm-api.ts";
 
 /** Lo que el CRM sabe de una persona. */
@@ -47,7 +47,7 @@ export function contextDelProfile(c: ContextProfile | null): string[] {
 }
 
 /** Crea el cliente sobre el de la API. */
-export function createClienteProfile(crm: ClienteCrm): ClienteProfile {
+export function createClientProfile(crm: ClienteCrm): ClienteProfile {
   return {
     hay: crm.hay,
     async alimentar(p) {
@@ -59,7 +59,7 @@ export function createClienteProfile(crm: ClienteCrm): ClienteProfile {
         await crm.pedir("/bot/perfil", { metodo: "POST", cuerpo: { telefono: p.telefono, ...(p.iapp ? { iapp: p.iapp } : {}), ...(texts.length ? { textos: texts } : {}), ...(preferencias ? { preferencias } : {}) } });
         return true;
       } catch (e) {
-        logError("perfil_alimentar", e);
+        logFailure("perfil_alimentar", e);
         return false;
       }
     },

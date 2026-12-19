@@ -55,7 +55,7 @@ export async function ejecutar(
   appDir: string,
   canal: ToolChannel,
   verbo: ToolVerb,
-  pedido: unknown,
+  order: unknown,
   session?: { id: string },
 ): Promise<{ ok: boolean }> {
   const app = await loadApp(appDir);
@@ -85,11 +85,11 @@ export async function ejecutar(
   );
   switch (verbo) {
     case "get":
-      return h.get(pedido);
+      return h.get(order);
     case "insert":
-      return h.insert(pedido);
+      return h.insert(order);
     case "update":
-      return h.update(pedido);
+      return h.update(order);
     default:
       throw new Error(`Verbo desconocido: ${String(verbo)}`);
   }
@@ -104,7 +104,7 @@ if (import.meta.main) {
   };
   const appDir = take("--app-dir");
   const canal = ZToolChannel.safeParse(take("--canal") ?? "wpp");
-  const cliente = take("--cliente");
+  const client = take("--cliente");
   const [verboCrudo, json] = args;
   const verbo = ZToolVerb.safeParse(verboCrudo);
   if (!appDir || !verbo.success || !json || !canal.success) {
@@ -116,7 +116,7 @@ if (import.meta.main) {
     canal.data,
     verbo.data,
     JSON.parse(json),
-    cliente ? { id: cliente } : undefined,
+    client ? { id: client } : undefined,
   );
   console.log(JSON.stringify(r, null, 2));
   Deno.exit(r.ok ? 0 : 1);

@@ -15,20 +15,20 @@ import { assert } from "@std/assert";
 import { assertEquals } from "@std/assert";
 import { fromFileUrl } from "@std/path";
 import { createEnrutador, responseContactHuman, MARCADOR_DATA } from "../../src/agent/router.ts";
-import { createStorageClientes } from "../../src/clients/clients.ts";
+import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createQueueErrors } from "../../src/core/errors.ts";
 import { createStorageOtp } from "../../src/clients/otp.ts";
 import { createPending } from "../../src/core/pending.ts";
-import { createRegistroAttempts } from "../../src/core/attempts.ts";
+import { createAttemptsRegistry } from "../../src/core/attempts.ts";
 import { createTracking } from "../../src/payments/tracking.ts";
-import { loadRegistro } from "../../src/gateway/branches.ts";
+import { loadRegistry } from "../../src/gateway/branches.ts";
 import { RULE_CALMA, RULES_CANAL } from "../../src/agent/dsh-bot.ts";
 import { PROMPT_TOPIC } from "../../src/agent/topic-filter.ts";
-import { acortadorFalse, classifierFalse, clienteCrmFalse, configOfTest, launcherFalse } from "../gateway/_helpers.ts";
+import { acortadorFalse, classifierFalse, crmClientFalse, configOfTest, launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
 import type { ResponseClassifier } from "../gateway/_helpers.ts";
 
-const REGISTRO = fromFileUrl(new URL("../../config/branches.yml", import.meta.url));
+const REGISTRY = fromFileUrl(new URL("../../config/branches.yml", import.meta.url));
 const CONTACTS = [{ nombre: "Laura (prueba)", telefono: "+57 300 000 0001", rol: "Atención al cliente" }, { nombre: "Pedro (prueba)", telefono: "+57 300 000 0002" }];
 
 /** El clasificador local: «humano» para la tarea del enrutador; «normal» para la de seguridad. */
@@ -40,19 +40,19 @@ const local: ResponseClassifier = (_t, labels) =>
 async function montar(contacts = CONTACTS, responses: Record<string, string> = {}) {
   const dir = await Deno.makeTempDir();
   const cfg = configOfTest(dir);
-  const crm = clienteCrmFalse({ contactos: contacts });
+  const crm = crmClientFalse({ contactos: contacts });
   const enrutador = createEnrutador({
     cfg,
-    registro: loadRegistro(REGISTRO),
+    registro: loadRegistry(REGISTRY),
     lanzador: launcherFalse(responses),
     clasificador: classifierFalse(local),
     crm,
     errores: createQueueErrors(cfg.archivoErrores),
     otp: createStorageOtp(cfg.archivoOtp),
     pendientes: createPending(cfg.archivoPendientes),
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
-    intentos: createRegistroAttempts(cfg.archivoIntentos),
+    intentos: createAttemptsRegistry(cfg.archivoIntentos),
     seguimiento: createTracking(cfg.archivoSeguimiento),
     acortador: acortadorFalse(),
     idioma: null,   // en estas pruebas no se mide el idioma (no se gasta un turno de modelo)
@@ -101,8 +101,8 @@ Meanwhile, I am still here to help you with whatever you need.`;
 });
 
 Deno.test("humano: si el modelo inventa un número, se queda el texto original (nunca un dato falso)", async () => {
-  const conNumber = `I am so sorry you are going through this. Call +57 300 000 9999 right now.`;
-  const { enrutador, ctx } = await montar(CONTACTS, { redactor: JSON.stringify({ texto: conNumber }) });
+  const withNumber = `I am so sorry you are going through this. Call +57 300 000 9999 right now.`;
+  const { enrutador, ctx } = await montar(CONTACTS, { redactor: JSON.stringify({ texto: withNumber }) });
   const r = await enrutador.enrutar(ctx("I want to talk to a human, this is useless"));
   assertEquals(r.rama, "humano");
   assert(r.respuesta!.startsWith("Lamento"), r.respuesta ?? "");

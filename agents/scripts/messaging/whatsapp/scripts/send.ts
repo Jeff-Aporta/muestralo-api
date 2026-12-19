@@ -25,7 +25,7 @@ import type { RunnerBus, ResponseBus } from "../src/core/bus.ts";
  *
  * `corredor` permite cambiar cómo se llama al bus (en las pruebas: uno de mentira).
  */
-export async function sendConBus(
+export async function sendWithBus(
   args: string[],
   op: { env?: Record<string, string | undefined>; corredor?: RunnerBus } = {},
 ): Promise<ResponseBus> {
@@ -40,7 +40,7 @@ export async function sendConBus(
       error: "uso: deno task enviar -- <numero> <texto> [--app=<id>] [--ref=<clave>] [--simular]",
     };
   }
-  const [para, ...resto] = posicionales;
+  const [target, ...resto] = posicionales;
   const text = resto.join(" ");
   /** El appid de la app que manda (el bus registra el mensaje en la base de ESA app). */
   const app = flags.find((b) => b.startsWith("--app="))?.slice("--app=".length) ||
@@ -56,7 +56,7 @@ export async function sendConBus(
     {
       canal: "wpp",
       appid: app,
-      a: para,
+      a: target,
       texto: text,
       ref,
       simular,
@@ -67,7 +67,7 @@ export async function sendConBus(
 }
 
 if (import.meta.main) {
-  const r = await sendConBus(Deno.args);
+  const r = await sendWithBus(Deno.args);
   console.log(JSON.stringify(r.salida ?? { ok: r.ok, error: r.error, codigo: r.codigo }));
   if (!r.ok) console.error(`el bus no envió: ${summaryBus(r)}`);
   Deno.exit(r.ok ? 0 : r.codigo || 1);

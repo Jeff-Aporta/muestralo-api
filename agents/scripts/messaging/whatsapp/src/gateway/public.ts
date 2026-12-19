@@ -14,7 +14,7 @@ import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.
 import type { ExtraRouteInput, ServerCtx, ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import { cdnServer } from "@Jeff-Aporta/DER/src/03-plugins/dat-cdn/server.ts";
 import { raizRepo } from "../core/config.ts";
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 
 /** El CDN del bot. */
 export type Cdn = {
@@ -23,8 +23,8 @@ export type Cdn = {
 };
 
 /** El almacén de bytes: lee de la carpeta expuesta (el plugin no toca el disco). */
-function storageOf(carpeta: string, raiz: string): { leer(route: string): Promise<{ bytes: Uint8Array } | null> } {
-  const base = resolve(raiz, carpeta);
+function storageOf(folder: string, raiz: string): { leer(route: string): Promise<{ bytes: Uint8Array } | null> } {
+  const base = resolve(raiz, folder);
   return {
     async leer(route: string): Promise<{ bytes: Uint8Array } | null> {
       const destino = resolve(raiz, normalize(route));
@@ -62,7 +62,7 @@ export function createCdn(op: { db: Database; carpeta: string; prefijo: string; 
         return response as Response;
       } catch (e) {
         // Un archivo que no se puede servir no es un fallo del bot: se contesta 404 y se sigue.
-        logError("cdn_error", e, { prefijo: prefix, ruta: route });
+        logFailure("cdn_error", e, { prefijo: prefix, ruta: route });
         return new Response("No encontrado", { status: 404 });
       }
     },
@@ -70,11 +70,12 @@ export function createCdn(op: { db: Database; carpeta: string; prefijo: string; 
 }
 
 /** La página que resuelve los enlaces cortos (la que el bot sirve en `/` y publica en el CDN). */
-export async function paginaResolutor(carpeta = "public", raiz = raizRepo()): Promise<string> {
-  const route = isAbsolute(carpeta) ? join(carpeta, "resolver.html") : join(raiz, carpeta, "resolver.html");
+export async function resolverPage(folder = "public", raiz = raizRepo()): Promise<string> {
+  const route = isAbsolute(folder) ? join(folder, "resolver.html") : join(raiz, folder, "resolver.html");
   try {
     return await Deno.readTextFile(route);
   } catch {
+    // @iswc-ok: es la pagina de error que se sirve sin el kit: el texto va en HTML puro.
     return "<!doctype html><meta charset=\"utf-8\"><title>Enlace</title><p>Este enlace ya no sirve.</p>";
   }
 }

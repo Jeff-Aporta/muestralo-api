@@ -11,23 +11,23 @@
 
 import { assertEquals, assertNotEquals, assertStringIncludes } from "@std/assert";
 import { isAbsolute } from "node:path";
-import { shortcut, candidatosTable, MAX_LONGITUD, normaliza, sinQuien, tableShortcuts } from "../../src/chat/shortcuts.ts";
+import { shortcut, candidatosTable, MAX_LONGITUD, normaliza, withoutWho, tableShortcuts } from "../../src/chat/shortcuts.ts";
 import { VAR_TABLE } from "../../src/chat/shortcuts.ts";
 
 /** Escribe una tabla de atajos en un fichero temporal y devuelve su ruta. */
 async function tableTemporal(name: string, patterns: unknown[]): Promise<string> {
-  const carpeta = await Deno.makeTempDir({ prefix: "atajos-test-" });
-  const fichero = `${carpeta}/${name}.json`;
+  const folder = await Deno.makeTempDir({ prefix: "atajos-test-" });
+  const fichero = `${folder}/${name}.json`;
   await Deno.writeTextFile(fichero, JSON.stringify({ patterns }));
   return fichero;
 }
 
 Deno.test("sinQuien quita quien escribe del delante", () => {
-  assertEquals(sinQuien("[Jeff Aporta] hola"), "hola");
-  assertEquals(sinQuien("  [Jeff]  hola  "), "hola");
-  assertEquals(sinQuien("hola"), "hola");
-  assertEquals(sinQuien(""), "");
-  assertEquals(sinQuien(null), "");
+  assertEquals(withoutWho("[Jeff Aporta] hola"), "hola");
+  assertEquals(withoutWho("  [Jeff]  hola  "), "hola");
+  assertEquals(withoutWho("hola"), "hola");
+  assertEquals(withoutWho(""), "");
+  assertEquals(withoutWho(null), "");
 });
 
 Deno.test("normaliza espacios y mayusculas", () => {

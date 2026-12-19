@@ -51,13 +51,13 @@ async function insert(wa: PluginWhatsapp, entity: string, row: Record<string, un
 
 /** Migra un SQLite viejo de la app `slug`. Devuelve cuántas filas nuevas entraron por tabla. */
 export async function migrar(wa: PluginWhatsapp, route: string, slug: string): Promise<Record<string, number>> {
-  const viejo = new DatabaseSync(route, { readOnly: true });
+  const old = new DatabaseSync(route, { readOnly: true });
   const n = { contactos: 0, conversaciones: 0, mensajes: 0, eventos: 0 };
   const numbers = new Map((await wa.numeros()).map((x) => [x.iphone, x.app]));
   // Un número sin app asignada ("" en la tabla) no da app: la conversación vieja se queda con la app que se migra.
   const appOf = (iphone: string): string => numbers.get(iphone) || slug;
   const contacts = new Map<number, string>();
-  for (const c of viejo.prepare("SELECT * FROM contactos").all() as Record<string, any>[]) {
+  for (const c of old.prepare("SELECT * FROM contactos").all() as Record<string, any>[]) {
     const ctrl = wa.controllers["contactos"]!;
     const [ya] = (await ctrl.query({ where: { waid: String(c.wa_id) }, pageSize: 1 } as never)).map((p: any) => p.toJSON());
     if (ya) {
@@ -70,7 +70,7 @@ export async function migrar(wa: PluginWhatsapp, route: string, slug: string): P
     contacts.set(Number(c.id), id);
   }
   const convs = new Map<number, string>();
-  for (const v of viejo.prepare("SELECT c.*, (SELECT MAX(creado_en) FROM mensajes m WHERE m.conversacion_id = c.id) AS ultimo FROM conversaciones c").all() as Record<string, any>[]) {
+  for (const v of old.prepare("SELECT c.*, (SELECT MAX(creado_en) FROM mensajes m WHERE m.conversacion_id = c.id) AS ultimo FROM conversaciones c").all() as Record<string, any>[]) {
     const fh = isoOf(v.abierta_en);
     const id = await idOf(fh, `conversacion:${slug}:${v.id}`);
     const iphone = String(v.wa_phone_id ?? "");
@@ -78,7 +78,7 @@ export async function migrar(wa: PluginWhatsapp, route: string, slug: string): P
     if (await insert(wa, "conversaciones", row, { id })) n.conversaciones++;
     convs.set(Number(v.id), id);
   }
-  for (const m of viejo.prepare("SELECT * FROM mensajes ORDER BY id").all() as Record<string, any>[]) {
+  for (const m of old.prepare("SELECT * FROM mensajes ORDER BY id").all() as Record<string, any>[]) {
     if (m.wa_message_id) {
       const [ya] = await wa.controllers["mensajes"]!.query({ where: { wamid: String(m.wa_message_id) }, pageSize: 1 } as never);
       if (ya) continue;
@@ -89,14 +89,14 @@ export async function migrar(wa: PluginWhatsapp, route: string, slug: string): P
     const row = { id, wamid: m.wa_message_id ?? null, iconversacion: convs.get(Number(m.conversacion_id)) ?? "", direccion: m.direccion === "saliente" ? "saliente" : "entrante", tipo: String(m.tipo ?? "text"), texto: m.texto ?? null, estado: state, error: null, jpayload: json(m.payload), fhcre: fh, fhestado: fh };
     if (await insert(wa, "mensajes", row, { id })) n.mensajes++;
   }
-  for (const e of viejo.prepare("SELECT * FROM eventos_webhook ORDER BY id").all() as Record<string, any>[]) {
+  for (const e of old.prepare("SELECT * FROM eventos_webhook ORDER BY id").all() as Record<string, any>[]) {
     const fh = isoOf(e.recibido_en);
     const id = await idOf(fh, `evento:${slug}:${e.id}`);
     const payload = json(e.payload) as Record<string, any> | null;
     const iphone = payload?.metadata?.phone_number_id ? String(payload.metadata.phone_number_id) : null;
     if (await insert(wa, "eventos", { id, iphone, campo: String(e.campo ?? "desconocido"), jpayload: payload, fhcre: fh }, { id })) n.eventos++;
   }
-  viejo.close();
+  old.close();
   return n;
 }
 

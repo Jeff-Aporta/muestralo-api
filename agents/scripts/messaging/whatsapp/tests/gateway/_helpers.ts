@@ -14,13 +14,13 @@ import type { ClienteIdentidad, PersonSystem } from "../../src/clients/identity.
 import type { ClienteProfile, ContextProfile } from "../../src/clients/profile.ts";
 import { join } from "@std/path";
 import { fromFileUrl } from "@std/path";
-import { loadRegistro } from "../../src/gateway/branches.ts";
+import { loadRegistry } from "../../src/gateway/branches.ts";
 import { createQueueErrors } from "../../src/core/errors.ts";
 import { createStorageOtp } from "../../src/clients/otp.ts";
-import { createRegistroAttempts } from "../../src/core/attempts.ts";
+import { createAttemptsRegistry } from "../../src/core/attempts.ts";
 import { createEnrutador } from "../../src/agent/router.ts";
 import { createPending } from "../../src/core/pending.ts";
-import { createStorageClientes } from "../../src/clients/clients.ts";
+import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createTracking } from "../../src/payments/tracking.ts";
 import type { StatePaymentCrm } from "../../src/payments/crm-api.ts";
 import type { ComprobanteCrm } from "../../src/payments/crm-api.ts";
@@ -84,21 +84,21 @@ export function configOfTest(dir: string): Config {
 export async function extrasGateway(over: Partial<Config> = {}) {
   const dir = await Deno.makeTempDir();
   const cfg = { ...configOfTest(dir), ...over };
-  const registry = loadRegistro(fromFileUrl(new URL("../../config/branches.yml", import.meta.url)));
+  const registry = loadRegistry(fromFileUrl(new URL("../../config/branches.yml", import.meta.url)));
   const errors = createQueueErrors(cfg.archivoErrores);
   const otp = createStorageOtp(cfg.archivoOtp);
-  const attempts = createRegistroAttempts(cfg.archivoIntentos);
+  const attempts = createAttemptsRegistry(cfg.archivoIntentos);
   const enrutador = createEnrutador({
     cfg,
     registro: registry,
     lanzador: launcherFalse(),
     // En las pruebas NO se habla con el clasificador local de verdad (no hay red): no sabe nada.
     clasificador: classifierFalse(null),
-    crm: clienteCrmFalse(),
+    crm: crmClientFalse(),
     errores: errors,
     otp,
     pendientes: createPending(cfg.archivoPendientes),
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
     intentos: attempts,
     seguimiento: createTracking(cfg.archivoSeguimiento),
@@ -164,7 +164,7 @@ export const CATALOG: CatalogItem[] = [
  * (`/acceso/enlace`), el mapa del sistema (`/sistema/permisos/…`), el cambio de nombre
  * (`/sistema/usuarios/…`).
  */
-export function clienteCrmFalse(
+export function crmClientFalse(
   options: {
     pedido?: Partial<CrmOrder>;
     falloErrores?: boolean;
@@ -191,7 +191,7 @@ export function clienteCrmFalse(
   const anota = (method: string, data: Record<string, unknown>): void => {
     calls.push({ metodo: method, datos: data });
   };
-  const pedido: CrmOrder = {
+  const order: CrmOrder = {
     referencia: "PED-12345",
     estado: "recibido",
     entrega: "domicilio",
@@ -249,11 +249,11 @@ export function clienteCrmFalse(
     },
     crearPedido: async (p) => {
       anota("crearPedido", { ...p } as unknown as Record<string, unknown>);
-      return pedido;
+      return order;
     },
     estadoPedido: async (reference) => {
       anota("estadoPedido", { referencia: reference });
-      return { ...pedido, referencia: reference };
+      return { ...order, referencia: reference };
     },
     estadoPago: async (reference) => {
       anota("estadoPago", { referencia: reference });
@@ -370,9 +370,9 @@ export function launcherFalse(responses: Record<string, string> = {}): Launcher 
     }
     const minus = op.prompt.toLowerCase();
     let text = "";
-    for (const [key, valor] of Object.entries({ ...porDefecto, ...responses })) {
+    for (const [key, value] of Object.entries({ ...porDefecto, ...responses })) {
       if (minus.includes(key)) {
-        text = valor;
+        text = value;
         break;
       }
     }
@@ -438,7 +438,7 @@ export function identidadFalse(
   } = {},
 ): ClienteIdentidad & { cambios: { iusuario: string; nombre: string }[] } {
   const cambios: { iusuario: string; nombre: string }[] = [];
-  const cliente: ClienteIdentidad = {
+  const client: ClienteIdentidad = {
     hay: true,
     async persona(iusuario) {
       return options.personas?.[iusuario] ?? null;
@@ -453,7 +453,7 @@ export function identidadFalse(
       };
     },
   };
-  return Object.assign(cliente, { cambios });
+  return Object.assign(client, { cambios });
 }
 
 /**
@@ -461,7 +461,7 @@ export function identidadFalse(
  */
 export function profileFalse(context: ContextProfile | null = null): ClienteProfile & { alimentados: { telefono: string; iapp?: string | null; textos?: string[]; preferencias?: Record<string, unknown> }[] } {
   const fed: { telefono: string; iapp?: string | null; textos?: string[]; preferencias?: Record<string, unknown> }[] = [];
-  const cliente: ClienteProfile = {
+  const client: ClienteProfile = {
     hay: true,
     async alimentar(p) {
       fed.push(p);
@@ -471,5 +471,5 @@ export function profileFalse(context: ContextProfile | null = null): ClienteProf
       return context;
     },
   };
-  return Object.assign(cliente, { alimentados: fed });
+  return Object.assign(client, { alimentados: fed });
 }

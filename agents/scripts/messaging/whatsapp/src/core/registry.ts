@@ -22,7 +22,7 @@
  * está en `muestralo-full/registro/esquema.sql`: el bot no lo cambia ni lo copia.
  */
 import { DatabaseSync } from "node:sqlite";
-import { logError } from "./log.ts";
+import { logFailure } from "./log.ts";
 
 /** Una app del registro general (lo mínimo que el bot necesita de ella). */
 export type AppRegistro = {
@@ -101,7 +101,7 @@ function serviceEmpty(route: string, active: boolean): ServiceRegistro {
  * `activo` es el FLAG: apagado, el servicio no abre nada y el bot no cambia de comportamiento. `ruta` es la
  * ruta de la base (la del meta repo); vacía = sin registro.
  */
-export function createRegistro(op: { ruta: string; activo: boolean }): ServiceRegistro {
+export function createRegistry(op: { ruta: string; activo: boolean }): ServiceRegistro {
   const route = String(op.ruta ?? "").trim();
   if (!op.activo || !route) return serviceEmpty(route, op.activo);
 
@@ -110,7 +110,7 @@ export function createRegistro(op: { ruta: string; activo: boolean }): ServiceRe
     // SOLO LECTURA: si la ruta está mal, esto falla (y NO crea una base nueva).
     db = new DatabaseSync(route, { readOnly: true });
   } catch (e) {
-    logError("registro_no_abre", e, { ruta: route });
+    logFailure("registro_no_abre", e, { ruta: route });
     return serviceEmpty(route, true);
   }
 
@@ -148,7 +148,7 @@ export function createRegistro(op: { ruta: string; activo: boolean }): ServiceRe
       }
     } catch (e) {
       // EL REGISTRO CAMBIÓ O ESTÁ MAL: no se tumba el bot (queda lo que ya se sabía, si algo).
-      logError("registro_consulta", e, { ruta: route });
+      logFailure("registro_consulta", e, { ruta: route });
       return cache ?? { apps, vinculos };
     }
     cache = { t: now, apps, vinculos };
@@ -180,7 +180,7 @@ export function createRegistro(op: { ruta: string; activo: boolean }): ServiceRe
       try {
         db?.close();
       } catch (e) {
-        logError("registro_cierra", e, { ruta: route });
+        logFailure("registro_cierra", e, { ruta: route });
       }
       db = null;
     },

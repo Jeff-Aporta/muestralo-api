@@ -6,7 +6,7 @@ import { createWhatsapp } from "../../plugin/whatsapp/server.ts";
 import { migrar } from "../../src/core/migrate.ts";
 
 /** El esquema del servicio anterior (dsh-chat-assistant/apps/whatsapp/src/db.ts) con datos de prueba. */
-function viejo(route: string): void {
+function old(route: string): void {
   const db = new DatabaseSync(route);
   db.exec(`
 CREATE TABLE contactos (id INTEGER PRIMARY KEY AUTOINCREMENT, wa_id TEXT NOT NULL UNIQUE, nombre TEXT, creado_en TEXT NOT NULL DEFAULT (datetime('now')));
@@ -25,7 +25,7 @@ INSERT INTO eventos_webhook (campo, payload, recibido_en) VALUES ('messages', '{
 Deno.test("migrar: copia contactos, conversaciones, mensajes y eventos; la app sale del número; dos veces no duplica", async () => {
   const route = await Deno.makeTempFile({ suffix: ".sqlite" });
   await Deno.remove(route);
-  viejo(route);
+  old(route);
   const db = sqliteDatabase();
   const wa = createWhatsapp({ db, cfg: { apps: [{ slug: "chat-assistant", nombre: "Chat" }], numeros: [{ iphone: "1522115044307992", app: "chat-assistant" }] } });
   await wa.seed();

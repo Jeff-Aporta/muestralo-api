@@ -40,23 +40,23 @@ if (!bd) {
 const db = bd as unknown as ChatDatabase;
 
 /** Imprime el resultado (en texto o en JSON). */
-function leave(valor: unknown): void {
-  console.log(args.json ? JSON.stringify(valor, null, 2) : formatea(valor));
+function leave(value: unknown): void {
+  console.log(args.json ? JSON.stringify(value, null, 2) : formatea(value));
 }
 
 /** Un formateo legible (si no, se imprime el JSON). */
-function formatea(valor: unknown): string {
-  if (typeof valor === "string") return valor;
-  if (Array.isArray(valor)) {
-    if (!valor.length) return "(nada)";
-    return valor.map((v) => `  ${typeof v === "object" ? JSON.stringify(v) : String(v)}`).join("\n");
+function formatea(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    if (!value.length) return "(nada)";
+    return value.map((v) => `  ${typeof v === "object" ? JSON.stringify(v) : String(v)}`).join("\n");
   }
-  if (valor && typeof valor === "object") {
-    const rows = Object.entries(valor as Record<string, unknown>);
+  if (value && typeof value === "object") {
+    const rows = Object.entries(value as Record<string, unknown>);
     if (!rows.length) return "(nada)";
     return rows.map(([k, v]) => `  ${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`).join("\n");
   }
-  return String(valor ?? "");
+  return String(value ?? "");
 }
 
 switch (args.consulta) {

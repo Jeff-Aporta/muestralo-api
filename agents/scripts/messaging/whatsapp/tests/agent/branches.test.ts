@@ -12,23 +12,23 @@ import { fromFileUrl } from "@std/path";
 import { RESPONSE_BLOQUEADA } from "../../src/core/guard.ts";
 import { RESPONSE_OF_DERIVACION } from "../../src/agent/policy.ts";
 import { RESPONSE_CHARGE_WITHOUT_ORDER } from "../../src/agent/router.ts";
-import { loadRegistro } from "../../src/gateway/branches.ts";
-import { createStorageClientes } from "../../src/clients/clients.ts";
+import { loadRegistry } from "../../src/gateway/branches.ts";
+import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createQueueErrors } from "../../src/core/errors.ts";
 import { createEnrutador } from "../../src/agent/router.ts";
 import { createStorageOtp } from "../../src/clients/otp.ts";
 import { createPending } from "../../src/core/pending.ts";
-import { createRegistroAttempts } from "../../src/core/attempts.ts";
+import { createAttemptsRegistry } from "../../src/core/attempts.ts";
 import { createTracking } from "../../src/payments/tracking.ts";
-import { RESPONSE_ERROR_SIN_DETAIL } from "../../src/agent/router.ts";
-import { clienteCrmFalse } from "../gateway/_helpers.ts";
+import { RESPONSE_FAILURE_WITHOUT_DETAIL } from "../../src/agent/router.ts";
+import { crmClientFalse } from "../gateway/_helpers.ts";
 import { acortadorFalse } from "../gateway/_helpers.ts";
 import { classifierFalse } from "../gateway/_helpers.ts";
 import { configOfTest } from "../gateway/_helpers.ts";
 import { launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
 
-const REGISTRO = fromFileUrl(new URL("../../config/branches.yml", import.meta.url));
+const REGISTRY = fromFileUrl(new URL("../../config/branches.yml", import.meta.url));
 
 /** Monta el enrutador con el registro del repo, un api-crm simulado y un lanzador simulado. */
 async function montar(
@@ -46,15 +46,15 @@ async function montar(
 ) {
   const dir = await Deno.makeTempDir();
   const cfg = configOfTest(dir);
-  const registry = options.registro ? (await import("../../src/gateway/branches.ts")).readRegistro(options.registro) : loadRegistro(REGISTRO);
+  const registry = options.registro ? (await import("../../src/gateway/branches.ts")).readRegistry(options.registro) : loadRegistry(REGISTRY);
   const launcher = launcherFalse(options.respuestas);
-  const crm = clienteCrmFalse({ falloErrores: options.falloErrores, estadoPago: options.estadoPago, sinPasarela: options.sinPasarela });
-  const attempts = createRegistroAttempts(cfg.archivoIntentos);
+  const crm = crmClientFalse({ falloErrores: options.falloErrores, estadoPago: options.estadoPago, sinPasarela: options.sinPasarela });
+  const attempts = createAttemptsRegistry(cfg.archivoIntentos);
   const tracking = createTracking(cfg.archivoSeguimiento);
   const errors = createQueueErrors(cfg.archivoErrores);
   const otp = createStorageOtp(cfg.archivoOtp);
   const pending = createPending(cfg.archivoPendientes);
-  const clientes = createStorageClientes(cfg.archivoClientes);
+  const clients = createClientsStorage(cfg.archivoClientes);
   const enrutador = createEnrutador({
     cfg,
     registro: registry,
@@ -65,7 +65,7 @@ async function montar(
     errores: errors,
     otp,
     pendientes: pending,
-    clientes,
+    clientes: clients,
     roles: async () => options.rol ?? "usuario",
     intentos: attempts,
     seguimiento: tracking,
@@ -81,7 +81,7 @@ async function montar(
     telefono: "573100000000",
     iconversacion: "conv-1",
   });
-  return { dir, cfg, registro: registry, lanzador: launcher, crm, errores: errors, clientes, enrutador, ctx, intentos: attempts, seguimiento: tracking };
+  return { dir, cfg, registro: registry, lanzador: launcher, crm, errores: errors, clientes: clients, enrutador, ctx, intentos: attempts, seguimiento: tracking };
 }
 
 Deno.test("bifurcaciones: cada rama del registro se detecta por sus reglas", async () => {
@@ -152,8 +152,8 @@ Deno.test("bifurcaciones: sin API el error va a la cola local (mismo esquema) y 
 });
 
 Deno.test("bifurcaciones: el pedido se crea en la API y al cliente se le manda el link corto", async () => {
-  const { enrutador, ctx, crm, clientes } = await montar();
-  await clientes.guardar({ iapp: "demo", telefono: "573100000000", token: "tok-de-cliente" });
+  const { enrutador, ctx, crm, clientes: clients } = await montar();
+  await clients.guardar({ iapp: "demo", telefono: "573100000000", token: "tok-de-cliente" });
   const r = await enrutador.enrutar(ctx("quiero pedir 2 pizzas margarita a domicilio en Cra 10 # 20-30"));
   assertEquals(r.rama, "tiquetes");
   const call = crm.llamadas.find((c) => c.metodo === "crearPedido");
@@ -220,8 +220,8 @@ Deno.test("bifurcaciones: la consulta del estado sale de la API, no del modelo",
 });
 
 Deno.test("bifurcaciones: la queja se registra como calificación (la API abre el tiquete)", async () => {
-  const { enrutador, ctx, crm, clientes } = await montar();
-  await clientes.guardar({ iapp: "demo", telefono: "573100000000", token: "tok-de-cliente" });
+  const { enrutador, ctx, crm, clientes: clients } = await montar();
+  await clients.guardar({ iapp: "demo", telefono: "573100000000", token: "tok-de-cliente" });
   const r = await enrutador.enrutar(ctx("esto fue pésimo, la comida llegó fría"));
   assertEquals(r.rama, "queja");
   const call = crm.llamadas.find((c) => c.metodo === "calificar");
@@ -235,7 +235,7 @@ Deno.test("errores: un usuario común que solo da la orden no registra nada (se 
   });
   const r = await enrutador.enrutar(ctx("apunta eso en los errores"));
   assertEquals(r.rama, "errores");
-  assertEquals(r.respuesta, RESPONSE_ERROR_SIN_DETAIL);
+  assertEquals(r.respuesta, RESPONSE_FAILURE_WITHOUT_DETAIL);
   assert(!/no tengo sistema de errores/i.test(r.respuesta ?? ""));
   assert(!crm.llamadas.some((c) => c.metodo === "reportarError"));
   assertEquals((await errors.listar()).length, 0);
@@ -254,7 +254,7 @@ Deno.test("errores: el root (autor) pide el reporte directo y se anota aunque el
 
 Deno.test("errores: el rol se consulta a api-crm y el autor es root sin consultar", async () => {
   const { createResolvedorRoles } = await import("../../src/clients/roles.ts");
-  const crm = clienteCrmFalse({ roles: { "573000000001": "admin" } });
+  const crm = crmClientFalse({ roles: { "573000000001": "admin" } });
   const roles = createResolvedorRoles(["573107257814"], crm);
   assertEquals(await roles("573107257814", "demo"), "root");
   assertEquals(crm.llamadas.length, 0, "el root no consulta la API");
@@ -265,15 +265,15 @@ Deno.test("errores: el rol se consulta a api-crm y el autor es root sin consulta
 
 
 Deno.test("tiquetes: el pedido creado queda en seguimiento y cada cambio se avisa hasta finalizar", async () => {
-  const { enrutador, ctx, clientes, seguimiento: tracking } = await montar();
-  await clientes.guardar({ iapp: "demo", telefono: "573100000000", token: "tok" });
+  const { enrutador, ctx, clientes: clients, seguimiento: tracking } = await montar();
+  await clients.guardar({ iapp: "demo", telefono: "573100000000", token: "tok" });
   const r = await enrutador.enrutar(ctx("quiero pedir 2 pizzas margarita a domicilio en Cra 10 # 20-30"));
   assert(r.respuesta!.includes("#PED-12345") && r.respuesta!.includes("recibido"), "informa número y estado");
   assertEquals((await tracking.abiertos()).length, 1);
   const { reviewTracking } = await import("../../src/payments/tracking.ts");
   const avisos: string[] = [];
   let state = "en_camino";
-  const crm2 = clienteCrmFalse();
+  const crm2 = crmClientFalse();
   crm2.estadoPedido = async (reference) => ({ referencia: reference, estado: state, entrega: "domicilio", total: 1, pago: { estado: "aprobado" } });
   const avisar = async (_t: unknown, text: string) => {
     avisos.push(text);

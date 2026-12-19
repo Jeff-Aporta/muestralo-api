@@ -11,7 +11,7 @@
  *   - Si la API no da el enlace, el bot lo dice con honestidad: NUNCA manda un enlace inventado.
  */
 import type { ClienteCrm } from "../payments/crm-api.ts";
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 
 /** El enlace de acceso que devuelve la API. */
 export type LinkAccess = {
@@ -43,7 +43,7 @@ export type ClienteAccess = {
 export const MINUTES_ACCESS = 15;
 
 /** Lo que se dice cuando la API no puede dar el enlace. */
-export const TEXT_SIN_ACCESS =
+export const TEXT_WITHOUT_ACCESS =
   "Ahora mismo no he podido generar tu enlace de acceso: inténtalo otra vez en un rato y te lo mando.";
 
 /** El texto del enlace (para WhatsApp): el enlace, que es de un solo uso, y cuánto vive. */
@@ -61,7 +61,7 @@ export function textOfAccess(enlace: LinkAccess, app?: { nombre?: string | null 
 }
 
 /** Crea el cliente del acceso por enlace sobre el cliente de la API. */
-export function createClienteAccess(crm: ClienteCrm): ClienteAccess {
+export function createClientAccess(crm: ClienteCrm): ClienteAccess {
   return {
     hay: crm.hay,
     async pedirEnlace(p) {
@@ -89,20 +89,20 @@ export function createClienteAccess(crm: ClienteCrm): ClienteAccess {
 }
 
 /** El cliente que no puede dar enlaces (sin API): lo dice, no inventa nada. */
-export function clienteAccessEmpty(): ClienteAccess {
+export function clientAccessEmpty(): ClienteAccess {
   return {
     hay: false,
     async pedirEnlace() {
       throw new Error("no hay API de api-crm configurada (WA_CRM_API)");
     },
     textoEnlace() {
-      return TEXT_SIN_ACCESS;
+      return TEXT_WITHOUT_ACCESS;
     },
   };
 }
 
 /** Un acceso que falla (la API no lo da): el bot lo dice con honestidad. */
 export function textOfFailureAccess(e: unknown): string {
-  logError("acceso_error", e);
-  return TEXT_SIN_ACCESS;
+  logFailure("acceso_error", e);
+  return TEXT_WITHOUT_ACCESS;
 }

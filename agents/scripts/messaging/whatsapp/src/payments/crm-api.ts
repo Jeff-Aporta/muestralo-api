@@ -14,7 +14,7 @@ import type { Config } from "../core/schemas.ts";
 /** Un contacto de asistencia humana de la app (lo registra el CRM en los ajustes de la app). */
 export type ContactHuman = { nombre: string; telefono: string; rol?: string | null };
 
-export class ErrorCrm extends Error {
+export class CrmFailure extends Error {
   status: number;
   constructor(message: string, status: number) {
     super(message);
@@ -147,9 +147,9 @@ export type ComprobanteCrm = {
 export type MedioPaymentCrm = { id: string; metodo: string; nombre: string; disponible: boolean; bancos?: { banco: string; numero: string; titular: string | null; prueba?: boolean }[] };
 
 /** Un cliente que no hace nada (sin API configurada): la cola local de errores es el plan B. */
-export function clienteEmpty(): ClienteCrm {
+export function emptyClient(): ClienteCrm {
   const no = async (): Promise<any> => {
-    throw new ErrorCrm("No hay API de api-crm configurada (WA_CRM_API)", 0);
+    throw new CrmFailure("No hay API de api-crm configurada (WA_CRM_API)", 0);
   };
   return {
     hay: false,
@@ -216,9 +216,9 @@ export function routePermitted(method: string, route: string): boolean {
 }
 
 /** Crea el cliente de la API. */
-export function createClienteCrm(cfg: Config): ClienteCrm {
+export function createCrmClient(cfg: Config): ClienteCrm {
   const base = (cfg.crmApi ?? "").replace(/\/+$/, "");
-  if (!base) return clienteEmpty();
+  if (!base) return emptyClient();
 
   const pedir = async (
     route: string,
@@ -226,7 +226,7 @@ export function createClienteCrm(cfg: Config): ClienteCrm {
   ): Promise<any> => {
     // LA LISTA BLANCA: el canal solo consulta y crea (ver LISTA_BLANCA).
     if (!routePermitted(op.metodo ?? "GET", route)) {
-      throw new ErrorCrm(`El canal no puede hacer ${op.metodo ?? "GET"} ${route.split("?")[0]}: solo consulta y crea`, 0);
+      throw new CrmFailure(`El canal no puede hacer ${op.metodo ?? "GET"} ${route.split("?")[0]}: solo consulta y crea`, 0);
     }
     const headers: Record<string, string> = { "content-type": "application/json" };
     const token = op.token ?? cfg.crmToken;
@@ -240,7 +240,7 @@ export function createClienteCrm(cfg: Config): ClienteCrm {
         body: op.cuerpo === undefined ? undefined : JSON.stringify(op.cuerpo),
       });
     } catch (e) {
-      throw new ErrorCrm(`No se pudo hablar con api-crm (${base}): ${e instanceof Error ? e.message : String(e)}`, 0);
+      throw new CrmFailure(`No se pudo hablar con api-crm (${base}): ${e instanceof Error ? e.message : String(e)}`, 0);
     }
     const text = await res.text();
     let data: any = {};
@@ -251,23 +251,23 @@ export function createClienteCrm(cfg: Config): ClienteCrm {
         data = { error: text.slice(0, 300) };
       }
     }
-    if (!res.ok) throw new ErrorCrm(String(data?.error ?? `api-crm respondió ${res.status}`), res.status);
+    if (!res.ok) throw new CrmFailure(String(data?.error ?? `api-crm respondió ${res.status}`), res.status);
     return data;
   };
 
   /** La llave del día (para reportar errores sin sesión). */
   let keyCache: { llave: string; dia: string } | null = null;
-  const llave = async (): Promise<string> => {
+  const key = async (): Promise<string> => {
     if (cfg.crmLlave) return cfg.crmLlave;
-    const hoy = new Date().toISOString().slice(0, 10);
-    if (keyCache && keyCache.dia === hoy) return keyCache.llave;
+    const today = new Date().toISOString().slice(0, 10);
+    if (keyCache && keyCache.dia === today) return keyCache.llave;
     const r = await pedir("/errores/llave");
-    keyCache = { llave: String(r.llave ?? ""), dia: hoy };
+    keyCache = { llave: String(r.llave ?? ""), dia: today };
     return keyCache.llave;
   };
 
   /** Anota un error (o una petición) en el sistema de errores de api-crm. */
-  const reportarError = async (e: { titulo: string; descripcion: string; severidad?: "baja" | "media" | "alta"; ruta?: string; contexto?: Record<string, unknown> }): Promise<{ ierror: number }> => {
+  const reportFailure = async (e: { titulo: string; descripcion: string; severidad?: "baja" | "media" | "alta"; ruta?: string; contexto?: Record<string, unknown> }): Promise<{ ierror: number }> => {
     const body: Record<string, unknown> = {
       titulo: e.titulo,
       descripcion: e.descripcion,
@@ -276,7 +276,7 @@ export function createClienteCrm(cfg: Config): ClienteCrm {
     };
     if (e.ruta) body["ruta"] = e.ruta;
     if (e.contexto) body["contexto"] = e.contexto;
-    body["llave"] = await llave();
+    body["llave"] = await key();
     const r = await pedir("/errores/reportar", { metodo: "POST", cuerpo: body });
     return { ierror: Number(r.ierror) };
   };
@@ -285,7 +285,7 @@ export function createClienteCrm(cfg: Config): ClienteCrm {
     hay: true,
     base,
     pedir,
-    reportarError,
+    reportarError: reportFailure,
     async crearPedido(p) {
       const body: Record<string, unknown> = {
         items: p.items.map((i) => ({ iitem: i.iitem, cantidad: i.cantidad, ...(i.notas ? { notas: i.notas } : {}) })),
@@ -316,15 +316,15 @@ export function createClienteCrm(cfg: Config): ClienteCrm {
       // primera página (20) y el bot no veía 151 de los 171 productos de la app de ejemplo.
       const filter = `&porPagina=99999${q ? `&q=${encodeURIComponent(q)}` : ""}`;
       const items: CatalogItem[] = [];
-      let total: number | undefined;
-      for (let pagina = 1; pagina <= 100; pagina++) {
-        const r = await pedir(`/catalogo/items?pagina=${pagina}${filter}`, { iapp }) as { items?: CatalogItem[]; total?: number };
+      let count: number | undefined;
+      for (let page = 1; page <= 100; page++) {
+        const r = await pedir(`/catalogo/items?pagina=${page}${filter}`, { iapp }) as { items?: CatalogItem[]; total?: number };
         const lote = r.items ?? [];
-        total = r.total ?? total;
+        count = r.total ?? count;
         items.push(...lote);
-        if (!lote.length || (total !== undefined && items.length >= total)) break;
+        if (!lote.length || (count !== undefined && items.length >= count)) break;
       }
-      return { items, total: total ?? items.length };
+      return { items, total: count ?? items.length };
     },
     async appPublica(iapp) {
       return await pedir(`/apps/${encodeURIComponent(iapp)}/publica`);
@@ -361,7 +361,7 @@ export function createClienteCrm(cfg: Config): ClienteCrm {
       try {
         return await pedir("/pagos/asistente/sincronizar", { metodo: "POST", cuerpo: body, iapp: p.iapp });
       } catch (e) {
-        if (!(e instanceof ErrorCrm) || (e.status !== 401 && e.status !== 403 && e.status !== 404)) throw e;
+        if (!(e instanceof CrmFailure) || (e.status !== 401 && e.status !== 403 && e.status !== 404)) throw e;
         return await pedir("/pagos/asistente/estado", { metodo: "POST", cuerpo: body, iapp: p.iapp });
       }
     },
@@ -383,7 +383,7 @@ export function createClienteCrm(cfg: Config): ClienteCrm {
         return await pedir(`/pagos/comprobante/${encodeURIComponent(p.referencia)}`, { iapp: p.iapp });
       } catch (e) {
         // La API puede que todavia no tenga esa ruta (404): el bot avisa del resultado del pago igual.
-        if (e instanceof ErrorCrm && e.status === 404) return null;
+        if (e instanceof CrmFailure && e.status === 404) return null;
         throw e;
       }
     },
@@ -411,13 +411,13 @@ export function createClienteCrm(cfg: Config): ClienteCrm {
         // La ruta de facturas no existe en este api-crm: la solicitud queda como tiquete del equipo.
         // Se acepta cualquier «no la tengo» (404/405) y también un rechazo de la ruta (400/401/403):
         // el tiquete es la ruta que el bot ya usa y funciona con el token de canal.
-        if (!(e instanceof ErrorCrm) || ![400, 401, 403, 404, 405].includes(e.status)) throw e;
+        if (!(e instanceof CrmFailure) || ![400, 401, 403, 404, 405].includes(e.status)) throw e;
         const description = [
           `El cliente pide su factura${p.pedido ? ` del pedido ${p.pedido}` : ""}.`,
           p.detalle ? `Lo que escribió: ${p.detalle}` : "",
           p.correo ? `Correo que da: ${p.correo}` : "",
         ].filter(Boolean).join(" ");
-        const r = await reportarError({
+        const r = await reportFailure({
           titulo: `Solicitud de factura${p.pedido ? ` (${p.pedido})` : ""}`,
           descripcion: description,
           severidad: "baja",

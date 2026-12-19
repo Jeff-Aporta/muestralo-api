@@ -57,7 +57,7 @@ export const MODELOS: Record<CanalAsistente, { modelo: string; esfuerzo: "low"; 
 };
 
 /** Lo que se le dice a quien escribe al bot de Telegram sin ser administrador. */
-export const MESSAGE_SIN_PERMISSIONS = "No tiene permisos para usar este canal.";
+export const MESSAGE_WITHOUT_PERMISSIONS = "No tiene permisos para usar este canal.";
 
 /** Los roles que cuentan como administración. */
 const ROLES_ADMIN = ["admin", "administrador", "root"];
@@ -85,8 +85,8 @@ export async function resolveSession(o: {
 /** Si la sesión se reanuda o se reinicia: pasadas 48 h sin mensajes del cliente, el contexto se reinicia. */
 export function vigenciaSession(latestActividad: Date | undefined, now: Date = new Date()): "reanudar" | "reiniciar" {
   if (!latestActividad) return "reiniciar";
-  const horas = (now.getTime() - latestActividad.getTime()) / 3_600_000;
-  return horas > SESSION_LIFETIME_HOURS ? "reiniciar" : "reanudar";
+  const hours = (now.getTime() - latestActividad.getTime()) / 3_600_000;
+  return hours > SESSION_LIFETIME_HOURS ? "reiniciar" : "reanudar";
 }
 
 /** Si quien escribe por Telegram es un administrador autorizado (el bot solo le responde a él). */
@@ -101,14 +101,14 @@ async function readVecino(name: string): Promise<string> {
 }
 
 /** Quita el frontmatter de un md (el perfil es el cuerpo). */
-function sinFrontmatter(md: string): string {
+function withoutFrontmatter(md: string): string {
   return md.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
 }
 
 /** El perfil completo de un canal: `assistant.md` + el del canal, concatenados. */
 export async function profileOf(canal: CanalAsistente): Promise<string> {
-  const comun = sinFrontmatter(await readVecino("assistant.md"));
-  const del_canal = sinFrontmatter(await readVecino(`assistant-${canal}.md`));
+  const comun = withoutFrontmatter(await readVecino("assistant.md"));
+  const del_canal = withoutFrontmatter(await readVecino(`assistant-${canal}.md`));
   return `${comun}\n\n---\n\n${del_canal}\n`;
 }
 
@@ -166,10 +166,10 @@ async function invocar(
   options: OptionsInvocacion,
 ): Promise<InvocationResult> {
   if (canal === "tg" && !autorizadoTelegram(e.telegramId, e.administradoresTelegram)) {
-    return { ok: false, motivo: "no autorizado", respuesta: MESSAGE_SIN_PERMISSIONS };
+    return { ok: false, motivo: "no autorizado", respuesta: MESSAGE_WITHOUT_PERMISSIONS };
   }
   if (canal === "tg" && e.sesion.atencion !== "administrador") {
-    return { ok: false, motivo: "la sesión de Telegram no es de administración", respuesta: MESSAGE_SIN_PERMISSIONS };
+    return { ok: false, motivo: "la sesión de Telegram no es de administración", respuesta: MESSAGE_WITHOUT_PERMISSIONS };
   }
   if (canal === "wpp" && e.sesion.atencion === "administrador") {
     return {

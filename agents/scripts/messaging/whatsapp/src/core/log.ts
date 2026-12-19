@@ -6,7 +6,7 @@ export function log(event: string, data: Record<string, unknown> = {}): void {
 }
 
 /** Un error (no tumba el proceso: quien llama decide). */
-export function logError(event: string, error: unknown, data: Record<string, unknown> = {}): void {
-  const message = error instanceof Error ? error.message : String(error);
+export function logFailure(event: string, failure: unknown, data: Record<string, unknown> = {}): void {
+  const message = failure instanceof Error ? failure.message : String(failure);
   console.error(JSON.stringify({ ts: new Date().toISOString(), nivel: "error", evento: event, error: message.slice(0, 1000), ...data }));
 }

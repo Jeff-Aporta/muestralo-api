@@ -49,11 +49,11 @@ function pinOf(route: string): { sha?: string; url?: string; error?: string } {
   } catch (e) {
     return { error: "deno.json ilegible: " + (e instanceof Error ? e.message : String(e)) };
   }
-  const valor = conf?.imports?.[KEY];
-  if (!valor) return { error: 'no declara "' + KEY + '"' };
-  const m = String(valor).match(/@([0-9a-f]{40})\//);
-  if (!m) return { error: "el pin no es un SHA de 40 hex: " + valor };
-  return { sha: m[1], url: String(valor) };
+  const value = conf?.imports?.[KEY];
+  if (!value) return { error: 'no declara "' + KEY + '"' };
+  const m = String(value).match(/@([0-9a-f]{40})\//);
+  if (!m) return { error: "el pin no es un SHA de 40 hex: " + value };
+  return { sha: m[1], url: String(value) };
 }
 
 /** Un ambito declarado: un deno.json con su SHA. */

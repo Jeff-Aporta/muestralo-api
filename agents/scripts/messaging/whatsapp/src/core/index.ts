@@ -17,7 +17,7 @@ import { createBotDsh } from "../agent/dsh-bot.ts";
 import { createQueue } from "./queue.ts";
 import { loadConfig } from "./config.ts";
 import { loadSecrets } from "./config.ts";
-import { tokenPara } from "./config.ts";
+import { tokenFor } from "./config.ts";
 import { createGateway } from "../gateway/gateway.ts";
 import { VERSION } from "../gateway/gateway.ts";
 import { createAssignment } from "../gateway/assignment.ts";
@@ -26,32 +26,32 @@ import { createEnviador } from "../gateway/graph.ts";
 import { createSubidorMedio } from "../gateway/graph.ts";
 import { createDescargadorMedio } from "../gateway/graph.ts";
 import { log } from "./log.ts";
-import { logError } from "./log.ts";
-import { createClienteCrm } from "../payments/crm-api.ts";
-import { createStorageClientes } from "../clients/clients.ts";
+import { logFailure } from "./log.ts";
+import { createCrmClient } from "../payments/crm-api.ts";
+import { createClientsStorage } from "../clients/clients.ts";
 import { createQueueErrors } from "./errors.ts";
 import { createEnrutador } from "../agent/router.ts";
 import { createClassifierLocal } from "../agent/classifier.ts";
 import { createDetectorLanguage } from "../agent/language.ts";
 import { createStorageOtp } from "../clients/otp.ts";
 import { createPending } from "./pending.ts";
-import { loadRegistro } from "../gateway/branches.ts";
+import { loadRegistry } from "../gateway/branches.ts";
 import { createLauncher } from "../agent/launcher.ts";
 import { sondearModelo } from "../agent/launcher.ts";
-import { createRegistroAttempts } from "./attempts.ts";
+import { createAttemptsRegistry } from "./attempts.ts";
 import { createResolvedorRoles } from "../clients/roles.ts";
 import { createTracking } from "../payments/tracking.ts";
 import { reviewTracking } from "../payments/tracking.ts";
 import { createStorageTopic } from "../agent/topic-filter.ts";
 import { createFilterTopic } from "../agent/topic-filter.ts";
 import { createDecideTopic } from "../agent/topic-filter.ts";
-import { createClienteAccess } from "../clients/access.ts";
-import { createClienteIdentidad } from "../clients/identity.ts";
-import { createRegistroRiesgo } from "../payments/risk.ts";
-import { createClienteProfile } from "../clients/profile.ts";
+import { createClientAccess } from "../clients/access.ts";
+import { createClientIdentity } from "../clients/identity.ts";
+import { createRiskRegistry } from "../payments/risk.ts";
+import { createClientProfile } from "../clients/profile.ts";
 import { createEmbebedorLocal } from "../agent/clean-response.ts";
-import { createRegistro } from "./registry.ts";
-import { createRegistroCentral } from "./central.ts";
+import { createRegistry } from "./registry.ts";
+import { createCentralRegistry } from "./central.ts";
 import { raizRepo } from "./config.ts";
 import { createTranscriptor } from "../agent/stt.ts";
 
@@ -62,7 +62,7 @@ async function main(): Promise<void> {
   const sec = loadSecrets();
   const cfg = loadConfig(sec);
   const apps = loadApps(cfg.appsDir);
-  const registry = loadRegistro(cfg.ramas);
+  const registry = loadRegistry(cfg.ramas);
   await Deno.mkdir(dirname(cfg.db), { recursive: true });
   const db = sqliteDatabase(cfg.db);
   const wa = createWhatsapp({ db, cfg: cfgOfPlugin(apps, sec, cfg.appGenerica) });
@@ -71,17 +71,17 @@ async function main(): Promise<void> {
   const acortador = await createAcortador({ db, basePublica: cfg.urlBase });
   // EL CDN: los archivos que publica el bot (la página que resuelve los enlaces cortos).
   const cdn = createCdn({ db, carpeta: cfg.cdnCarpeta, prefijo: cfg.cdnPrefijo });
-  const send = createEnviador(cfg.version, (iphone) => tokenPara(sec, iphone));
-  const cortesia = createEnviador(cfg.version, (iphone) => tokenPara(sec, iphone), { intentos: 1, msEntreEnvios: 0 });
+  const send = createEnviador(cfg.version, (iphone) => tokenFor(sec, iphone));
+  const cortesia = createEnviador(cfg.version, (iphone) => tokenFor(sec, iphone), { intentos: 1, msEntreEnvios: 0 });
   const queue = createQueue(cfg.concurrencia);
-  const crm = createClienteCrm(cfg);
+  const crm = createCrmClient(cfg);
   const errors = createQueueErrors(cfg.archivoErrores);
   const otp = createStorageOtp(cfg.archivoOtp);
   const pending = createPending(cfg.archivoPendientes);
-  const clientes = createStorageClientes(cfg.archivoClientes);
+  const clients = createClientsStorage(cfg.archivoClientes);
   const bot = createBotDsh(cfg, registry.charla.modelo);
-  const attempts = createRegistroAttempts(cfg.archivoIntentos);
-  const riesgo = createRegistroRiesgo(cfg.archivoRiesgo);
+  const attempts = createAttemptsRegistry(cfg.archivoIntentos);
+  const riesgo = createRiskRegistry(cfg.archivoRiesgo);
   const tracking = createTracking(cfg.archivoSeguimiento);
   // EL CLASIFICADOR LOCAL (el de la máquina): va antes que el modelo en la ELECCIÓN DE RAMA (tarea `enrutador`).
   const classifier = registry.clasificacion.localActivo
@@ -109,9 +109,9 @@ async function main(): Promise<void> {
     })
     : null;
   // LA IDENTIDAD (el mapa usuario↔apps y el nombre), EL ACCESO POR ENLACE y EL PERFIL EMBEBIDO (el embebedor de usuarios del CRM).
-  const identidad = createClienteIdentidad(crm);
-  const access = createClienteAccess(crm);
-  const profile = createClienteProfile(crm);
+  const identidad = createClientIdentity(crm);
+  const access = createClientAccess(crm);
+  const profile = createClientProfile(crm);
   const enrutador = createEnrutador({
     cfg,
     registro: registry,
@@ -122,7 +122,7 @@ async function main(): Promise<void> {
     errores: errors,
     otp,
     pendientes: pending,
-    clientes,
+    clientes: clients,
     roles: createResolvedorRoles(cfg.roots, crm),
     intentos: attempts,
     riesgo,
@@ -136,18 +136,18 @@ async function main(): Promise<void> {
   // asignada lo atiende el asistente genérico (la personalidad de «Jeff»).
   // EL REGISTRO GENERAL (el del meta repo `muestralo-full`): de SOLO LECTURA y detrás de un flag apagado por
   // defecto. Con el flag apagado no se abre y el bot se comporta EXACTAMENTE igual que antes.
-  const registroGeneral = createRegistro({ ruta: cfg.registroDb, activo: cfg.registroActivo });
+  const generalRegistry = createRegistry({ ruta: cfg.registroDb, activo: cfg.registroActivo });
   // EL REGISTRO CENTRAL DEL BUS: las conversaciones, en la base de SU app (`apps/<slug>/db/<slug>.sqlite`; la
   // del perfil para `inbox`). Está APAGADO por defecto (WA_BUS_REGISTRO=0): apagado, el bot no abre ninguna base
   // del sistema central y se comporta EXACTAMENTE igual que antes.
-  const central = createRegistroCentral({ activo: cfg.busRegistro, raiz: raizRepo() });
+  const central = createCentralRegistry({ activo: cfg.busRegistro, raiz: raizRepo() });
   const asignacion = createAssignment({
     wa,
     apps,
     appGenerica: cfg.appGenerica,
     // El teléfono visible y el nombre verificado del número (si Meta contesta; si no, se sigue sin ellos).
-    consultarMeta: (iphone) => lookupNumberMeta(cfg.version, (i) => tokenPara(sec, i), iphone),
-    registro: registroGeneral,
+    consultarMeta: (iphone) => lookupNumberMeta(cfg.version, (i) => tokenFor(sec, i), iphone),
+    registro: generalRegistry,
   });
   // El subidor de medios: sube el QR del cobro a Meta (WhatsApp no acepta el archivo en el mensaje).
   const gw = createGateway({
@@ -163,10 +163,10 @@ async function main(): Promise<void> {
     errores: errors,
     registro: registry,
     intentos: attempts,
-    subirMedio: createSubidorMedio(cfg.version, (iphone) => tokenPara(sec, iphone)),
+    subirMedio: createSubidorMedio(cfg.version, (iphone) => tokenFor(sec, iphone)),
     // LA NOTA DE VOZ: se descarga de Meta y se transcribe con el STT COMPARTIDO y gratis (Groq Whisper).
     stt: createTranscriptor(cfg),
-    descargarMedio: createDescargadorMedio(cfg.version, (iphone) => tokenPara(sec, iphone)),
+    descargarMedio: createDescargadorMedio(cfg.version, (iphone) => tokenFor(sec, iphone)),
     acortador,
     cdn,
     identidad,
@@ -179,7 +179,7 @@ async function main(): Promise<void> {
     }),
     riesgo,
     asignacion,
-    registroGeneral,
+    registroGeneral: generalRegistry,
     central,
     // EL EMBEBEDOR LOCAL (bge-m3 del clasificador): la fuga de prompt se detecta por significado, en cualquier idioma.
     embebedor,
@@ -188,12 +188,12 @@ async function main(): Promise<void> {
   // abierta; fuera de ella, la plantilla de la app, y si no la hay, el aviso queda en cola).
   if (cfg.seguimientoMs > 0 && crm.hay) {
     setInterval(() => {
-      reviewTracking(tracking, crm, (t, text, options) => gw.avisar(t.telefono, t.iapp, text, options)).catch((e) => logError("seguimiento", e));
+      reviewTracking(tracking, crm, (t, text, options) => gw.avisar(t.telefono, t.iapp, text, options)).catch((e) => logFailure("seguimiento", e));
     }, cfg.seguimientoMs);
   }
   globalThis.addEventListener("unhandledrejection", (ev) => {
     ev.preventDefault();
-    logError("promesa_sin_atender", ev.reason);
+    logFailure("promesa_sin_atender", ev.reason);
   });
   const numbers = await wa.numeros();
   const asignadas = await asignacion.listar();
@@ -215,7 +215,7 @@ async function main(): Promise<void> {
     appYaml: apps.filter((a) => a.telefonos.length).map((a) => `${a.slug}:${a.telefonos.join(",")}`),
     asignacion: asignadas.map((n) => `${n.iphone}→${n.app ?? "(sin app)"}⇒${n.appEfectiva ?? "(nadie)"}`),
     appGenerica: asignacion.generica,
-    registroGeneral: registroGeneral.activo ? (registroGeneral.disponible ? "activo" : "activo (sin base legible)") : "apagado",
+    registroGeneral: generalRegistry.activo ? (generalRegistry.disponible ? "activo" : "activo (sin base legible)") : "apagado",
     registroCentral: central.activo ? "activo" : "apagado",
     firma: !!cfg.appSecret,
     autorespuesta: cfg.autorespuesta,
@@ -228,7 +228,7 @@ async function main(): Promise<void> {
     try {
       return await gw.fetch(req);
     } catch (e) {
-      logError("http", e, { ruta: new URL(req.url).pathname });
+      logFailure("http", e, { ruta: new URL(req.url).pathname });
       return new Response("Error", { status: 500 });
     }
   });
@@ -236,7 +236,7 @@ async function main(): Promise<void> {
     log("apagando", { cola: queue.estado() });
     await servidor.shutdown();
     await queue.drenar(30_000);
-    registroGeneral.cerrar();
+    generalRegistry.cerrar();
     await db.destroy();
     Deno.exit(0);
   };

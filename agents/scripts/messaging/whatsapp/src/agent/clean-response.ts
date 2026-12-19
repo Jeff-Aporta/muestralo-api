@@ -15,7 +15,7 @@
  * Si el embebedor no está, queda la comprobación por formato. Una frase que fuga se quita; si no queda nada útil, se
  * descarta la respuesta y se reintenta (y a la segunda, un respaldo humano).
  */
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 
 /** El parecido a partir del cual una frase es una regla recitada. */
 export const UMBRAL_LEAK = 0.78;
@@ -45,7 +45,7 @@ export function createEmbebedorLocal(url = "http://127.0.0.1:8087", timeoutMs = 
       const v = await res.json();
       return Array.isArray(v) && v.length === texts.length ? v as number[][] : null;
     } catch (e) {
-      logError("embebedor_local", e);
+      logFailure("embebedor_local", e);
       return null;
     } finally {
       clearTimeout(reloj);

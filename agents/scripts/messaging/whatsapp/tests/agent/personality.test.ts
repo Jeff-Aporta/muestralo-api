@@ -23,7 +23,7 @@ import { TONO } from "../../src/agent/dsh-bot.ts";
 import { POLICY_CANAL } from "../../src/agent/policy.ts";
 import { RESPONSE_OF_DERIVACION } from "../../src/agent/policy.ts";
 import { loadPersonalidad } from "../../src/agent/personality.ts";
-import { readRegistro } from "../../src/gateway/branches.ts";
+import { readRegistry } from "../../src/gateway/branches.ts";
 import { fromFileUrl } from "@std/path";
 
 const P = loadPersonalidad();
@@ -65,7 +65,7 @@ Deno.test("personalidad: el código NO lleva la personalidad escrita", async () 
 });
 
 Deno.test("personalidad: cada rama del registro tiene su lineamiento en el `.md` del canal", () => {
-  const registry = readRegistro(
+  const registry = readRegistry(
     [
       "charla:",
       "  modelo: minimax-m3",

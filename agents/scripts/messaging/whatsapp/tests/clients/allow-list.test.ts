@@ -16,12 +16,12 @@ import { LIST_BLANCA, routePermitted } from "../../src/payments/crm-api.ts";
 /** Los ficheros `.ts` del arbol (el codigo se agrupa por dominio en subcarpetas): el barrido entra en todas. */
 async function* ficherosTs(directorio: string): AsyncGenerator<string> {
   for await (const f of Deno.readDir(directorio)) {
-    const ruta = join(directorio, f.name);
+    const path = join(directorio, f.name);
     if (f.isDirectory) {
-      yield* ficherosTs(ruta);
+      yield* ficherosTs(path);
       continue;
     }
-    if (f.name.endsWith(".ts")) yield ruta;
+    if (f.name.endsWith(".ts")) yield path;
   }
 }
 

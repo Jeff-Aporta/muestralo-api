@@ -19,20 +19,20 @@ import { createQueue } from "../../src/core/queue.ts";
 import { createGateway } from "../../src/gateway/gateway.ts";
 import { sign } from "../../src/gateway/signature.ts";
 import { createEnrutador } from "../../src/agent/router.ts";
-import { createRegistroAttempts } from "../../src/core/attempts.ts";
+import { createAttemptsRegistry } from "../../src/core/attempts.ts";
 import { createStorageOtp } from "../../src/clients/otp.ts";
 import { createPending } from "../../src/core/pending.ts";
-import { createStorageClientes } from "../../src/clients/clients.ts";
+import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createQueueErrors } from "../../src/core/errors.ts";
-import { readRegistro } from "../../src/gateway/branches.ts";
-import { loadRegistro } from "../../src/gateway/branches.ts";
+import { readRegistry } from "../../src/gateway/branches.ts";
+import { loadRegistry } from "../../src/gateway/branches.ts";
 import { fromFileUrl } from "@std/path";
 import { createTracking } from "../../src/payments/tracking.ts";
-import { createClienteIdentidad } from "../../src/clients/identity.ts";
+import { createClientIdentity } from "../../src/clients/identity.ts";
 import { validName } from "../../src/clients/identity.ts";
 import { personOf } from "../../src/clients/identity.ts";
 import { contextDelProfile } from "../../src/clients/profile.ts";
-import { clienteCrmFalse } from "../gateway/_helpers.ts";
+import { crmClientFalse } from "../gateway/_helpers.ts";
 import { configOfTest } from "../gateway/_helpers.ts";
 import { extrasGateway } from "../gateway/_helpers.ts";
 import { identidadFalse } from "../gateway/_helpers.ts";
@@ -42,7 +42,7 @@ import type { CtxRama } from "../../src/agent/router.ts";
 import type { PersonSystem } from "../../src/clients/identity.ts";
 
 /** Un registro mínimo con la rama del nombre. */
-const REGISTRO_NAME = [
+const REGISTRY_NAME = [
   "charla:",
   "  modelo: nemo",
   "  perfil: dsh-whatsapp-publico",
@@ -78,7 +78,7 @@ Deno.test("identidad: el nombre va primero y las apps del mapa traen su nombre",
 });
 
 Deno.test("identidad: el mapa de una persona sale de la API (y quien no está no inventa apps)", async () => {
-  const crm = clienteCrmFalse({
+  const crm = crmClientFalse({
     personas: {
       "573100000000": {
         iusuario: "573100000000",
@@ -88,7 +88,7 @@ Deno.test("identidad: el mapa de una persona sale de la API (y quien no está no
       },
     },
   });
-  const identidad = createClienteIdentidad(crm);
+  const identidad = createClientIdentity(crm);
   const person = await identidad.persona("573100000000");
   assert(person, "la persona está en el registro del sistema");
   assertEquals(person!.nombre, "Ana Ruiz");
@@ -99,7 +99,7 @@ Deno.test("identidad: el mapa de una persona sale de la API (y quien no está no
 });
 
 Deno.test("identidad: el registro real tiene la rama del nombre (la detecta el clasificador, sin patrones)", () => {
-  const registry = loadRegistro(fromFileUrl(new URL("../../config/branches.yml", import.meta.url)));
+  const registry = loadRegistry(fromFileUrl(new URL("../../config/branches.yml", import.meta.url)));
   assertEquals(registry.ramas.find((r) => r.id === "nombre")?.accion, "actualizar_nombre");
 });
 
@@ -118,19 +118,19 @@ Deno.test("identidad: el nombre se valida por su FORMA (la extracción la hace e
 Deno.test("identidad: cambiar el nombre lo actualiza en el perfil del CRM y en el índice compartido", async () => {
   const dir = await Deno.makeTempDir();
   const cfg = configOfTest(dir);
-  const crm = clienteCrmFalse();
-  const identidad = createClienteIdentidad(crm);
+  const crm = crmClientFalse();
+  const identidad = createClientIdentity(crm);
   const enrutador = createEnrutador({
     cfg,
-    registro: readRegistro(REGISTRO_NAME),
+    registro: readRegistry(REGISTRY_NAME),
     lanzador: launcherFalse(),
     crm,
     errores: createQueueErrors(cfg.archivoErrores),
     otp: createStorageOtp(cfg.archivoOtp),
     pendientes: createPending(cfg.archivoPendientes),
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
-    intentos: createRegistroAttempts(cfg.archivoIntentos),
+    intentos: createAttemptsRegistry(cfg.archivoIntentos),
     seguimiento: createTracking(cfg.archivoSeguimiento),
     identidad,
   });
@@ -155,18 +155,18 @@ Deno.test("identidad: cambiar el nombre lo actualiza en el perfil del CRM y en e
 Deno.test("identidad: si la API no confirma, el bot NO dice que el nombre quedó guardado", async () => {
   const dir = await Deno.makeTempDir();
   const cfg = configOfTest(dir);
-  const crm = clienteCrmFalse();
+  const crm = crmClientFalse();
   const enrutador = createEnrutador({
     cfg,
-    registro: readRegistro(REGISTRO_NAME),
+    registro: readRegistry(REGISTRY_NAME),
     lanzador: launcherFalse(),
     crm,
     errores: createQueueErrors(cfg.archivoErrores),
     otp: createStorageOtp(cfg.archivoOtp),
     pendientes: createPending(cfg.archivoPendientes),
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
-    intentos: createRegistroAttempts(cfg.archivoIntentos),
+    intentos: createAttemptsRegistry(cfg.archivoIntentos),
     seguimiento: createTracking(cfg.archivoSeguimiento),
     identidad: identidadFalse({ nombre: { ok: false, error: "no tiene permiso" } }),
   });

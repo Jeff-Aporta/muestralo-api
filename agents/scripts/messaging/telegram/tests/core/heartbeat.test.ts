@@ -14,19 +14,19 @@ import { writeHeartbeat, readHeartbeat, HEARTBEAT_FILE } from "../../src/core/he
 import type { ClienteTelegram } from "../../src/channel/telegram-api.ts";
 
 // La carpeta de estado es temporal: las pruebas no tocan el estado de verdad.
-const carpeta = await Deno.makeTempDir({ prefix: "latido-test-" });
+const folder = await Deno.makeTempDir({ prefix: "latido-test-" });
 globalThis.addEventListener("unload", () => {
   try {
-    Deno.removeSync(carpeta, { recursive: true });
+    Deno.removeSync(folder, { recursive: true });
   } catch {
     // nada
   }
 });
 
 /** Un cliente de Telegram falso: siempre sin updates (el bucle solo hace vueltas). */
-function clienteFalse(): { cliente: ClienteTelegram; vueltas: () => number } {
+function clientFalse(): { cliente: ClienteTelegram; vueltas: () => number } {
   let n = 0;
-  const cliente = {
+  const client = {
     base: "https://api.telegram.org",
     listo: true,
     getMe: () => Promise.resolve({}),
@@ -36,31 +36,31 @@ function clienteFalse(): { cliente: ClienteTelegram; vueltas: () => number } {
     },
     sendMessage: () => Promise.resolve({}),
   } as unknown as ClienteTelegram;
-  return { cliente, vueltas: () => n };
+  return { cliente: client, vueltas: () => n };
 }
 
 Deno.test("el latido se escribe en la carpeta de estado con la hora y el pid", () => {
-  const route = writeHeartbeat(carpeta, 4242);
+  const route = writeHeartbeat(folder, 4242);
   assert(route.endsWith(HEARTBEAT_FILE));
-  const latido = readHeartbeat(carpeta);
+  const latido = readHeartbeat(folder);
   assert(latido !== null);
   assertEquals(latido.pid, 4242);
   assert(Number.isFinite(Date.parse(latido.ts)));
 });
 
 Deno.test("el motor renueva el latido en cada vuelta del bucle de recepción", async () => {
-  const { cliente, vueltas } = clienteFalse();
+  const { cliente: client, vueltas } = clientFalse();
   let latidos = 0;
-  const motor = createMotor({ cliente, heartbeat: () => { latidos++; } });
+  const motor = createMotor({ cliente: client, heartbeat: () => { latidos++; } });
   await motor.arrancar({ parar: () => vueltas() >= 3, esperar: 1 });
   assert(vueltas() >= 3);
   assertEquals(latidos, vueltas());
 });
 
 Deno.test("un latido que falla NO tumba al bot", async () => {
-  const { cliente, vueltas } = clienteFalse();
+  const { cliente: client, vueltas } = clientFalse();
   const motor = createMotor({
-    cliente,
+    cliente: client,
     heartbeat: () => {
       throw new Error("no se pudo escribir el latido");
     },

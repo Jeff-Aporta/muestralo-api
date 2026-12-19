@@ -364,7 +364,7 @@ construir.
   <body>
     <main class="m2-app">
       <header class="m2-hero">
-        <h1>{{NOMBRE}}</h1>
+        <h1>{{NOMBRE}}</h1> <!-- @iswc-ok: la maqueta carga la base del kit (CSS y loader) pero no su plugin de interfaz: el titulo y el texto van en HTML puro. -->
         <p>Front cliente de esta app. Los componentes vienen de la base <code>muestralo-cli</code>.</p>
       </header>
     </main>
@@ -478,7 +478,7 @@ es el orquestador quien publica la base y quien avanza el pin aquí.
   <body>
     <main class="crm-app">
       <header class="crm-app">
-        <h1>{{NOMBRE}}</h1>
+        <h1>{{NOMBRE}}</h1> <!-- @iswc-ok: la maqueta carga la base del kit (CSS y loader) pero no su plugin de interfaz: el titulo y el texto van en HTML puro. -->
         <p>Front CRM de esta app. Los componentes vienen de la base <code>muestralo-crm</code>.</p>
       </header>
     </main>
@@ -795,7 +795,7 @@ const RULES_SHA = /^[0-9a-f]{40}$/;
  * ========================================================================= */
 
 /** Error de uso o de datos: se sale con el código 2. */
-class ErrorData extends Error {
+class DataFailure extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ErrorDatos";
@@ -803,7 +803,7 @@ class ErrorData extends Error {
 }
 
 /** Error de ejecución (el sistema, el disco, git): se sale con el código 1. */
-class ErrorEjecucion extends Error {
+class ExecutionFailure extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ErrorEjecucion";
@@ -848,12 +848,12 @@ function mapaMarcadores(name: string, prefix: string): Record<string, string> {
  */
 function sustituirMarcadores(text: string, mapa: Record<string, string>): string {
   let output = text;
-  for (const [key, valor] of Object.entries(mapa)) {
-    output = output.replaceAll(`{{${key}}}`, valor);
+  for (const [key, value] of Object.entries(mapa)) {
+    output = output.replaceAll(`{{${key}}}`, value);
   }
   const leftover = output.match(/\{\{[A-Za-z0-9_]+\}\}/);
   if (leftover) {
-    throw new ErrorEjecucion(`queda un marcador sin sustituir en la plantilla: ${leftover[0]}`);
+    throw new ExecutionFailure(`queda un marcador sin sustituir en la plantilla: ${leftover[0]}`);
   }
   return output;
 }
@@ -922,7 +922,7 @@ function componerGitignore(tipo: TypeRepo, prefix: string, linesTemplate: string
  *   --destino <raiz>   →  <raiz>/apps/muestralo-<prefijo>-full
  *   --destino apps     →  apps/muestralo-<prefijo>-full
  */
-function carpetaApps(destino: string): string {
+function appsFolder(destino: string): string {
   const clean = destino.replace(/\/+$/, "");
   const parts = clean.split("/");
   const last = parts[parts.length - 1] ?? "";
@@ -931,7 +931,7 @@ function carpetaApps(destino: string): string {
 
 /** La ruta del repo contenedor de la app, dentro de un destino. */
 function routeApp(destino: string, prefix: string): string {
-  return `${carpetaApps(destino)}/${nameRepo(prefix, "full")}`;
+  return `${appsFolder(destino)}/${nameRepo(prefix, "full")}`;
 }
 
 /** La ruta de cada repo de la app. */
@@ -1019,7 +1019,7 @@ async function git(cwd: string, args: string[]): Promise<string> {
   const decodificador = new TextDecoder();
   if (!output.success) {
     const detail = decodificador.decode(output.stderr).trim() || decodificador.decode(output.stdout).trim();
-    throw new ErrorEjecucion(`git ${args.join(" ")} falló en ${cwd}: ${detail}`);
+    throw new ExecutionFailure(`git ${args.join(" ")} falló en ${cwd}: ${detail}`);
   }
   return decodificador.decode(output.stdout).trim();
 }
@@ -1047,9 +1047,9 @@ async function prepareGit(
 ): Promise<void> {
   try {
     await git(route, ["init", "-b", "main"]);
-  } catch (error) {
+  } catch (failure) {
     write(
-      `AVISO: no se pudo hacer \`git init\` en ${route}: ${error instanceof Error ? error.message : String(error)}`,
+      `AVISO: no se pudo hacer \`git init\` en ${route}: ${failure instanceof Error ? failure.message : String(failure)}`,
     );
     return;
   }
@@ -1061,9 +1061,9 @@ async function prepareGit(
   try {
     await git(route, ["add", "-A"]);
     await git(route, ["commit", "-m", `chore: andamiaje inicial de ${name} (${tipo})`]);
-  } catch (error) {
+  } catch (failure) {
     write(
-      `AVISO: no se pudo hacer el commit inicial en ${route}: ${error instanceof Error ? error.message : String(error)}`,
+      `AVISO: no se pudo hacer el commit inicial en ${route}: ${failure instanceof Error ? failure.message : String(failure)}`,
     );
   }
 }
@@ -1077,7 +1077,7 @@ async function prepareGit(
  * Idempotente: si la app ya existe, no se toca.
  */
 async function createApp(
-  { nombre: name, prefijo: prefix, destino, conGit }: { nombre: string; prefijo: string; destino: string; conGit: boolean },
+  { nombre: name, prefijo: prefix, destino, conGit: withGit }: { nombre: string; prefijo: string; destino: string; conGit: boolean },
   write: (line: string) => void,
 ): Promise<Record<TypeRepo, string>> {
   const routes = routesRepos(destino, prefix);
@@ -1102,7 +1102,7 @@ async function createApp(
     );
 
     // 3. Git: init en main y commit inicial (salvo que se pida `--sin-git`).
-    if (conGit) {
+    if (withGit) {
       await prepareGit(route, name, tipo, write);
     }
 
@@ -1128,13 +1128,13 @@ function parseArgs(argv: string[]): Record<string, string | boolean> {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] ?? "";
     if (!arg.startsWith("--")) {
-      throw new ErrorData(`argumento que no es una opción: "${arg}" (usa --ayuda)`);
+      throw new DataFailure(`argumento que no es una opción: "${arg}" (usa --ayuda)`);
     }
     const body = arg.slice(2);
     const same = body.indexOf("=");
     const key = same === -1 ? body : body.slice(0, same);
     if (!OPTIONS.has(key)) {
-      throw new ErrorData(`opción desconocida: "--${key}" (usa --ayuda)`);
+      throw new DataFailure(`opción desconocida: "--${key}" (usa --ayuda)`);
     }
     if (same !== -1) {
       flags[key] = body.slice(same + 1);
@@ -1146,7 +1146,7 @@ function parseArgs(argv: string[]): Record<string, string | boolean> {
     }
     const next = argv[i + 1];
     if (next === undefined || next.startsWith("--")) {
-      throw new ErrorData(`falta el valor de --${body}`);
+      throw new DataFailure(`falta el valor de --${body}`);
     }
     flags[body] = next;
     i += 1;
@@ -1172,6 +1172,7 @@ function textHelp(): string {
     "",
     "Opciones:",
     "  --nombre <n>     nombre de la app",
+    // @iswc-ok: esto es la ayuda de la CLI (el <p> es el marcador del valor de la opción), no es HTML.
     "  --prefijo <p>    prefijo de la app: minúsculas, dígitos y guiones",
     "  --destino <dir>  dónde se crea la app: la raíz donde vive `apps/` (por defecto,",
     "                   el directorio actual). Si el destino ya es la carpeta `apps/`,",
@@ -1208,14 +1209,14 @@ export async function ejecutar(
     // --- validación de los datos (código 2) ---
     const name = String(flags.nombre ?? "").trim();
     if (name.length === 0) {
-      throw new ErrorData("falta --nombre <nombre de la app>");
+      throw new DataFailure("falta --nombre <nombre de la app>");
     }
     const prefix = String(flags.prefijo ?? "").trim();
     if (prefix.length === 0) {
-      throw new ErrorData("falta --prefijo <prefijo de la app>");
+      throw new DataFailure("falta --prefijo <prefijo de la app>");
     }
     if (!RULES_PREFIX.test(prefix)) {
-      throw new ErrorData(
+      throw new DataFailure(
         `prefijo inválido: "${prefix}" (solo minúsculas, dígitos y guiones; empieza y acaba en letra o dígito)`,
       );
     }
@@ -1230,12 +1231,12 @@ export async function ejecutar(
       })
     ) {
       if (!RULES_SHA.test(pin)) {
-        throw new ErrorEjecucion(`el pin quemado de "${key}" no es un SHA de 40 hex: "${pin}"`);
+        throw new ExecutionFailure(`el pin quemado de "${key}" no es un SHA de 40 hex: "${pin}"`);
       }
     }
     const destino = String(flags.destino ?? directoryCurrent).trim() || directoryCurrent;
     const simular = flags.simular === true;
-    const conGit = flags["sin-git"] !== true;
+    const withGit = flags["sin-git"] !== true;
 
     const app = routeApp(destino, prefix);
 
@@ -1268,20 +1269,20 @@ export async function ejecutar(
         write(`la app "${prefix}" ya existe (${app}): no se toca`);
         return 0;
       }
-    } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) throw error;
+    } catch (failure) {
+      if (!(failure instanceof Deno.errors.NotFound)) throw failure;
     }
 
     // --- creación ---
-    await createApp({ nombre: name, prefijo: prefix, destino, conGit }, write);
+    await createApp({ nombre: name, prefijo: prefix, destino, conGit: withGit }, write);
     write(`app creada: ${app}`);
     return 0;
-  } catch (error) {
-    if (error instanceof ErrorData) {
-      writeError(`error: ${error.message}`);
+  } catch (failure) {
+    if (failure instanceof DataFailure) {
+      writeError(`error: ${failure.message}`);
       return 2;
     }
-    const message = error instanceof Error ? error.message : String(error);
+    const message = failure instanceof Error ? failure.message : String(failure);
     writeError(`error: ${message}`);
     return 1;
   }

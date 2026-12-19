@@ -15,25 +15,25 @@ import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlit
 import { createWhatsapp } from "../plugin/whatsapp/server.ts";
 import { loadApps, cfgOfPlugin } from "../src/gateway/apps.ts";
 import { loadConfig, loadSecrets } from "../src/core/config.ts";
-import { loadRegistro } from "../src/gateway/branches.ts";
+import { loadRegistry } from "../src/gateway/branches.ts";
 import { createAcortador } from "../src/gateway/shortener.ts";
 import { createQueue } from "../src/core/queue.ts";
-import { createClienteCrm } from "../src/payments/crm-api.ts";
+import { createCrmClient } from "../src/payments/crm-api.ts";
 import { createQueueErrors } from "../src/core/errors.ts";
 import { createStorageOtp } from "../src/clients/otp.ts";
 import { createPending } from "../src/core/pending.ts";
-import { createStorageClientes } from "../src/clients/clients.ts";
+import { createClientsStorage } from "../src/clients/clients.ts";
 import { createBotDsh } from "../src/agent/dsh-bot.ts";
-import { createRegistroAttempts } from "../src/core/attempts.ts";
-import { createRegistroRiesgo } from "../src/payments/risk.ts";
+import { createAttemptsRegistry } from "../src/core/attempts.ts";
+import { createRiskRegistry } from "../src/payments/risk.ts";
 import { createTracking } from "../src/payments/tracking.ts";
 import { createClassifierLocal } from "../src/agent/classifier.ts";
 import { createDetectorLanguage } from "../src/agent/language.ts";
 import { createLauncher } from "../src/agent/launcher.ts";
 import { createStorageTopic, createDecideTopic, createFilterTopic } from "../src/agent/topic-filter.ts";
-import { createClienteIdentidad } from "../src/clients/identity.ts";
-import { createClienteAccess } from "../src/clients/access.ts";
-import { createClienteProfile } from "../src/clients/profile.ts";
+import { createClientIdentity } from "../src/clients/identity.ts";
+import { createClientAccess } from "../src/clients/access.ts";
+import { createClientProfile } from "../src/clients/profile.ts";
 import { createEnrutador } from "../src/agent/router.ts";
 import { createResolvedorRoles } from "../src/clients/roles.ts";
 import { createGateway } from "../src/gateway/gateway.ts";
@@ -59,7 +59,7 @@ const cfg = {
 };
 const IPHONE = "999000000000001";
 const apps = loadApps(cfg.appsDir).map((a) => (a.slug === slug ? { ...a, telefonos: [IPHONE] } : { ...a, telefonos: [] }));
-const registry = loadRegistro(cfg.ramas);
+const registry = loadRegistry(cfg.ramas);
 await Deno.mkdir(dirname(join(tmp, "x")), { recursive: true });
 const db = sqliteDatabase(join(tmp, "wa.sqlite"));
 const plugin = cfgOfPlugin(apps, { ...sec, numeros: [] }, cfg.appGenerica);
@@ -75,7 +75,7 @@ const send = (_iphone: string, body: Record<string, unknown>) => {
   return Promise.resolve(ok());
 };
 
-const crm = createClienteCrm(cfg);
+const crm = createCrmClient(cfg);
 const classifier = registry.clasificacion.localActivo ? createClassifierLocal({ url: registry.clasificacion.localUrl, timeoutMs: registry.clasificacion.localTimeoutMs }) : null;
 const embebedor = registry.clasificacion.localActivo ? createEmbebedorLocal(registry.clasificacion.localUrl) : null;
 const launcher = createLauncher(cfg);
@@ -90,16 +90,16 @@ const topic = registry.tema.activa
 const enrutador = createEnrutador({
   cfg, registro: registry, lanzador: launcher, clasificador: classifier ?? undefined, crm,
   errores: createQueueErrors(cfg.archivoErrores), otp: createStorageOtp(cfg.archivoOtp), pendientes: createPending(cfg.archivoPendientes),
-  clientes: createStorageClientes(cfg.archivoClientes), roles: createResolvedorRoles(cfg.roots, crm), intentos: createRegistroAttempts(cfg.archivoIntentos),
-  riesgo: createRegistroRiesgo(cfg.archivoRiesgo), seguimiento: createTracking(cfg.archivoSeguimiento),
+  clientes: createClientsStorage(cfg.archivoClientes), roles: createResolvedorRoles(cfg.roots, crm), intentos: createAttemptsRegistry(cfg.archivoIntentos),
+  riesgo: createRiskRegistry(cfg.archivoRiesgo), seguimiento: createTracking(cfg.archivoSeguimiento),
   acortador: await createAcortador({ db, basePublica: "https://ensayo.invalid" }), tema: topic,
-  acceso: createClienteAccess(crm), identidad: createClienteIdentidad(crm),
+  acceso: createClientAccess(crm), identidad: createClientIdentity(crm),
 });
 const queue = createQueue(1);
 const gw = createGateway({
   cfg, wa, apps, enviar: send, cortesia: () => Promise.resolve(ok()), bot: createBotDsh(cfg, registry.charla.modelo), cola: queue, enrutador,
-  otp: createStorageOtp(cfg.archivoOtp), errores: createQueueErrors(cfg.archivoErrores), registro: registry, intentos: createRegistroAttempts(cfg.archivoIntentos),
-  identidad: createClienteIdentidad(crm), perfil: createClienteProfile(crm), riesgo: createRegistroRiesgo(cfg.archivoRiesgo),
+  otp: createStorageOtp(cfg.archivoOtp), errores: createQueueErrors(cfg.archivoErrores), registro: registry, intentos: createAttemptsRegistry(cfg.archivoIntentos),
+  identidad: createClientIdentity(crm), perfil: createClientProfile(crm), riesgo: createRiskRegistry(cfg.archivoRiesgo),
   embebedor,
   // EL DETECTOR DEL IDIOMA (lo dice el modelo): la respuesta sale en el idioma del cliente.
   idioma: createDetectorLanguage(launcher, {

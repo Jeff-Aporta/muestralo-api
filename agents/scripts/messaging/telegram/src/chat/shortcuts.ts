@@ -57,13 +57,13 @@ export type ShortcutResolved = {
 export const MAX_LONGITUD = 60;
 
 /** El texto que llega lleva delante quien escribe ("[Nombre] hola"): se quita para comparar. */
-export function sinQuien(text: string | null | undefined): string {
+export function withoutWho(text: string | null | undefined): string {
   return String(text ?? "").replace(/^\s*\[[^\]]{1,80}\]\s*/, "").trim();
 }
 
 /** El texto tal como se compara: sin quien escribe, sin mayusculas y con los espacios normalizados. */
 export function normaliza(text: string | null | undefined): string {
-  return sinQuien(text).toLowerCase().replace(/\s+/g, " ").trim();
+  return withoutWho(text).toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 // ---------- la tabla ----------
@@ -76,8 +76,8 @@ export function candidatosTable(): string[] {
   const list: string[] = [];
   const explicito = process.env[VAR_TABLE];
   if (typeof explicito === "string" && explicito.trim()) list.push(path.resolve(explicito.trim()));
-  const carpeta = process.env[VAR_TABLE_DIR];
-  if (typeof carpeta === "string" && carpeta.trim()) list.push(path.join(path.resolve(carpeta.trim()), "shortcuts.json"));
+  const folder = process.env[VAR_TABLE_DIR];
+  if (typeof folder === "string" && folder.trim()) list.push(path.join(path.resolve(folder.trim()), "shortcuts.json"));
   list.push(path.join(dirState(), "shortcuts.json"));
   list.push(fileURLToPath(new URL("../../shortcuts.json", import.meta.url)));
   return [...new Set(list)];
@@ -102,9 +102,9 @@ function readTable(fichero: string): PatronShortcut[] | null {
   try {
     const info = fs.statSync(fichero);
     if (cache && cache.ruta === fichero && cache.mtimeMs === info.mtimeMs) return cache.patterns;
-    const dato = JSON.parse(fs.readFileSync(fichero, "utf8")) as unknown;
-    if (!esObject(dato) || !Array.isArray(dato["patterns"])) return null;
-    const patterns = normalizaPatrones(dato["patterns"]);
+    const item = JSON.parse(fs.readFileSync(fichero, "utf8")) as unknown;
+    if (!esObject(item) || !Array.isArray(item["patterns"])) return null;
+    const patterns = normalizaPatrones(item["patterns"]);
     cache = { ruta: fichero, mtimeMs: info.mtimeMs, patterns };
     return patterns;
   } catch {
@@ -134,8 +134,8 @@ export type IdentidadBot = {
 /** La identidad guardada en la carpeta de estado (`identidad.json`), o {} si no hay. */
 export function identidad(): IdentidadBot {
   try {
-    const dato = JSON.parse(fs.readFileSync(path.join(dirState(), "identidad.json"), "utf8")) as unknown;
-    return esObject(dato) ? (dato as IdentidadBot) : {};
+    const item = JSON.parse(fs.readFileSync(path.join(dirState(), "identidad.json"), "utf8")) as unknown;
+    return esObject(item) ? (item as IdentidadBot) : {};
   } catch {
     return {};
   }

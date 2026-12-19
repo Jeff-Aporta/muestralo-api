@@ -9,7 +9,7 @@ import { join } from "@std/path";
 import { migrarBases } from "../../scripts/migrate-bus.ts";
 
 const RAIZ = "573107257814"; // el autor (el root): su conversación va a la app `inbox`
-const CLIENTE = "573000000000"; // un cliente de la app
+const CLIENT = "573000000000"; // un cliente de la app
 
 /** La base del bot (la de hoy: una para todas las apps), con datos de prueba. */
 function baseDelBot(route: string): void {
@@ -20,7 +20,7 @@ CREATE TABLE whatsapp_conversaciones (id TEXT PRIMARY KEY, icontacto TEXT NOT NU
 CREATE TABLE whatsapp_mensajes (id TEXT PRIMARY KEY, wamid TEXT UNIQUE, iconversacion TEXT NOT NULL, direccion TEXT NOT NULL, tipo TEXT DEFAULT 'text', texto TEXT, estado TEXT, error TEXT, jpayload TEXT, fhcre TEXT NOT NULL, fhestado TEXT);
 CREATE TABLE whatsapp_eventos (id TEXT PRIMARY KEY, iphone TEXT, campo TEXT NOT NULL, jpayload TEXT, fhcre TEXT NOT NULL);
 INSERT INTO whatsapp_contactos (id, waid, nombre, fhcre, fhult) VALUES ('c1', '${RAIZ}', 'Jeff', '2026-11-24 21:30:00', '2026-11-24 21:30:00');
-INSERT INTO whatsapp_contactos (id, waid, nombre, fhcre, fhult) VALUES ('c2', '${CLIENTE}', 'Cliente', '2026-11-24 21:30:00', '2026-11-24 21:30:00');
+INSERT INTO whatsapp_contactos (id, waid, nombre, fhcre, fhult) VALUES ('c2', '${CLIENT}', 'Cliente', '2026-11-24 21:30:00', '2026-11-24 21:30:00');
 INSERT INTO whatsapp_conversaciones (id, icontacto, iphone, app, estado, fhventana, fhabierta, fhult) VALUES ('v1', 'c1', '1522115044307992', 'chat-assistant', 'abierta', '2026-11-25 21:30:00', '2026-11-24 21:30:00', '2026-11-24 21:30:00');
 INSERT INTO whatsapp_conversaciones (id, icontacto, iphone, app, estado, fhventana, fhabierta, fhult) VALUES ('v2', 'c2', '1522115044307992', 'chat-assistant', 'abierta', '2026-11-25 21:30:00', '2026-11-24 21:30:00', '2026-11-24 21:30:00');
 INSERT INTO whatsapp_mensajes (id, wamid, iconversacion, direccion, tipo, texto, estado, fhcre, fhestado) VALUES ('m1', 'wamid.1', 'v1', 'entrante', 'text', 'hola', 'recibido', '2026-11-24 21:30:00', '2026-11-24 21:30:00');
@@ -71,7 +71,7 @@ Deno.test("migrar-bus: una base por app, con respaldo antes, con conteos y sin d
     const messages = destino.prepare("SELECT tdespacio, iref, direccion, id_externo, estado, fhcre FROM com_mensajes ORDER BY imensaje").all() as Record<string, unknown>[];
     assertEquals(messages.length, 2);
     assertEquals(messages[0]!["tdespacio"], "chat-assistant");
-    assertEquals(messages[0]!["iref"], `chat-assistant:wpp:${CLIENTE}`);
+    assertEquals(messages[0]!["iref"], `chat-assistant:wpp:${CLIENT}`);
     assertEquals(messages[0]!["id_externo"], "wamid.3");
     assertEquals(messages[0]!["fhcre"], "2026-11-24T21:30:00.000Z", "la fecha del mensaje es la ORIGINAL");
     const companion = destino.prepare("SELECT wamid, hash FROM whatsapp_mensajes ORDER BY id").all() as Record<string, unknown>[];

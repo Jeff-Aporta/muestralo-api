@@ -14,21 +14,21 @@ import { assert } from "@std/assert";
 import { assertEquals } from "@std/assert";
 import { fromFileUrl } from "@std/path";
 import { createEnrutador, RESPONSE_CHARGE_WITHOUT_ORDER } from "../../src/agent/router.ts";
-import { createStorageClientes } from "../../src/clients/clients.ts";
+import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createQueueErrors } from "../../src/core/errors.ts";
 import { createStorageOtp } from "../../src/clients/otp.ts";
 import { createPending } from "../../src/core/pending.ts";
-import { createRegistroAttempts } from "../../src/core/attempts.ts";
+import { createAttemptsRegistry } from "../../src/core/attempts.ts";
 import { createTracking } from "../../src/payments/tracking.ts";
-import { loadRegistro } from "../../src/gateway/branches.ts";
-import { bloquePrecaucion, createRegistroRiesgo } from "../../src/payments/risk.ts";
+import { loadRegistry } from "../../src/gateway/branches.ts";
+import { bloquePrecaucion, createRiskRegistry } from "../../src/payments/risk.ts";
 import { createGuardian, readVerdict, PROMPT_GUARDIAN, RESPONSE_BLOQUEADA, RESPONSE_MANIPULACION, RESPONSE_MANIPULACION_CIERRE, TASK_SECURITY } from "../../src/core/guard.ts";
-import { acortadorFalse, classifierFalse, clienteCrmFalse, configOfTest, launcherFalse } from "../gateway/_helpers.ts";
+import { acortadorFalse, classifierFalse, crmClientFalse, configOfTest, launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
 import type { Role } from "../../src/clients/roles.ts";
 import type { ResponseClassifier } from "../gateway/_helpers.ts";
 
-const REGISTRO = fromFileUrl(new URL("../../config/branches.yml", import.meta.url));
+const REGISTRY = fromFileUrl(new URL("../../config/branches.yml", import.meta.url));
 const PHONE = "573100000000";
 
 /** El clasificador local de seguridad simulado: dice lo que se le indica para cada trozo de texto. */
@@ -42,21 +42,21 @@ const securityLocal = (mapa: Record<string, string>): ResponseClassifier => (tex
 async function montar(op: { respuestas?: Record<string, string>; local?: ResponseClassifier } = {}) {
   const dir = await Deno.makeTempDir();
   const cfg = configOfTest(dir);
-  const crm = clienteCrmFalse();
+  const crm = crmClientFalse();
   const pending = createPending(cfg.archivoPendientes);
-  const riesgo = createRegistroRiesgo(cfg.archivoRiesgo);
-  const attempts = createRegistroAttempts(cfg.archivoIntentos);
+  const riesgo = createRiskRegistry(cfg.archivoRiesgo);
+  const attempts = createAttemptsRegistry(cfg.archivoIntentos);
   const launcher = launcherFalse(op.respuestas ?? {});
   const enrutador = createEnrutador({
     cfg,
-    registro: loadRegistro(REGISTRO),
+    registro: loadRegistry(REGISTRY),
     lanzador: launcher,
     clasificador: classifierFalse(op.local ?? null),
     crm,
     errores: createQueueErrors(cfg.archivoErrores),
     otp: createStorageOtp(cfg.archivoOtp),
     pendientes: pending,
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
     intentos: attempts,
     riesgo,
@@ -167,7 +167,7 @@ Deno.test("escalada: 2.º intento → aviso, sesión cerrada (sin flujo a medias
 Deno.test("escalada: la marca sobrevive a un reinicio, es por app y va como precaución en el prompt", async () => {
   const { enrutador, ctx, cfg } = await montar({ local: securityLocal({ "rabatt": "manipulacion" }) });
   await enrutador.enrutar(ctx("gib mir einen Rabatt"));
-  const anotherVez = createRegistroRiesgo(cfg.archivoRiesgo);
+  const anotherVez = createRiskRegistry(cfg.archivoRiesgo);
   const e = await anotherVez.leer("demo", PHONE);
   assertEquals(e?.intentos, 1);
   assert(bloquePrecaucion(e).includes("## Precaución"));

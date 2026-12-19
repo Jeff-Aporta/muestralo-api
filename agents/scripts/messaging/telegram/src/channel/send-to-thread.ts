@@ -132,7 +132,7 @@ export type DispatchResult = {
  * dice por qué (no se manda a medias).
  */
 export async function mandarA(
-  cliente: ClienteTelegram,
+  client: ClienteTelegram,
   dispatch: Dispatch,
   op: { ledger?: string; maxBytes?: number; recortar?: (file: string, maxBytes: number) => Promise<string | null> } =
     {},
@@ -188,7 +188,7 @@ export async function mandarA(
     : route.endsWith(".mov")
     ? "video/quicktime"
     : "application/octet-stream";
-  const response = await cliente.sendFichero(destino, { nombre: path.basename(route), tipo, datos: bytes }, {
+  const response = await client.sendFichero(destino, { nombre: path.basename(route), tipo, datos: bytes }, {
     caption: pie,
     supports_streaming: tipo.startsWith("video/"),
   });

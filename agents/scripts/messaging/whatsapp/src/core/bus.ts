@@ -152,8 +152,8 @@ export async function ejecutarBus(
   }
   const json = jsonOf(output.stdout);
   const ok = output.codigo === 0 && json?.["ok"] !== false;
-  const error = ok ? null : String(json?.["error"] ?? output.stderr.trim() ?? `el bus terminó con el código ${output.codigo}`);
-  return { ok, codigo: output.codigo, salida: json, error: ok ? null : error };
+  const failure = ok ? null : String(json?.["error"] ?? output.stderr.trim() ?? `el bus terminó con el código ${output.codigo}`);
+  return { ok, codigo: output.codigo, salida: json, error: ok ? null : failure };
 }
 
 /** Los argumentos de `mensaje enviar` (en la forma `--clave=valor`, que la CLI parsea sin ambigüedad). */

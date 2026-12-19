@@ -11,7 +11,7 @@
  *   - Si la API NO confirma, el bot NO dice que el nombre quedó guardado: lo usa en la conversación y sigue.
  */
 import type { ClienteCrm } from "../payments/crm-api.ts";
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 
 /** Una app del mapa (con su nombre: quien lee no tiene que adivinar el id de la app). */
 export type AppDelMapa = { iapp: string; nombre?: string; alcance?: string };
@@ -104,7 +104,7 @@ export function personOf(r: any): PersonSystem | null {
 }
 
 /** Crea el cliente de la identidad sobre el cliente de la API. */
-export function createClienteIdentidad(crm: ClienteCrm): ClienteIdentidad {
+export function createClientIdentity(crm: ClienteCrm): ClienteIdentidad {
   return {
     hay: crm.hay,
     async persona(iusuario) {
@@ -116,7 +116,7 @@ export function createClienteIdentidad(crm: ClienteCrm): ClienteIdentidad {
         return personOf(r);
       } catch (e) {
         // Quien no está en el registro del sistema no es nadie del sistema: no es un error, es `anonimo`.
-        logError("identidad_mapa", e, { iusuario: id });
+        logFailure("identidad_mapa", e, { iusuario: id });
         return null;
       }
     },
@@ -134,7 +134,7 @@ export function createClienteIdentidad(crm: ClienteCrm): ClienteIdentidad {
           error: ok ? undefined : String(r?.error ?? "la API no guardo el nombre"),
         };
       } catch (e) {
-        logError("identidad_nombre", e, { iusuario: id });
+        logFailure("identidad_nombre", e, { iusuario: id });
         return { ok: false, error: e instanceof Error ? e.message : String(e) };
       }
     },

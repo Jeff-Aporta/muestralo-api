@@ -73,7 +73,7 @@ export function puntuar(candidato: ElementDescarte, opt: { texto?: string; cita?
   const title = normaliza(candidato.titulo);
   const slug = normaliza(candidato.slug ?? candidato.id);
   const pid = normaliza(candidato.pid ?? "");
-  const pedido = normaliza(opt.texto ?? "");
+  const order = normaliza(opt.texto ?? "");
   const citation = normaliza(opt.cita ?? "");
   let points = 0;
 
@@ -82,12 +82,12 @@ export function puntuar(candidato: ElementDescarte, opt: { texto?: string; cita?
     if (title && citation.includes(title)) points += 50;
     if (pid && citation.includes(pid)) points += 60;
   }
-  if (pedido) {
-    if (slug && pedido === slug) points += 50;
-    else if (slug && pedido.includes(slug)) points += 35;
-    if (title && pedido === title) points += 40;
-    else if (title && pedido.includes(title)) points += 25;
-    for (const word of wordsKey(pedido)) {
+  if (order) {
+    if (slug && order === slug) points += 50;
+    else if (slug && order.includes(slug)) points += 35;
+    if (title && order === title) points += 40;
+    else if (title && order.includes(title)) points += 25;
+    for (const word of wordsKey(order)) {
       if (slug.includes(word)) points += 4;
       if (title.includes(word)) points += 3;
     }
@@ -125,20 +125,20 @@ export function resolveDescarte(
     if (exact) return { ok: true, candidato: exact, puntuacion: 100, candidatos: [exact] };
   }
 
-  const conPoints = catalogo
+  const withPoints = catalogo
     .map((c) => ({ c, p: puntuar(c, { texto: op.texto, cita: op.cita }) }))
     .filter((x) => x.p >= MIN_POINTS)
     .sort((a, b) => b.p - a.p);
-  if (!conPoints.length) return { ok: false, motivo: "no-hay-candidato", candidatos: [] };
+  if (!withPoints.length) return { ok: false, motivo: "no-hay-candidato", candidatos: [] };
 
-  const mejor = conPoints[0];
-  const empatados = conPoints.filter((x) => x.p === mejor.p);
+  const mejor = withPoints[0];
+  const empatados = withPoints.filter((x) => x.p === mejor.p);
   // Varios con la misma puntuación: se PREGUNTA (nunca se borra de más).
   if (empatados.length > 1) {
     return { ok: false, motivo: "varios-candidatos", candidatos: empatados.slice(0, 6).map((x) => x.c) };
   }
   // Si hay otro muy cerca, también se pregunta.
-  const segundo = conPoints[1];
+  const segundo = withPoints[1];
   if (segundo && mejor.p - segundo.p < 15) {
     return { ok: false, motivo: "varios-candidatos", candidatos: [mejor.c, segundo.c] };
   }
@@ -281,16 +281,16 @@ export function size(p: string): number {
   try {
     const st = fs.statSync(p);
     if (st.isFile()) return st.size;
-    let total = 0;
-    for (const d of fs.readdirSync(p, { withFileTypes: true })) total += size(path.join(p, d.name));
-    return total;
+    let count = 0;
+    for (const d of fs.readdirSync(p, { withFileTypes: true })) count += size(path.join(p, d.name));
+    return count;
   } catch {
     return 0;
   }
 }
 
 /** La huella de una carpeta: sus ficheros con su tamaño y su sha256 (la prueba de lo que se borró). */
-export function huellaOfCarpeta(dir: string): Huella {
+export function fingerprintOfFolder(dir: string): Huella {
   const ficheros: string[] = [];
   const recorre = (d: string) => {
     let inputs: fs.Dirent[] = [];

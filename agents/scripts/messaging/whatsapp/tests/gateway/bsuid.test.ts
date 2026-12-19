@@ -106,10 +106,10 @@ Deno.test("bsuid: el mismo wamid reenviado por Meta no duplica la respuesta", as
 });
 
 Deno.test("bsuid: si Meta rechaza recipient por parámetro, se reintenta con to", async () => {
-  const pedidos: Record<string, unknown>[] = [];
+  const orders: Record<string, unknown>[] = [];
   const f = ((_url: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
-    pedidos.push(body);
+    orders.push(body);
     if (body["recipient"] !== undefined) {
       return Promise.resolve(new Response(JSON.stringify({ error: { code: 100, message: "Invalid parameter" } }), { status: 400, headers: { "content-type": "application/json" } }));
     }
@@ -118,8 +118,8 @@ Deno.test("bsuid: si Meta rechaza recipient por parámetro, se reintenta con to"
   const send = createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0, intentos: 2 });
   const r = await send(PH, bodyText(BSUID, "hola"));
   assertEquals([r.ok, r.wamid], [true, "wamid.OK"]);
-  assertEquals(pedidos.length, 2);
-  assertEquals(pedidos[0]?.["recipient"], BSUID);
-  assertEquals(pedidos[1]?.["to"], BSUID);
-  assertEquals(pedidos[1]?.["recipient"], undefined);
+  assertEquals(orders.length, 2);
+  assertEquals(orders[0]?.["recipient"], BSUID);
+  assertEquals(orders[1]?.["to"], BSUID);
+  assertEquals(orders[1]?.["recipient"], undefined);
 });

@@ -35,10 +35,10 @@ export type Heartbeat = {
  */
 export function writeHeartbeat(stateDir: string, pid: number = Deno.pid): string {
   const route = path.join(stateDir, HEARTBEAT_FILE);
-  const dato: Heartbeat = { ts: new Date().toISOString(), pid };
+  const item: Heartbeat = { ts: new Date().toISOString(), pid };
   try {
     fs.mkdirSync(stateDir, { recursive: true });
-    fs.writeFileSync(route, JSON.stringify(dato));
+    fs.writeFileSync(route, JSON.stringify(item));
   } catch {
     // El latido es una ayuda, no una condición de vida: si falla, el bot sigue.
   }
@@ -48,9 +48,9 @@ export function writeHeartbeat(stateDir: string, pid: number = Deno.pid): string
 /** Lee el latido (null si no hay o si no se puede leer). */
 export function readHeartbeat(stateDir: string): Heartbeat | null {
   try {
-    const dato = JSON.parse(fs.readFileSync(path.join(stateDir, HEARTBEAT_FILE), "utf8")) as unknown;
-    if (dato && typeof dato === "object" && typeof (dato as Heartbeat).ts === "string") {
-      return dato as Heartbeat;
+    const item = JSON.parse(fs.readFileSync(path.join(stateDir, HEARTBEAT_FILE), "utf8")) as unknown;
+    if (item && typeof item === "object" && typeof (item as Heartbeat).ts === "string") {
+      return item as Heartbeat;
     }
   } catch {
     // No hay latido (todavía no ha escrito, o se borró).

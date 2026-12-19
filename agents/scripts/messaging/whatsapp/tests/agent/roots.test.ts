@@ -12,7 +12,7 @@ import {
   parsearQuantities,
   promptQuantities,
   raizOf,
-  validarQuantities,
+  validateQuantities,
 } from "../../src/agent/roots.ts";
 import { assemblePrompt, RULE_TOOLS_RAIZ } from "../../src/agent/dsh-bot.ts";
 
@@ -52,12 +52,12 @@ Deno.test("raices: la cotización vigente queda por conversación", async () => 
 
 Deno.test("raices: con raíz el prompt permite SOLO las herramientas de la raíz; sin raíz, ninguna", () => {
   const turns = [{ role: "user" as const, content: "hola" }];
-  const con = assemblePrompt("contrato", turns, false, { raiz: true });
-  const sin = assemblePrompt("contrato", turns, false);
-  assert(con.includes(RULE_TOOLS_RAIZ));
-  assert(!con.includes("No ejecutes herramientas, comandos"));
-  assert(sin.includes("No ejecutes herramientas, comandos"));
-  assert(!sin.includes(RULE_TOOLS_RAIZ));
+  const prompt = assemblePrompt("contrato", turns, false, { raiz: true });
+  const without = assemblePrompt("contrato", turns, false);
+  assert(prompt.includes(RULE_TOOLS_RAIZ));
+  assert(!prompt.includes("No ejecutes herramientas, comandos"));
+  assert(without.includes("No ejecutes herramientas, comandos"));
+  assert(!without.includes(RULE_TOOLS_RAIZ));
 });
 
 /** La cuenta verificada de una burger doble carne (1 unidad, $30.900). */
@@ -120,15 +120,15 @@ Deno.test("raices: el lector de cantidades lee el número que escribió el clien
 
 Deno.test("raices: una cantidad solo vale si su texto está ESCRITO en el mensaje del cliente", () => {
   const message = "two burgers please";
-  assertEquals(validarQuantities([{ texto: "two", cantidad: 2 }], message), [{ texto: "two", cantidad: 2 }]);
+  assertEquals(validateQuantities([{ texto: "two", cantidad: 2 }], message), [{ texto: "two", cantidad: 2 }]);
   // El modelo tradujo «deux» a «dos»: ese texto no está en el mensaje → se descarta (la cuenta sigue de 1).
-  assertEquals(validarQuantities([{ texto: "dos", cantidad: 2 }], "deux pizzas"), []);
+  assertEquals(validateQuantities([{ texto: "dos", cantidad: 2 }], "deux pizzas"), []);
   // Cantidades imposibles: 0, negativo, texto o un número enorme.
-  assertEquals(validarQuantities([{ texto: "two", cantidad: 0 }], message), []);
-  assertEquals(validarQuantities([{ texto: "two", cantidad: -2 }], message), []);
-  assertEquals(validarQuantities([{ texto: "two", cantidad: "dos" }], message), []);
-  assertEquals(validarQuantities([{ texto: "two", cantidad: 1000 }], message), []);
-  assertEquals(validarQuantities("nada", message), []);
+  assertEquals(validateQuantities([{ texto: "two", cantidad: 0 }], message), []);
+  assertEquals(validateQuantities([{ texto: "two", cantidad: -2 }], message), []);
+  assertEquals(validateQuantities([{ texto: "two", cantidad: "dos" }], message), []);
+  assertEquals(validateQuantities([{ texto: "two", cantidad: 1000 }], message), []);
+  assertEquals(validateQuantities("nada", message), []);
 });
 
 Deno.test("raices: el prompt del lector lleva el mensaje y los nombres del menú (sin listas por idioma)", () => {

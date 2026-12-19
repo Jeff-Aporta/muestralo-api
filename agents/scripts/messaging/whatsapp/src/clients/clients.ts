@@ -4,7 +4,7 @@
  * El cliente de una app se identifica por su teléfono de WhatsApp; el token que devuelve `POST cliente/verificar`
  * vale 30 días para esa app. Se guardan aquí para no pedir el código otra vez en cada pedido.
  */
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 
 /** Una sesión de cliente guardada. */
 export type SessionCliente = { iapp: string; telefono: string; token: string; expira: string; fh: string };
@@ -32,16 +32,16 @@ async function read(route: string): Promise<Fichero> {
 
 async function write(route: string, f: Fichero): Promise<void> {
   try {
-    const carpeta = route.replace(/[\\/][^\\/]*$/, "");
-    if (carpeta) await Deno.mkdir(carpeta, { recursive: true }).catch(() => {});
+    const folder = route.replace(/[\\/][^\\/]*$/, "");
+    if (folder) await Deno.mkdir(folder, { recursive: true }).catch(() => {});
     await Deno.writeTextFile(route, JSON.stringify(f, null, 2));
   } catch (e) {
-    logError("clientes_guardar", e, { ruta: route });
+    logFailure("clientes_guardar", e, { ruta: route });
   }
 }
 
 /** Crea el almacén de sesiones de cliente. */
-export function createStorageClientes(route: string): StorageClientes {
+export function createClientsStorage(route: string): StorageClientes {
   return {
     async token(iapp, phone) {
       const f = await read(route);

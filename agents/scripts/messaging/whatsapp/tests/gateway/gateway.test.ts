@@ -35,7 +35,7 @@ async function montar(responseMeta: (body: Record<string, unknown>) => Dispatch)
   const asignacion = createAssignment({ wa, apps: [], appGenerica: "chat-assistant" });
   const sent: { iphone: string; cuerpo: Record<string, unknown> }[] = [];
   const reads: string[] = [];
-  const pedidosBot: { perfil: string; prompt: string }[] = [];
+  const botOrders: { perfil: string; prompt: string }[] = [];
   const queue = createQueue(2);
   const gw = createGateway({
     ...EXTRAS,
@@ -53,7 +53,7 @@ async function montar(responseMeta: (body: Record<string, unknown>) => Dispatch)
       return Promise.resolve({ ok: true, wamid: null, error: null, codigo: null, intentos: 1, reintentable: false });
     },
     bot: (profile, prompt) => {
-      pedidosBot.push({ perfil: profile, prompt });
+      botOrders.push({ perfil: profile, prompt });
       return Promise.resolve("Hola, soy el bot.");
     },
   });
@@ -63,7 +63,7 @@ async function montar(responseMeta: (body: Record<string, unknown>) => Dispatch)
     return { status: res.status, texto: await res.text() };
   };
   const drenar = () => queue.drenar(2000);
-  return { db, wa, gw, post, drenar, enviados: sent, leidos: reads, pedidosBot };
+  return { db, wa, gw, post, drenar, enviados: sent, leidos: reads, pedidosBot: botOrders };
 }
 
 const OK = (): Dispatch => ({ ok: true, wamid: `wamid.OUT.${crypto.randomUUID().slice(0, 6)}`, error: null, codigo: null, intentos: 1, reintentable: false });
@@ -86,15 +86,15 @@ Deno.test("gateway: sin firma válida es 401 y no se guarda nada", async () => {
 });
 
 Deno.test("gateway: POST firmado guarda, contesta 200 y responde en 2.º plano con el perfil y el contrato de la app", async () => {
-  const { post, wa, drenar, enviados: sent, leidos: reads, pedidosBot, db } = await montar(OK);
+  const { post, wa, drenar, enviados: sent, leidos: reads, pedidosBot: botOrders, db } = await montar(OK);
   const r = await post(payload(PH1, "573100000000", "wamid.A", "hola"));
   assertEquals([r.status, r.texto], [200, "EVENT_RECEIVED"]);
   const [conv] = await wa.conversaciones();
   assertEquals(conv?.app, "chat-assistant");
   await drenar();
-  assertEquals(pedidosBot.length, 1);
-  assertEquals(pedidosBot[0]?.perfil, "dsh-chat-assistant");
-  assert(pedidosBot[0]?.prompt.startsWith("# Contrato: Chat"));
+  assertEquals(botOrders.length, 1);
+  assertEquals(botOrders[0]?.perfil, "dsh-chat-assistant");
+  assert(botOrders[0]?.prompt.startsWith("# Contrato: Chat"));
   assertEquals(reads, ["wamid.A"]);
   assertEquals(sent.length, 1);
   assertEquals((sent[0]?.cuerpo["text"] as { body: string }).body, "Hola, soy el bot.");
@@ -104,19 +104,19 @@ Deno.test("gateway: POST firmado guarda, contesta 200 y responde en 2.º plano c
 });
 
 Deno.test("gateway: un reintento de Meta (mismo wamid) no pide otra respuesta", async () => {
-  const { post, drenar, pedidosBot, db } = await montar(OK);
+  const { post, drenar, pedidosBot: botOrders, db } = await montar(OK);
   await post(payload(PH1, "573100000000", "wamid.R", "hola"));
   await post(payload(PH1, "573100000000", "wamid.R", "hola"));
   await drenar();
-  assertEquals(pedidosBot.length, 1);
+  assertEquals(botOrders.length, 1);
   await db.destroy();
 });
 
 Deno.test("gateway: una app con autorespuesta apagada guarda el mensaje pero no responde", async () => {
-  const { post, wa, drenar, pedidosBot, db } = await montar(OK);
+  const { post, wa, drenar, pedidosBot: botOrders, db } = await montar(OK);
   await post(payload(PH2, "573100000000", "wamid.P", "despacho"));
   await drenar();
-  assertEquals(pedidosBot.length, 0, "una app apagada no contesta");
+  assertEquals(botOrders.length, 0, "una app apagada no contesta");
   assertEquals((await wa.conversaciones()).map((c) => c.app), ["peon"], "el mensaje queda guardado");
   await db.destroy();
 });

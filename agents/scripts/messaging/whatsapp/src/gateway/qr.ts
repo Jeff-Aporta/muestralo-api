@@ -270,9 +270,9 @@ export function rasterizar(lienzo: LienzoSvg, scale: number): { ancho: number; a
     for (let k = 0; k < crossings.length - 1; k++) {
       giro += crossings[k]!.dir;
       if (giro === 0) continue;
-      const desde = Math.max(0, Math.round(crossings[k]!.x * scale));
+      const fromIndex = Math.max(0, Math.round(crossings[k]!.x * scale));
       const until = Math.min(ancho - 1, Math.round(crossings[k + 1]!.x * scale) - 1);
-      for (let x = desde; x <= until; x++) pixels[j * ancho + x] = 0;
+      for (let x = fromIndex; x <= until; x++) pixels[j * ancho + x] = 0;
     }
   }
   return { ancho, alto, pixeles: pixels };
@@ -316,8 +316,8 @@ async function comprimir(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   }
   await escrito;
   await closed;
-  const total = parts.reduce((n, p) => n + p.length, 0);
-  const output = new Uint8Array(total);
+  const count = parts.reduce((n, p) => n + p.length, 0);
+  const output = new Uint8Array(count);
   let offset = 0;
   for (const p of parts) {
     output.set(p, offset);
@@ -349,8 +349,8 @@ export async function pngGris(ancho: number, alto: number, pixels: Uint8Array<Ar
     chunk("IDAT", await comprimir(crudo)),
     chunk("IEND", new Uint8Array(0)),
   ];
-  const total = parts.reduce((n, p) => n + p.length, 0);
-  const output = new Uint8Array(total);
+  const count = parts.reduce((n, p) => n + p.length, 0);
+  const output = new Uint8Array(count);
   let offset = 0;
   for (const p of parts) {
     output.set(p, offset);

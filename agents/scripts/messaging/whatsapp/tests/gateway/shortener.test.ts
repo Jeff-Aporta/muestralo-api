@@ -48,8 +48,8 @@ Deno.test("acortador: al crear otro enlace del mismo pago, el anterior deja de s
   const first = await acortador.paraPago(WOMPI, { referencia: "LNK-1" });
   const segundo = await acortador.paraPago("https://checkout.wompi.co/l/LNK-2", { referencia: "LNK-1" });
   assert(first!.codigo !== segundo!.codigo, "son dos enlaces distintos");
-  const viejo = await acortador.abrir(first!.codigo, new Request(`https://bot.ejemplo/url/${first!.codigo}`));
-  assertEquals(viejo.status, 410, "el enlace viejo ya no sirve");
+  const old = await acortador.abrir(first!.codigo, new Request(`https://bot.ejemplo/url/${first!.codigo}`));
+  assertEquals(old.status, 410, "el enlace viejo ya no sirve");
   const created = await acortador.abrir(segundo!.codigo, new Request(`https://bot.ejemplo/url/${segundo!.codigo}`));
   assertEquals(created.status, 302, "el nuevo sí sirve");
   await db.destroy();
@@ -74,8 +74,8 @@ Deno.test("acortador: el destino de un enlace se puede consultar sin gastarlo", 
   const corto = await acortador.paraPago(WOMPI, { referencia: "LNK-1" });
   const destino = await acortador.destino(corto!.codigo);
   assertEquals(destino?.destino, WOMPI, "se sabe a dónde lleva");
-  const despues = await acortador.abrir(corto!.codigo, new Request(`https://bot.ejemplo/url/${corto!.codigo}`));
-  assertEquals(despues.status, 302, "consultar no gastó el enlace");
+  const after = await acortador.abrir(corto!.codigo, new Request(`https://bot.ejemplo/url/${corto!.codigo}`));
+  assertEquals(after.status, 302, "consultar no gastó el enlace");
   await db.destroy();
 });
 

@@ -52,11 +52,11 @@ Deno.test("el razonamiento escrito se separa de la respuesta (y no llega al clie
 });
 
 Deno.test("el mensaje del razonamiento dice el modelo y resume; los datos del sistema no se pierden", async () => {
-  const { messageReasoning, conDataLiterales } = await import("../../src/gateway/gateway.ts");
+  const { messageReasoning, withLiteralData } = await import("../../src/gateway/gateway.ts");
   const m = messageReasoning("Primera idea. ".repeat(80), "minimax-m3");
   assertEquals(m.includes("MiniMax (minimax-m3)"), true);
   assertEquals(m.length < 520, true);
   assertEquals(messageReasoning("x", "qwen").includes("respaldo"), true);
-  assertEquals(conDataLiterales("Aquí tienes el pago.", "Paga aquí: https://x.co/a1 (#77)"), "Aquí tienes el pago.\nhttps://x.co/a1\n#77");
-  assertEquals(conDataLiterales("Paga en https://x.co/a1, ref #77", "https://x.co/a1 #77"), "Paga en https://x.co/a1, ref #77");
+  assertEquals(withLiteralData("Aquí tienes el pago.", "Paga aquí: https://x.co/a1 (#77)"), "Aquí tienes el pago.\nhttps://x.co/a1\n#77");
+  assertEquals(withLiteralData("Paga en https://x.co/a1, ref #77", "https://x.co/a1 #77"), "Paga en https://x.co/a1, ref #77");
 });

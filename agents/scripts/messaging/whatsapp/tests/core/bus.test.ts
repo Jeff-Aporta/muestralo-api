@@ -9,10 +9,10 @@
 import { assert, assertEquals } from "@std/assert";
 import { DatabaseSync } from "node:sqlite";
 import { dirname, join } from "@std/path";
-import { sendConBus } from "../../scripts/send.ts";
+import { sendWithBus } from "../../scripts/send.ts";
 
 /** El registro del sistema de la prueba: una app y la identidad del destinatario (nada de números de verdad). */
-function registroOfTest(route: string, baseApp: string, destino: string): void {
+function testRegistry(route: string, baseApp: string, destino: string): void {
   const db = new DatabaseSync(route);
   db.exec(`
 CREATE TABLE IF NOT EXISTS sis_apps (iapp TEXT PRIMARY KEY, nombre TEXT NOT NULL, repo TEXT, rutas TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'activa', fhcre TEXT NOT NULL, fhact TEXT NOT NULL);
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS sis_accesos (iacceso TEXT PRIMARY KEY, iusuario TEXT,
 
 Deno.test("enviar: el emisor del repo pide al BUS que mande el mensaje (y a nadie más)", async () => {
   const calls: string[][] = [];
-  const r = await sendConBus(["573000000000", "hola", "desde", "la", "prueba"], {
+  const r = await sendWithBus(["573000000000", "hola", "desde", "la", "prueba"], {
     env: { WA_APP: "chat-assistant" },
     corredor: async (args) => {
       calls.push(args);
@@ -60,7 +60,7 @@ Deno.test("enviar: de punta a punta, el bus llama al servicio y el mensaje queda
   const crm = join(tmp, "sistema.sqlite");
   const baseApp = join(tmp, "db", "chat-assistant.sqlite");
   const destino = "573000000000"; // un número inventado: nada sale de esta máquina
-  registroOfTest(crm, baseApp, destino);
+  testRegistry(crm, baseApp, destino);
   // EL SERVICIO FALSO (el transporte del bus): anota lo que le llega y responde «enviado».
   const recibidas: { ruta: string; cuerpo: Record<string, unknown> }[] = [];
   const servidor = Deno.serve({ port: 0, hostname: "127.0.0.1", onListen: () => {} }, async (req) => {
@@ -74,7 +74,7 @@ Deno.test("enviar: de punta a punta, el bus llama al servicio y el mensaje queda
     Deno.env.set("MESSAGE_BUS_CRM_BASE", crm);
     Deno.env.set("WA_SERVICIO_URL", url);
     Deno.env.set("WA_ADMIN_TOKEN", "token-de-prueba");
-    const r = await sendConBus([destino, "hola desde la prueba"], { env: { WA_APP: "chat-assistant" } });
+    const r = await sendWithBus([destino, "hola desde la prueba"], { env: { WA_APP: "chat-assistant" } });
     assert(r.ok, r.error ?? "el bus debería haber enviado");
     // EL SERVICIO RECIBIÓ EL `POST /enviar` (el bus es el que llama; el emisor no).
     assertEquals(recibidas.length, 1, "el servicio recibe UNA llamada");

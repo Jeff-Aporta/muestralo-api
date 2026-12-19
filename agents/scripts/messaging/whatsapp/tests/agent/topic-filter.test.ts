@@ -26,14 +26,14 @@ import { keyTopic } from "../../src/agent/topic-filter.ts";
 import type { StorageTopic, AppTopic, VerdictTopic } from "../../src/agent/topic-filter.ts";
 import type { Embebedor } from "../../src/agent/clean-response.ts";
 import { createEnrutador } from "../../src/agent/router.ts";
-import { createRegistroAttempts } from "../../src/core/attempts.ts";
+import { createAttemptsRegistry } from "../../src/core/attempts.ts";
 import { createStorageOtp } from "../../src/clients/otp.ts";
 import { createPending } from "../../src/core/pending.ts";
-import { createStorageClientes } from "../../src/clients/clients.ts";
+import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createQueueErrors } from "../../src/core/errors.ts";
-import { readRegistro } from "../../src/gateway/branches.ts";
+import { readRegistry } from "../../src/gateway/branches.ts";
 import { createTracking } from "../../src/payments/tracking.ts";
-import { clienteCrmFalse } from "../gateway/_helpers.ts";
+import { crmClientFalse } from "../gateway/_helpers.ts";
 import { configOfTest } from "../gateway/_helpers.ts";
 import { launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
@@ -316,7 +316,7 @@ Deno.test("filtro de tema: el contador queda guardado (sobrevive a un reinicio)"
 });
 
 /** Un registro mínimo (ninguna regla: lo que manda es el filtro de tema). */
-const REGISTRO_MINIMO = [
+const MINIMAL_REGISTRY = [
   "charla:",
   "  modelo: nemo",
   "  perfil: dsh-whatsapp-publico",
@@ -338,7 +338,7 @@ const REGISTRO_MINIMO = [
 async function montarEnrutador(embebedor: EmbebedorDoble) {
   const dir = await Deno.makeTempDir();
   const cfg = configOfTest(dir);
-  const registry = readRegistro(REGISTRO_MINIMO);
+  const registry = readRegistry(MINIMAL_REGISTRY);
   const launcher = launcherFalse();
   const storage = createStorageTopic(cfg.archivoTema);
   const filter = createFilterTopic({ almacen: storage, embebedor });
@@ -347,13 +347,13 @@ async function montarEnrutador(embebedor: EmbebedorDoble) {
     registro: registry,
     lanzador: launcher,
     clasificador: undefined,
-    crm: clienteCrmFalse(),
+    crm: crmClientFalse(),
     errores: createQueueErrors(cfg.archivoErrores),
     otp: createStorageOtp(cfg.archivoOtp),
     pendientes: createPending(cfg.archivoPendientes),
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
-    intentos: createRegistroAttempts(cfg.archivoIntentos),
+    intentos: createAttemptsRegistry(cfg.archivoIntentos),
     seguimiento: createTracking(cfg.archivoSeguimiento),
     tema: filter,
   });
@@ -399,7 +399,7 @@ Deno.test("enrutador: el dueño de la app y el root no entran en el filtro", asy
 });
 
 /** Un registro con las ramas de la cuenta de la persona (su nombre y su acceso). */
-const REGISTRO_IDENTIDAD = [
+const IDENTITY_REGISTRY = [
   "charla:",
   "  modelo: nemo",
   "  perfil: dsh-whatsapp-publico",
@@ -431,16 +431,16 @@ Deno.test("enrutador: el filtro no corta lo que va de la cuenta de la persona (s
   const embebedor = embebedorPorDefecto();
   const enrutador = createEnrutador({
     cfg,
-    registro: readRegistro(REGISTRO_IDENTIDAD),
+    registro: readRegistry(IDENTITY_REGISTRY),
     lanzador: launcherFalse(),
     clasificador: undefined,
-    crm: clienteCrmFalse(),
+    crm: crmClientFalse(),
     errores: createQueueErrors(cfg.archivoErrores),
     otp: createStorageOtp(cfg.archivoOtp),
     pendientes: createPending(cfg.archivoPendientes),
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
-    intentos: createRegistroAttempts(cfg.archivoIntentos),
+    intentos: createAttemptsRegistry(cfg.archivoIntentos),
     seguimiento: createTracking(cfg.archivoSeguimiento),
     tema: createFilterTopic({ almacen: createStorageTopic(cfg.archivoTema), embebedor }),
   });

@@ -19,7 +19,7 @@
  * siempre (el modelo).
  */
 import { log } from "../core/log.ts";
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 import { schemaClassified } from "../core/schemas.ts";
 import type { Classified } from "../core/schemas.ts";
 
@@ -82,7 +82,7 @@ export function createClassifierLocal(op: OptionsClassifier = {}): Classifier {
       }
       return r.data;
     } catch (e) {
-      logError("clasificador_local_error", e);
+      logFailure("clasificador_local_error", e);
       return null;
     } finally {
       clearTimeout(reloj);

@@ -5,7 +5,7 @@
  * que responderlo. Sin esto, cada mensaje empezaria de cero. Se guarda en un fichero JSON (sobrevive a
  * un reinicio) y caduca a los 30 minutos: un flujo viejo no se reanuda.
  */
-import { logError } from "./log.ts";
+import { logFailure } from "./log.ts";
 
 /** Un flujo pendiente. */
 export type Pending = {
@@ -43,11 +43,11 @@ async function read(route: string): Promise<Fichero> {
 
 async function write(route: string, f: Fichero): Promise<void> {
   try {
-    const carpeta = route.replace(/[\\/][^\\/]*$/, "");
-    if (carpeta) await Deno.mkdir(carpeta, { recursive: true }).catch(() => {});
+    const folder = route.replace(/[\\/][^\\/]*$/, "");
+    if (folder) await Deno.mkdir(folder, { recursive: true }).catch(() => {});
     await Deno.writeTextFile(route, JSON.stringify(f, null, 2));
   } catch (e) {
-    logError("pendientes_guardar", e, { ruta: route });
+    logFailure("pendientes_guardar", e, { ruta: route });
   }
 }
 

@@ -144,7 +144,7 @@ const ACTIONS: Action[] = [
 ];
 
 /** Ajustes de un bloque del YAML (`modelo` + `pila` opcional + `perfil` + `timeout_ms`). */
-function ajustesOf(d: Record<string, any>, def: Ajustes): Ajustes {
+function settingsOf(d: Record<string, any>, def: Ajustes): Ajustes {
   const modelo = String(d?.modelo ?? def.modelo).trim();
   // La pila: la que declara el bloque; si declara modelo pero no pila, ese modelo solo; si no declara nada,
   // la del registro por defecto (con el respaldo).
@@ -163,7 +163,7 @@ function ajustesOf(d: Record<string, any>, def: Ajustes): Ajustes {
  * `lineamientos` son los guidelines de cada rama (de `agents/assistant-cli/assistant-wpp.md`). Si no se pasan, cada
  * rama se queda con la `descripcion` del propio YAML (o vacía).
  */
-export function readRegistro(text: string, lineamientos?: Map<string, string>): RegistroRamas {
+export function readRegistry(text: string, lineamientos?: Map<string, string>): RegistroRamas {
   const def: RegistroRamas = {
     // LA CASCADA: primero MiniMax M3 (la llave con cuota la elige `minimax-elegir`) y, si no hay cuota o
     // falla por transporte, Qwen de OpenRouter.
@@ -199,7 +199,7 @@ export function readRegistro(text: string, lineamientos?: Map<string, string>): 
     return def;
   }
   const d = (crudo ?? {}) as Record<string, any>;
-  const charla = ajustesOf(d["charla"] ?? {}, def.charla);
+  const charla = settingsOf(d["charla"] ?? {}, def.charla);
   // El bloque de clasificación: el modelo (respaldo) y el clasificador local (que va primero).
   const bloque = (d["clasificacion"] ?? {}) as Record<string, unknown>;
   const activa = bloque["activa"] as boolean | undefined;
@@ -207,7 +207,7 @@ export function readRegistro(text: string, lineamientos?: Map<string, string>): 
   const localUrl = bloque["local_url"] as string | undefined;
   const localTimeoutMs = bloque["local_timeout_ms"] as number | undefined;
   const classification: AjustesClassification = {
-    ...ajustesOf(bloque, def.clasificacion),
+    ...settingsOf(bloque, def.clasificacion),
     activa: activa !== false,
     localUrl: String(localUrl ?? def.clasificacion.localUrl).trim() || def.clasificacion.localUrl,
     localTimeoutMs: Number(localTimeoutMs ?? def.clasificacion.localTimeoutMs) ||
@@ -260,11 +260,11 @@ export function readRegistro(text: string, lineamientos?: Map<string, string>): 
 }
 
 /** Lee el registro de un fichero (si no existe, el registro por defecto). */
-export function loadRegistro(route: string): RegistroRamas {
+export function loadRegistry(route: string): RegistroRamas {
   try {
-    return readRegistro(Deno.readTextFileSync(route), loadPersonalidad().ramas);
+    return readRegistry(Deno.readTextFileSync(route), loadPersonalidad().ramas);
   } catch {
-    return readRegistro("", loadPersonalidad().ramas);
+    return readRegistry("", loadPersonalidad().ramas);
   }
 }
 

@@ -35,7 +35,7 @@ const TRANSITORIOS = new Set([1, 2, 131000, 131016, 133004, 133005]);
 export const ERRORS_TEMPLATE = new Set([132000, 132001, 132005, 132007]);
 
 /** ¿El error de Meta es de plantilla (nombre, idioma o parámetros que no valen)? */
-export function esErrorOfTemplate(code: number | null): boolean {
+export function isFailureFromTemplate(code: number | null): boolean {
   return code !== null && ERRORS_TEMPLATE.has(code);
 }
 
@@ -50,7 +50,7 @@ export function esErrorOfTemplate(code: number | null): boolean {
 export function decide(code: number | null, http: number, _n: number, retryAfterS: number | null = null): Decision {
   if (retryAfterS !== null && retryAfterS >= 0) return { reintentar: true, esperaMs: retryAfterS * 1000 };
   // Una plantilla que no vale no se reintenta (es configuración, no red).
-  if (esErrorOfTemplate(code)) return { reintentar: false, esperaMs: 0 };
+  if (isFailureFromTemplate(code)) return { reintentar: false, esperaMs: 0 };
   if (code !== null && THROTTLING.has(code)) return { reintentar: true, esperaMs: code === 131056 ? 6000 : 0 };
   if (code !== null && TRANSITORIOS.has(code)) return { reintentar: true, esperaMs: 0 };
   if (http === 0 || http >= 500) return { reintentar: true, esperaMs: 0 };
@@ -63,7 +63,7 @@ const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Un error que SÍ se reintenta: lleva la espera que la regla del bot pide (como `Retry-After`), para que la
  * espere el módulo compartido (que es quien espera).
  */
-class ErrorReintentable extends Error {
+class RetryableFailure extends Error {
   readonly respuesta: { headers: Headers };
   constructor(message: string, esperaMs: number) {
     super(message);
@@ -79,7 +79,7 @@ class ErrorReintentable extends Error {
  */
 export function createEnviador(
   version: string,
-  tokenPara: (iphone: string) => string,
+  tokenFor: (iphone: string) => string,
   options: { intentos?: number; msEntreEnvios?: number; fetch?: typeof fetch; espera?: (ms: number) => Promise<void> } = {},
 ): Enviador {
   const attempts = options.intentos ?? 4;
@@ -87,7 +87,7 @@ export function createEnviador(
   const pedir = options.fetch ?? fetch;
   const last = new Map<string, number>();
   return async (iphone, body) => {
-    let error = "sin intentos";
+    let failure = "sin intentos";
     let code: number | null = null;
     let reintentable = false;
     const bodies = variantes(body);
@@ -105,15 +105,15 @@ export function createEnviador(
             http = 0;
             retryAfter = null;
             try {
-              const res = await pedir(`https://graph.facebook.com/${version}/${iphone}/messages`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${tokenPara(iphone)}` }, body: JSON.stringify(c), signal: AbortSignal.timeout(20_000) });
+              const res = await pedir(`https://graph.facebook.com/${version}/${iphone}/messages`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${tokenFor(iphone)}` }, body: JSON.stringify(c), signal: AbortSignal.timeout(20_000) });
               http = res.status;
               retryAfter = res.headers.get("retry-after") ? Number(res.headers.get("retry-after")) : null;
               const json = await res.json().catch(() => ({})) as Record<string, any>;
               if (res.ok) return { ok: true, wamid: json?.messages?.[0]?.id ?? null, error: null, codigo: null, intentos: n, reintentable: false };
               code = typeof json?.error?.code === "number" ? json.error.code : null;
-              error = `${code ?? http} ${json?.error?.message ?? res.statusText}`.trim().slice(0, 500);
+              failure = `${code ?? http} ${json?.error?.message ?? res.statusText}`.trim().slice(0, 500);
             } catch (e) {
-              error = `red: ${e instanceof Error ? e.message : String(e)}`.slice(0, 500);
+              failure = `red: ${e instanceof Error ? e.message : String(e)}`.slice(0, 500);
             }
             // Error de parámetro del destinatario: prueba la otra variante (`recipient` <-> `to`) sin gastar el intento.
             if (code === 100 || code === 131008 || code === 131026) continue;
@@ -122,9 +122,9 @@ export function createEnviador(
           const d = decide(code, http, n, retryAfter);
           reintentable = d.reintentar;
           // No se reintenta: se devuelve el fallo tal cual (el proceso sigue, el bot nunca se calla).
-          if (!d.reintentar) return { ok: false, wamid: null, error, codigo: code, intentos: attempts, reintentable: false };
+          if (!d.reintentar) return { ok: false, wamid: null, error: failure, codigo: code, intentos: attempts, reintentable: false };
           // Se reintenta: el módulo compartido espera y vuelve a intentarlo.
-          throw new ErrorReintentable(error, d.esperaMs);
+          throw new RetryableFailure(failure, d.esperaMs);
         },
         {
           intentos: attempts,
@@ -139,7 +139,7 @@ export function createEnviador(
       );
     } catch {
       // Se agotaron los intentos: se devuelve el último error (nunca se lanza al llamador).
-      return { ok: false, wamid: null, error, codigo: code, intentos: attempts, reintentable };
+      return { ok: false, wamid: null, error: failure, codigo: code, intentos: attempts, reintentable };
     }
   };
 }
@@ -148,10 +148,10 @@ export function createEnviador(
  * El destinatario viaja en `to` (un teléfono) o en `recipient` (un BSUID): Meta pide el BSUID en `recipient`.
  * Un teléfono nunca lleva punto, así que no hay ambigüedad.
  */
-export function conDestinatario(body: Record<string, unknown>, para: string): Record<string, unknown> {
+export function withRecipient(body: Record<string, unknown>, target: string): Record<string, unknown> {
   const c = { ...body };
-  if (esBsuid(para)) c["recipient"] = para;
-  else c["to"] = para;
+  if (esBsuid(target)) c["recipient"] = target;
+  else c["to"] = target;
   return c;
 }
 
@@ -163,7 +163,7 @@ export function conDestinatario(body: Record<string, unknown>, para: string): Re
  */
 export async function lookupNumberMeta(
   version: string,
-  tokenPara: (iphone: string) => string,
+  tokenFor: (iphone: string) => string,
   iphone: string,
   options?: { fetch?: typeof fetch },
 ): Promise<{ display: string | null; nombre: string | null } | null> {
@@ -171,7 +171,7 @@ export async function lookupNumberMeta(
   try {
     const res = await pedir(
       `https://graph.facebook.com/${version}/${iphone}?fields=verified_name,display_phone_number`,
-      { headers: { authorization: `Bearer ${tokenPara(iphone)}` }, signal: AbortSignal.timeout(10_000) },
+      { headers: { authorization: `Bearer ${tokenFor(iphone)}` }, signal: AbortSignal.timeout(10_000) },
     );
     if (!res.ok) return null;
     const json = await res.json().catch(() => ({})) as Record<string, any>;
@@ -185,10 +185,10 @@ export async function lookupNumberMeta(
 }
 
 /** Cuerpo de un texto libre (solo dentro de la ventana de 24 h). */
-export function bodyText(para: string, text: string, answerA?: string | null): Record<string, unknown> {
+export function bodyText(target: string, text: string, answerA?: string | null): Record<string, unknown> {
   const c: Record<string, unknown> = { messaging_product: "whatsapp", recipient_type: "individual", type: "text", text: { preview_url: false, body: text } };
   if (answerA) c["context"] = { message_id: answerA };
-  return conDestinatario(c, para);
+  return withRecipient(c, target);
 }
 
 /**
@@ -200,7 +200,7 @@ export function bodyText(para: string, text: string, answerA?: string | null): R
  * el mensaje queda con «Media upload error»: el wamid sale pero el cliente nunca lo ve.
  */
 export function bodyMedio(
-  para: string,
+  target: string,
   tipo: "image" | "audio" | "video" | "sticker" | "document",
   mediaId: string,
   pie?: string | null,
@@ -210,22 +210,22 @@ export function bodyMedio(
   // El sticker no admite pie (Meta lo rechaza) y el documento necesita el nombre del archivo.
   if (pie && tipo !== "sticker") medio["caption"] = pie;
   if (tipo === "document" && name) medio["filename"] = name;
-  return conDestinatario({ messaging_product: "whatsapp", recipient_type: "individual", type: tipo, [tipo]: medio }, para);
+  return withRecipient({ messaging_product: "whatsapp", recipient_type: "individual", type: tipo, [tipo]: medio }, target);
 }
 
 /** Cuerpo de una imagen (el QR del pago). */
-export function bodyImage(para: string, mediaId: string, pie?: string | null): Record<string, unknown> {
-  return bodyMedio(para, "image", mediaId, pie);
+export function bodyImage(target: string, mediaId: string, pie?: string | null): Record<string, unknown> {
+  return bodyMedio(target, "image", mediaId, pie);
 }
 
 /** Cuerpo de un enlace con botones (el que acompaña al link de pago). */
-export function bodyLink(para: string, url: string, text?: string | null): Record<string, unknown> {
+export function bodyLink(target: string, url: string, text?: string | null): Record<string, unknown> {
   const body: Record<string, unknown> = { messaging_product: "whatsapp", recipient_type: "individual", type: "interactive", interactive: { type: "cta_url", body: { text: text ?? url }, action: { name: "cta_url", parameters: { display_text: "Abrir el link de pago", url } } } };
-  return conDestinatario(body, para);
+  return withRecipient(body, target);
 }
 
 /** Cuerpo de unos botones de respuesta. */
-export function bodyButtons(para: string, text: string, buttons: { id?: string; titulo: string }[]): Record<string, unknown> {
+export function bodyButtons(target: string, text: string, buttons: { id?: string; titulo: string }[]): Record<string, unknown> {
   const body: Record<string, unknown> = {
     messaging_product: "whatsapp",
     recipient_type: "individual",
@@ -236,11 +236,11 @@ export function bodyButtons(para: string, text: string, buttons: { id?: string; 
       action: { buttons: buttons.slice(0, 3).map((b, i) => ({ type: "reply", reply: { id: b.id ?? String(i + 1), title: b.titulo.slice(0, 20) } })) },
     },
   };
-  return conDestinatario(body, para);
+  return withRecipient(body, target);
 }
 
 /** Cuerpo de una lista de opciones. */
-export function bodyList(para: string, text: string, secciones: { titulo?: string; filas: { id?: string; titulo: string }[] }[]): Record<string, unknown> {
+export function bodyList(target: string, text: string, secciones: { titulo?: string; filas: { id?: string; titulo: string }[] }[]): Record<string, unknown> {
   const body: Record<string, unknown> = {
     messaging_product: "whatsapp",
     recipient_type: "individual",
@@ -251,24 +251,24 @@ export function bodyList(para: string, text: string, secciones: { titulo?: strin
       action: { sections: secciones.map((s) => ({ title: (s.titulo ?? "Opciones").slice(0, 24), rows: s.filas.slice(0, 10).map((f, i) => ({ id: f.id ?? String(i + 1), title: f.titulo.slice(0, 24) })) })) },
     },
   };
-  return conDestinatario(body, para);
+  return withRecipient(body, target);
 }
 
 /** Cuerpo de una ubicación. */
-export function bodyUbicacion(para: string, latitud: number, longitud: number, name: string, address?: string | null): Record<string, unknown> {
+export function bodyUbicacion(target: string, latitud: number, longitud: number, name: string, address?: string | null): Record<string, unknown> {
   const body: Record<string, unknown> = { messaging_product: "whatsapp", recipient_type: "individual", type: "location", location: { latitude: latitud, longitude: longitud, name: name, ...(address ? { address: address } : {}) } };
-  return conDestinatario(body, para);
+  return withRecipient(body, target);
 }
 
 /** Cuerpo de una tarjeta de contacto. */
-export function bodyContact(para: string, name: string, phones: string[]): Record<string, unknown> {
+export function bodyContact(target: string, name: string, phones: string[]): Record<string, unknown> {
   const body: Record<string, unknown> = { messaging_product: "whatsapp", recipient_type: "individual", type: "contacts", contacts: [{ name: { formatted_name: name }, phones: phones.map((t) => ({ phone: t, wa_id: t })) }] };
-  return conDestinatario(body, para);
+  return withRecipient(body, target);
 }
 
 /** Cuerpo de una reacción a un mensaje. */
-export function bodyReaccion(para: string, idMessage: string, emoji: string): Record<string, unknown> {
-  return conDestinatario({ messaging_product: "whatsapp", recipient_type: "individual", type: "reaction", reaction: { message_id: idMessage, emoji } }, para);
+export function bodyReaccion(target: string, idMessage: string, emoji: string): Record<string, unknown> {
+  return withRecipient({ messaging_product: "whatsapp", recipient_type: "individual", type: "reaction", reaction: { message_id: idMessage, emoji } }, target);
 }
 
 /** Los bytes de un contenido multimedia: acepta el data URL (`data:image/png;base64,...`) o base64 pelado. */
@@ -308,10 +308,10 @@ export function mimeOfContent(content: string, porDefecto = "application/octet-s
 export type SubidorMedio = (iphone: string, bytes: Uint8Array<ArrayBuffer>, mime: string) => Promise<{ ok: boolean; id: string | null; error: string | null }>;
 
 /** Crea el subidor de medios (el que llama a la Graph API). */
-export function createSubidorMedio(version: string, tokenPara: (iphone: string) => string, options: { fetch?: typeof fetch } = {}): SubidorMedio {
+export function createSubidorMedio(version: string, tokenFor: (iphone: string) => string, options: { fetch?: typeof fetch } = {}): SubidorMedio {
   const pedir = options.fetch ?? fetch;
   return async (iphone, bytes, mime) => {
-    const token = tokenPara(iphone);
+    const token = tokenFor(iphone);
     let res: Response;
     try {
       // Meta pide MULTIPART con `messaging_product`, `type` y `file` (no cabeceras: con cabeceras
@@ -374,10 +374,10 @@ export type DescargadorMedio = (
 ) => Promise<{ ok: boolean; bytes: Uint8Array; mime: string | null; error: string | null }>;
 
 /** Crea el descargador de medios (el que llama a la Graph API). */
-export function createDescargadorMedio(version: string, tokenPara: (iphone: string) => string, options: { fetch?: typeof fetch } = {}): DescargadorMedio {
+export function createDescargadorMedio(version: string, tokenFor: (iphone: string) => string, options: { fetch?: typeof fetch } = {}): DescargadorMedio {
   const pedir = options.fetch ?? fetch;
   return async (iphone, mediaId) => {
-    const token = tokenPara(iphone);
+    const token = tokenFor(iphone);
     try {
       const res = await pedir(`https://graph.facebook.com/${version}/${mediaId}`, {
         headers: { authorization: `Bearer ${token}` },
@@ -404,9 +404,9 @@ export function createDescargadorMedio(version: string, tokenPara: (iphone: stri
 }
 
 /** Cuerpo de una plantilla aprobada (sirve fuera de la ventana). */
-export function bodyTemplate(para: string, name: string, language: string, parameters: string[] = []): Record<string, unknown> {
+export function bodyTemplate(target: string, name: string, language: string, parameters: string[] = []): Record<string, unknown> {
   const components = parameters.length ? [{ type: "body", parameters: parameters.map((t) => ({ type: "text", text: t })) }] : [];
-  return conDestinatario({ messaging_product: "whatsapp", type: "template", template: { name: name, language: { code: language }, components } }, para);
+  return withRecipient({ messaging_product: "whatsapp", type: "template", template: { name: name, language: { code: language }, components } }, target);
 }
 
 /**

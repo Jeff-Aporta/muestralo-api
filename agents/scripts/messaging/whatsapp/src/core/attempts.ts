@@ -20,7 +20,7 @@ type Fichero = { ultimo: number; intentos: Attempt[] };
 const TOPE = 2000;
 
 /** Crea el registro de intentos sobre un fichero JSON. */
-export function createRegistroAttempts(route: string): RegistroAttempts {
+export function createAttemptsRegistry(route: string): RegistroAttempts {
   return {
     async registrar(i) {
       const f = await readJson<Fichero>(route, { ultimo: 0, intentos: [] });

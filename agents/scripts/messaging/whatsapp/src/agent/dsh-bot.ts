@@ -12,7 +12,7 @@ import type { Bot } from "../core/schemas.ts";
 import type { Config } from "../core/schemas.ts";
 import type { Turn } from "../core/schemas.ts";
 
-export { sinReasoning, parsearDsh, readEnv } from "./dsh.ts";
+export { withoutReasoning, parsearDsh, readEnv } from "./dsh.ts";
 import { PIDE_REASONING } from "./dsh.ts";
 
 /**
@@ -89,7 +89,7 @@ export const WINDOW_HISTORY = 4;
  * LAS HERRAMIENTAS: dos reglas, las dos en `agents/assistant-cli/assistant-wpp.md` («Herramientas» y «Herramientas
  * con raíz»). La que va en el prompt depende de si la app tiene raíz.
  */
-export const RULE_SIN_TOOLS = P.seccion("Herramientas", RESERVAS.herramientas, true);
+export const RULE_WITHOUT_TOOLS = P.seccion("Herramientas", RESERVAS.herramientas, true);
 /** Con raíz: las herramientas de la raíz son la ÚNICA fuente de datos (y lo único que se ejecuta). */
 export const RULE_TOOLS_RAIZ = P.seccion("Herramientas con raíz", RESERVAS.herramientasRaiz, true);
 
@@ -132,7 +132,7 @@ export function assemblePrompt(contrato: string, turns: Turn[], esDueno = false,
   const window = history.slice(-WINDOW_HISTORY);
   const previos = window.map((t) => `${t.role === "user" ? "Usuario" : "Tu"}: ${t.content}`).join("\n");
   const last = turns.at(-1)?.content ?? "";
-  const rules = extra?.raiz ? RULES_CANAL.replace(RULE_SIN_TOOLS, RULE_TOOLS_RAIZ) : RULES_CANAL;
+  const rules = extra?.raiz ? RULES_CANAL.replace(RULE_WITHOUT_TOOLS, RULE_TOOLS_RAIZ) : RULES_CANAL;
   // EL ESTILO va detrás del contrato y antes de las reglas: el prefijo estable del prompt (lo que MiniMax
   // cachea entre turnos) empieza ahí y no cambia nunca.
   const parts: string[] = [contrato.trim(), "", ESTILO_RESPONSE, "", rules, "", POLICY_CANAL, "", bloqueRemitente(esDueno)];

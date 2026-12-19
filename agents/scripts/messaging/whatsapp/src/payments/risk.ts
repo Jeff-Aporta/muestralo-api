@@ -40,7 +40,7 @@ type Fichero = { usuarios: Record<string, StateRiesgo> };
 const key = (app: string | null, phone: string | null) => `${app ?? "-"}:${phone ?? "-"}`;
 
 /** Crea el registro sobre un fichero JSON. */
-export function createRegistroRiesgo(route: string): RegistroRiesgo {
+export function createRiskRegistry(route: string): RegistroRiesgo {
   return {
     async leer(app, phone) {
       return (await readJson<Fichero>(route, { usuarios: {} })).usuarios[key(app, phone)] ?? null;

@@ -152,7 +152,7 @@ export const PROMPT_QUANTITIES = [
 
 /** El prompt entero del lector, con el mensaje del cliente y los productos del menú que hay que mirar. */
 export function promptQuantities(message: string, productos: { texto: string; producto: string }[]): string {
-  const menu = productos.length
+  const options = productos.length
     ? ["Productos del menú que hay que mirar (su NOMBRE es parte del nombre, no una cantidad):", ...productos.map((p) => `- «${p.producto}» (el cliente dijo: «${p.texto}»)`)].join("\n")
     : "";
   return [
@@ -161,7 +161,7 @@ export function promptQuantities(message: string, productos: { texto: string; pr
     "Texto del cliente:",
     String(message ?? "").trim(),
     "",
-    menu,
+    options,
     "",
     "Responde SOLO con este JSON (nada más):",
     '[{"texto": "<la frase exacta del cliente>", "cantidad": <número>}]',
@@ -200,13 +200,13 @@ export function parsearQuantities(text: string): QuantityRead[] {
  * LAS CANTIDADES QUE SON DE FIAR: el texto tiene que estar ESCRITO en el mensaje del cliente (si el modelo lo
  * tradujo o se lo inventó, se descarta) y la cantidad tiene que ser un entero de verdad.
  */
-export function validarQuantities(quantities: unknown, message: string): QuantityRead[] {
-  const delCliente = plano(message);
+export function validateQuantities(quantities: unknown, message: string): QuantityRead[] {
+  const fromClient = plano(message);
   return (Array.isArray(quantities) ? quantities : []).flatMap((c) => {
     const text = String((c as { texto?: unknown })?.texto ?? "").trim();
     const n = Math.round(Number((c as { cantidad?: unknown })?.cantidad));
     if (!text || !Number.isFinite(n) || n < 1 || n > 99) return [];
-    if (!delCliente.includes(plano(text))) return [];   // el texto tiene que estar en el mensaje del cliente
+    if (!fromClient.includes(plano(text))) return [];   // el texto tiene que estar en el mensaje del cliente
     return [{ texto: text, cantidad: n }];
   });
 }
@@ -287,8 +287,8 @@ export function summaryTurn(t: Turn): string {
  * total está, la respuesta del modelo se respeta; si no está, se corrige con la cuenta exacta (el total nunca
  * sale falso).
  */
-export function saysElTotal(text: string, total: number): boolean {
-  const objetivo = String(Math.round(Number(total) || 0));
+export function saysCount(text: string, count: number): boolean {
+  const objetivo = String(Math.round(Number(count) || 0));
   if (!/^\d+$/.test(objetivo)) return false;
   for (const n of String(text ?? "").match(/\d[\d.,]*/g) ?? []) {
     if (integersOf(n) === objetivo) return true;

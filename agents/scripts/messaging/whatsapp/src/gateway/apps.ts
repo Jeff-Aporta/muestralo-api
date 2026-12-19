@@ -63,10 +63,10 @@ function topicOf(d: Record<string, any>): { ejemplos: { en_tema: string[]; fuera
 }
 
 /** El contrato de una carpeta (`contract.md` o `CONTRATO.md`). */
-function readContrato(carpeta: string): string {
+function readContrato(folder: string): string {
   for (const name of ["contract.md", "CONTRATO.md"]) {
     try {
-      return Deno.readTextFileSync(join(carpeta, name));
+      return Deno.readTextFileSync(join(folder, name));
     } catch { /* sigue */ }
   }
   return "";
@@ -83,10 +83,10 @@ export function loadApps(raiz: string): AppDef[] {
   }
   for (const e of inputs) {
     if (!e.isDirectory || e.name.startsWith("_") || e.name.startsWith(".")) continue;
-    const carpeta = join(raiz, e.name);
+    const folder = join(raiz, e.name);
     let crudo: string;
     try {
-      crudo = Deno.readTextFileSync(join(carpeta, "app.yml"));
+      crudo = Deno.readTextFileSync(join(folder, "app.yml"));
     } catch {
       continue;
     }
@@ -106,7 +106,7 @@ export function loadApps(raiz: string): AppDef[] {
       activo: d.activo !== false,
       duenos: list(d.duenos).map((x) => x.replace(/\D/g, "")),
       plantillaFueraVentana: template,
-      contrato: readContrato(carpeta),
+      contrato: readContrato(folder),
       iapp: d.iapp ? String(d.iapp) : null,
       api: d.api === true,
       tema: topicOf(d),

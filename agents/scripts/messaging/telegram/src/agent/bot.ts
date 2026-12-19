@@ -21,7 +21,7 @@ import { shortcut as shortcutPorDefecto } from "../chat/shortcuts.ts";
 import { PIDE_TEXT, type Transcriptor } from "../channel/stt.ts";
 import { type Decision, interpret, type MessageInterpretable, type RulesThread } from "../chat/interpretation.ts";
 import { keyThread, registrarTopic } from "../chat/threads.ts";
-import { type MessageReceived, normalizeUpdate, RegistroHuellas } from "../channel/reception.ts";
+import { type MessageReceived, normalizeUpdate, FingerprintRegistry } from "../channel/reception.ts";
 
 /** Lo que el motor hizo con un update. */
 export type HandledResult = {
@@ -50,7 +50,7 @@ export type Motor = {
   /** El bucle de recepción: pide updates y los atiende, hasta que se pare. */
   arrancar(op?: { parar?: () => boolean; esperar?: number }): Promise<void>;
   /** Las huellas ya atendidas (para no repetirlas). */
-  readonly huellas: RegistroHuellas;
+  readonly huellas: FingerprintRegistry;
 };
 
 /** Las opciones del motor. */
@@ -78,7 +78,7 @@ export type OptionsMotor = {
   /** Cuántos segundos se espera en cada poll (long polling). */
   timeoutS?: number;
   /** Las huellas ya atendidas (para no perderlas al reiniciar). */
-  huellas?: RegistroHuellas;
+  huellas?: FingerprintRegistry;
   /**
    * El aviso de que el bot sigue vivo (lo llama el motor en cada vuelta del bucle de recepción).
    *
@@ -109,7 +109,7 @@ function aInterpretable(m: MessageReceived): MessageInterpretable {
  * anota el fallo y se sigue (el siguiente mensaje se atiende igual).
  */
 export function createMotor(opt: OptionsMotor): Motor {
-  const huellas = opt.huellas ?? new RegistroHuellas();
+  const huellas = opt.huellas ?? new FingerprintRegistry();
   const shortcut = opt.atajo ?? ((text: string) => shortcutPorDefecto(text));
   let offset = opt.offset ?? 0;
   const timeoutS = opt.timeoutS ?? 25;

@@ -38,7 +38,7 @@ import {
   EventEntity,
   ThreadEntity,
   MessageTelegramEntity,
-  MessageViejoEntity,
+  OldMessageEntity,
   MetaEntity,
   TurnEntity,
 } from "./chat-db-schema.ts";
@@ -46,7 +46,7 @@ import { type RowRetention, planPurgeChat } from "../moderation/retention.ts";
 
 const CURSOR_KEY = "cursor_getupdates";
 const MIGRACION_KEY = "migracion_historial_jsonl_v1";
-const MIGRACION_VIEJA_KEY = "migracion_tabla_propia_v1";
+const OLD_MIGRATION_KEY = "migracion_tabla_propia_v1";
 
 /** El espacio del plugin donde vive la conversación de Telegram. */
 export const SPACE_TELEGRAM = "telegram";
@@ -206,7 +206,7 @@ export class ChatDatabase {
         { columns: ["chat_id", "msg_id_telegram"], name: "ix_tg_mensajes_msgid" },
       ],
     });
-    this.vieja = new ServerController(MessageViejoEntity, { db: this.db, register: false });
+    this.vieja = new ServerController(OldMessageEntity, { db: this.db, register: false });
     this.hilos = new ServerController(ThreadEntity, {
       db: this.db,
       indexes: [{ columns: ["chat_id", "thread_id"], name: "ix_hilos_chat_thread" }],
@@ -272,11 +272,11 @@ export class ChatDatabase {
     return rows[0] ?? null;
   }
 
-  async #metaSet(ctx: Partial<ServerCtx>, key: string, valor: unknown) {
+  async #metaSet(ctx: Partial<ServerCtx>, key: string, value: unknown) {
     const row = await this.#metaGet(ctx, key);
     const data = {
       clave: key,
-      valor: typeof valor === "string" ? valor : JSON.stringify(valor ?? null),
+      valor: typeof value === "string" ? value : JSON.stringify(value ?? null),
       actualizado_ts: now(),
     };
     if (row) return await this.meta!.put(data, ctx);
@@ -452,11 +452,11 @@ export class ChatDatabase {
   }
 
   /** La fila companion de una identidad (hash): para no duplicar. */
-  async #rowPorHash(ctx: Partial<ServerCtx>, value: string) {
-    const rows = await this.tg!.query({ where: { hash: value }, pageSize: 1 }, ctx);
+  async #rowPorHash(ctx: Partial<ServerCtx>, hashValue: string) {
+    const rows = await this.tg!.query({ where: { hash: hashValue }, pageSize: 1 }, ctx);
     if (rows[0]) return rows[0];
     // La identidad puede ser la de una versión posterior (la traza que se editó).
-    const others = await this.tg!.query({ where: { hash_ultimo: value }, pageSize: 1 }, ctx);
+    const others = await this.tg!.query({ where: { hash_ultimo: hashValue }, pageSize: 1 }, ctx);
     return others[0] ?? null;
   }
 
@@ -564,16 +564,16 @@ export class ChatDatabase {
         adjuntos: fichas,
       }, ctx);
       imensaje = editaI;
-      const rowVieja = await this.#rowPorMessage(ctx, d.clave, editaI);
-      if (rowVieja) {
+      const oldRow = await this.#rowPorMessage(ctx, d.clave, editaI);
+      if (oldRow) {
         // La fila conserva su identidad original (la de la traza) y apunta a la última versión.
         const actualizada = await this.tg!.put({
-          id: Number(rowVieja.id),
+          id: Number(oldRow.id),
           tipo: d.tipo,
           hash_ultimo: d.identidad,
-          msg_id_telegram: d.msgId ?? rowVieja.msg_id_telegram ?? null,
+          msg_id_telegram: d.msgId ?? oldRow.msg_id_telegram ?? null,
           enviado: d.enviado ?? true,
-          meta_json: d.meta ?? rowVieja.meta_json ?? {},
+          meta_json: d.meta ?? oldRow.meta_json ?? {},
         }, ctx);
         return { fila: actualizada, insertado: true };
       }
@@ -913,12 +913,12 @@ export class ChatDatabase {
       });
       if (!insertado) {
         // ya estaba (la traza que el bot edita): queda pendiente de entregar
-        await this.#actualizarMessage(ctx, Number(row.id), { enviado: false });
+        await this.#updateMessage(ctx, Number(row.id), { enviado: false });
       }
 
       if (input.marcarEntrada !== false) {
         for (const id of input.entradaIds ?? []) {
-          await this.#actualizarMessage(ctx, Number(id), {
+          await this.#updateMessage(ctx, Number(id), {
             respondido: true,
             turno_id: integer(input.turnoId),
           });
@@ -944,7 +944,7 @@ export class ChatDatabase {
     });
   }
 
-  async #actualizarMessage(ctx: Partial<ServerCtx>, id: number, cambios: Record<string, unknown>) {
+  async #updateMessage(ctx: Partial<ServerCtx>, id: number, cambios: Record<string, unknown>) {
     const previo = await this.tg!.get({ id }, ctx);
     if (!previo) return null;
     return await this.tg!.put({ id, ...cambios }, ctx);
@@ -1001,7 +1001,7 @@ export class ChatDatabase {
         error: null,
         mensaje_id: ids[0] ?? null,
       }, ctx);
-      for (const id of ids) await this.#actualizarMessage(ctx, id, { turno_id: row.id });
+      for (const id of ids) await this.#updateMessage(ctx, id, { turno_id: row.id });
       const hilo = await this.hilos!.get({ clave: String(d.clave) }, ctx);
       if (hilo) {
         await this.hilos!.put({ clave: String(d.clave), estado: "en_curso" }, ctx);
@@ -1035,14 +1035,14 @@ export class ChatDatabase {
   async marcarRespondidos(ids: number[]) {
     if (!ids?.length) return;
     await this.db!.transaction(async (ctx) => {
-      for (const id of ids) await this.#actualizarMessage(ctx, Number(id), { respondido: true });
+      for (const id of ids) await this.#updateMessage(ctx, Number(id), { respondido: true });
     });
   }
 
   /** Marca un mensaje como enviado (con su msg_id de Telegram, si ya se sabe). */
   async marcarEnviado(id: number, msgId?: number | null) {
     await this.db!.transaction(async (ctx) => {
-      await this.#actualizarMessage(ctx, Number(id), {
+      await this.#updateMessage(ctx, Number(id), {
         enviado: true,
         ...(msgId ? { msg_id_telegram: Number(msgId) } : {}),
       });
@@ -1169,17 +1169,17 @@ export class ChatDatabase {
     const profile = String(name ?? "").trim();
     if (!profile) throw new Error("el perfil no puede estar vacío");
     const key = `perfil_permisos:${profile}`;
-    const valor = {
+    const value = {
       nombre: profile,
       permisos: permissions && typeof permissions === "object" ? permissions : { valor: permissions ?? true },
       quien: author === null || author === undefined ? null : String(author),
       cuando: now().toISOString(),
     };
     await this.db!.transaction(async (ctx) => {
-      await this.#metaSet(ctx, key, JSON.stringify(valor));
-      await this.#event(ctx, "permisos_perfil", `${profile}: ${JSON.stringify(valor.permisos)}`, valor);
+      await this.#metaSet(ctx, key, JSON.stringify(value));
+      await this.#event(ctx, "permisos_perfil", `${profile}: ${JSON.stringify(value.permisos)}`, value);
     });
-    return valor;
+    return value;
   }
 
   /** Permisos declarados por un perfil; null si no declara ninguno. Una lectura de meta. */
@@ -1187,8 +1187,8 @@ export class ChatDatabase {
     const row = await this.#metaGet(this.#ctx(), `perfil_permisos:${String(name)}`);
     if (!row) return null;
     try {
-      const valor = JSON.parse(String(row.valor));
-      return valor?.permisos && typeof valor.permisos === "object" ? valor.permisos : valor;
+      const value = JSON.parse(String(row.valor));
+      return value?.permisos && typeof value.permisos === "object" ? value.permisos : value;
     } catch {
       return null;
     }
@@ -1517,8 +1517,8 @@ export class ChatDatabase {
   }
 
   /** Los mensajes a partir de una fecha. */
-  async mensajesDesde(desde: string | Date, limite = 1000) {
-    const d = desde instanceof Date ? desde : new Date(desde);
+  async mensajesDesde(fromIndex: string | Date, limite = 1000) {
+    const d = fromIndex instanceof Date ? fromIndex : new Date(fromIndex);
     const ctx = this.#ctx();
     const rows = await this.#all(this.tg!, {
       where: { ts: { gte: d } },
@@ -1658,7 +1658,7 @@ export class ChatDatabase {
    * Devuelve el plan: lo purgado y los mensajes de Telegram que hay que borrar del chat (sólo los
    * del bot: los del autor no se borran nunca).
    */
-  async purgarRetencion(horas = 8): Promise<{
+  async purgarRetencion(hours = 8): Promise<{
     mensajes: number;
     filas: number;
     turnos: number;
@@ -1673,7 +1673,7 @@ export class ChatDatabase {
     ) as RowRetention[];
     const rows = await this.#all(this.tg!, {}, ctx) as RowRetention[];
     const turns = await this.#all(this.turnos!, {}, ctx) as RowRetention[];
-    const plan = planPurgeChat({ mensajes: messages, companion: rows, turnos: turns }, moment, horas);
+    const plan = planPurgeChat({ mensajes: messages, companion: rows, turnos: turns }, moment, hours);
     for (const m of plan.mensajes) {
       const iref = String((m as any).iref ?? "");
       const imensaje = String((m as any).imensaje ?? "");
@@ -1809,14 +1809,14 @@ export class ChatDatabase {
 
     // Por dónde se sigue: si el JSONL se ha truncado o cambiado, se vuelve a empezar (la identidad
     // de cada mensaje evita duplicados).
-    const desde = linesDone > 0 && linesDone <= lines.length ? linesDone : 0;
+    const fromIndex = linesDone > 0 && linesDone <= lines.length ? linesDone : 0;
 
     let inserted = 0;
     let repetidos = 0;
     // Lotes cortos: cada lote escribe (y bloquea la base un momento). Con 50, el bot puede escribir
     // entre lote y lote sin esperar a que se libere el candado.
     const LOTE = 50;
-    for (let i = desde; i < lines.length; i += LOTE) {
+    for (let i = fromIndex; i < lines.length; i += LOTE) {
       const end = Math.min(i + LOTE, lines.length);
       await this.db!.transaction(async (ctx) => {
         for (let j = i; j < end; j++) {
@@ -1878,7 +1878,7 @@ export class ChatDatabase {
     const summary = {
       yaMigrada: !!yaMigrada,
       lineas: lines.length,
-      desde,
+      desde: fromIndex,
       insertados: inserted,
       repetidos,
       omitidos,
@@ -1907,7 +1907,7 @@ export class ChatDatabase {
    * que ya está (por identidad) sólo se completa con sus metadatos.
    */
   async migrarTablaVieja() {
-    const yaMigrada = await this.#metaGet(this.#ctx(), MIGRACION_VIEJA_KEY);
+    const yaMigrada = await this.#metaGet(this.#ctx(), OLD_MIGRATION_KEY);
     if (yaMigrada) {
       try {
         return { yaMigrada: true, ...JSON.parse(String(yaMigrada.valor)) };
@@ -1925,7 +1925,7 @@ export class ChatDatabase {
     } catch {
       await this.#metaSet(
         this.#ctx(),
-        MIGRACION_VIEJA_KEY,
+        OLD_MIGRATION_KEY,
         JSON.stringify({ version: 1, sinTabla: true }),
       );
       return { sinTabla: true, insertados: 0, actualizados: 0 };
@@ -2001,7 +2001,7 @@ export class ChatDatabase {
         actualizados,
         ts: now().toISOString(),
       };
-      await this.#metaSet(ctx, MIGRACION_VIEJA_KEY, JSON.stringify(brand));
+      await this.#metaSet(ctx, OLD_MIGRATION_KEY, JSON.stringify(brand));
       await this.#event(ctx, "migracion", `tabla propia pasada al plugin: ${inserted} mensajes`, brand);
       return brand;
     });

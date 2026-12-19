@@ -18,37 +18,37 @@ import { assemblePrompt, RULE_LANGUAGE } from "../../src/agent/dsh-bot.ts";
 import {
   MARCADOR_DATA,
   PROMPT_CLASSIFICATION,
-  PROMPT_ERROR_USER,
+  PROMPT_FAILURE_USER,
   PROMPT_PROSA,
   extraerTextOfProsa,
-  RESPONSE_ERROR_SIN_DETAIL,
+  RESPONSE_FAILURE_WITHOUT_DETAIL,
   prosaValida,
   responseContactHuman,
 } from "../../src/agent/router.ts";
 import { createEnrutador } from "../../src/agent/router.ts";
-import { createStorageClientes } from "../../src/clients/clients.ts";
+import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createQueueErrors } from "../../src/core/errors.ts";
 import { createStorageOtp } from "../../src/clients/otp.ts";
 import { createPending } from "../../src/core/pending.ts";
-import { createRegistroAttempts } from "../../src/core/attempts.ts";
+import { createAttemptsRegistry } from "../../src/core/attempts.ts";
 import { createTracking } from "../../src/payments/tracking.ts";
-import { loadRegistro } from "../../src/gateway/branches.ts";
+import { loadRegistry } from "../../src/gateway/branches.ts";
 import { normalizaLanguage } from "../../src/agent/language.ts";
-import { saysElTotal } from "../../src/agent/roots.ts";
-import { acortadorFalse, classifierFalse, clienteCrmFalse, configOfTest, launcherFalse } from "../gateway/_helpers.ts";
+import { saysCount } from "../../src/agent/roots.ts";
+import { acortadorFalse, classifierFalse, crmClientFalse, configOfTest, launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
 
-const REGISTRO = fromFileUrl(new URL("../../config/branches.yml", import.meta.url));
+const REGISTRY = fromFileUrl(new URL("../../config/branches.yml", import.meta.url));
 
 /** El enrutador con el registro del repo, un api-crm simulado y un lanzador simulado. */
 async function montar(responses: Record<string, string> = {}) {
   const dir = await Deno.makeTempDir();
   const cfg = configOfTest(dir);
   const launcher = launcherFalse(responses);
-  const crm = clienteCrmFalse();
+  const crm = crmClientFalse();
   const enrutador = createEnrutador({
     cfg,
-    registro: loadRegistro(REGISTRO),
+    registro: loadRegistry(REGISTRY),
     lanzador: launcher,
     // En las pruebas no se habla con el clasificador local de verdad (eso es red): no sabe nada.
     clasificador: classifierFalse(null),
@@ -56,9 +56,9 @@ async function montar(responses: Record<string, string> = {}) {
     errores: createQueueErrors(cfg.archivoErrores),
     otp: createStorageOtp(cfg.archivoOtp),
     pendientes: createPending(cfg.archivoPendientes),
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
-    intentos: createRegistroAttempts(cfg.archivoIntentos),
+    intentos: createAttemptsRegistry(cfg.archivoIntentos),
     seguimiento: createTracking(cfg.archivoSeguimiento),
     acortador: acortadorFalse(),
     idioma: null,   // en estas pruebas no se mide el idioma (no se gasta un turno de modelo)
@@ -94,24 +94,24 @@ Deno.test("idioma: lo deduce el modelo (no hay detectores por palabras ni listas
 });
 
 Deno.test("idioma: el total verificado se reconoce por su formato (punto o coma), no por el idioma", () => {
-  assert(saysElTotal("The double meat burger costs $30,900.", 30900), "el total con coma es el mismo total");
-  assert(saysElTotal("La burger doble carne cuesta $30.900.", 30900));
-  assert(saysElTotal("Cuesta 30,900.00", 30900), "los decimales de más no cambian el total");
-  assert(!saysElTotal("Cuesta $31.500", 30900), "otro monto no es el total");
-  assert(!saysElTotal("Son 3 unidades", 300), "3 unidades no son 300");
-  assert(!saysElTotal("No hay total", 30900));
+  assert(saysCount("The double meat burger costs $30,900.", 30900), "el total con coma es el mismo total");
+  assert(saysCount("La burger doble carne cuesta $30.900.", 30900));
+  assert(saysCount("Cuesta 30,900.00", 30900), "los decimales de más no cambian el total");
+  assert(!saysCount("Cuesta $31.500", 30900), "otro monto no es el total");
+  assert(!saysCount("Son 3 unidades", 300), "3 unidades no son 300");
+  assert(!saysCount("No hay total", 30900));
 });
 
 Deno.test("calma: la respuesta sin detalle NO pide calma ni respeto", () => {
-  assert(!/(respet|calm|tranquil)/i.test(RESPONSE_ERROR_SIN_DETAIL), RESPONSE_ERROR_SIN_DETAIL);
-  assert(/Lamento/.test(RESPONSE_ERROR_SIN_DETAIL), "lamenta la situación");
-  assert(/ayudarte|reviso/.test(RESPONSE_ERROR_SIN_DETAIL), "ofrece ayuda y sigue");
+  assert(!/(respet|calm|tranquil)/i.test(RESPONSE_FAILURE_WITHOUT_DETAIL), RESPONSE_FAILURE_WITHOUT_DETAIL);
+  assert(/Lamento/.test(RESPONSE_FAILURE_WITHOUT_DETAIL), "lamenta la situación");
+  assert(/ayudarte|reviso/.test(RESPONSE_FAILURE_WITHOUT_DETAIL), "ofrece ayuda y sigue");
 });
 
 Deno.test("calma: el prompt de errores de un usuario común dice que el enojo no es un error", () => {
-  assert(/El ENOJO, la ESPERA y el INSULTO no son un error del sistema/.test(PROMPT_ERROR_USER), PROMPT_ERROR_USER);
-  assert(/veridico: true SOLO si cuenta un fallo concreto y comprobable del SISTEMA o del BOT/.test(PROMPT_ERROR_USER));
-  assert(/cualquier idioma/.test(PROMPT_ERROR_USER), "vale para cualquier idioma");
+  assert(/El ENOJO, la ESPERA y el INSULTO no son un error del sistema/.test(PROMPT_FAILURE_USER), PROMPT_FAILURE_USER);
+  assert(/veridico: true SOLO si cuenta un fallo concreto y comprobable del SISTEMA o del BOT/.test(PROMPT_FAILURE_USER));
+  assert(/cualquier idioma/.test(PROMPT_FAILURE_USER), "vale para cualquier idioma");
 });
 
 Deno.test("calma: un cliente molesto no genera ninguna incidencia (se lamenta y se sigue ayudando)", async () => {
@@ -121,7 +121,7 @@ Deno.test("calma: un cliente molesto no genera ninguna incidencia (se lamenta y 
   });
   const r = await enrutador.enrutar(ctx("estoy molesto, anota un error"));
   assertEquals(r.rama, "errores");
-  assertEquals(r.respuesta, RESPONSE_ERROR_SIN_DETAIL);
+  assertEquals(r.respuesta, RESPONSE_FAILURE_WITHOUT_DETAIL);
   assert(!crm.llamadas.some((c) => c.metodo === "reportarError"), "el enojo no se anota como incidencia");
   // El sub-agente que juzga es el de usuario común (el que separa el enojo del error).
   assert(launcher.lanzamientos[0]?.prompt.includes("El ENOJO, la ESPERA y el INSULTO no son un error del sistema"));
@@ -217,16 +217,16 @@ Deno.test("idioma: el enrutador devuelve el idioma del cliente (lo dice el model
   const cfg = configOfTest(dir);
   const enrutador = createEnrutador({
     cfg,
-    registro: loadRegistro(REGISTRO),
+    registro: loadRegistry(REGISTRY),
     lanzador: launcherFalse(),
     clasificador: classifierFalse(null),
-    crm: clienteCrmFalse(),
+    crm: crmClientFalse(),
     errores: createQueueErrors(cfg.archivoErrores),
     otp: createStorageOtp(cfg.archivoOtp),
     pendientes: createPending(cfg.archivoPendientes),
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
-    intentos: createRegistroAttempts(cfg.archivoIntentos),
+    intentos: createAttemptsRegistry(cfg.archivoIntentos),
     seguimiento: createTracking(cfg.archivoSeguimiento),
     acortador: acortadorFalse(),
     idioma: async () => "ingles",

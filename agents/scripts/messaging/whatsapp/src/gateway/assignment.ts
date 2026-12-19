@@ -16,7 +16,7 @@
  * app cae cada número (y cuál es el genérico) es del bot, porque depende de las apps del repo y del contrato.
  */
 import { log } from "../core/log.ts";
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 import type { AppDef, PluginWhatsapp } from "../core/schemas.ts";
 import type { WaApp, WaNumber } from "../../plugin/whatsapp/schemas.ts";
 import type { ServiceRegistro } from "../core/registry.ts";
@@ -155,7 +155,7 @@ export function createAssignment(op: AssignmentOptions): AssignmentService {
    * (`iphone`) y además sabe su teléfono visible; en el registro general el número se guarda como lo metió
    * el meta repo (uno u otro). Se prueban los dos y se comparan también solo por dígitos (con o sin `+`).
    */
-  const appDelRegistro = async (
+  const appFromRegistry = async (
     iphone: string,
     display?: string | null,
   ): Promise<{ prefijo: string; nombre: string; rol: string } | null> => {
@@ -165,7 +165,7 @@ export function createAssignment(op: AssignmentOptions): AssignmentService {
       const v = reg.appDeNumero([iphone, display ?? ""]);
       return v ? { prefijo: v.prefijo, nombre: v.nombre, rol: v.rol } : null;
     } catch (e) {
-      logError("registro_consulta_error", e, { iphone });
+      logFailure("registro_consulta_error", e, { iphone });
       return null;
     }
   };
@@ -176,14 +176,14 @@ export function createAssignment(op: AssignmentOptions): AssignmentService {
    * `null` si el registro no lo conoce, si la app no está en este repo o si está desactivada (entonces el
    * número lo atiende el asistente genérico, como siempre).
    */
-  const appPorRegistro = async (iphone: string, display?: string | null): Promise<WaApp | null> => {
-    const delRegistro = await appDelRegistro(iphone, display);
-    if (!delRegistro) return null;
-    const def = apps.find((a) => a.slug === delRegistro.prefijo);
+  const appByRegistry = async (iphone: string, display?: string | null): Promise<WaApp | null> => {
+    const fromRegistry = await appFromRegistry(iphone, display);
+    if (!fromRegistry) return null;
+    const def = apps.find((a) => a.slug === fromRegistry.prefijo);
     if (!def || !def.activo) return null;
     const app = (await op.wa.app(def.slug).catch(() => null)) ?? appOfDisco(def);
     // QUÉ DECIDIÓ EL REGISTRO GENERAL: queda en el log (el número y la app que lo atienden).
-    log("registro_app", { iphone, app: def.slug, rol: delRegistro.rol });
+    log("registro_app", { iphone, app: def.slug, rol: fromRegistry.rol });
     return app;
   };
 
@@ -198,14 +198,14 @@ export function createAssignment(op: AssignmentOptions): AssignmentService {
     if (!asignada) {
       // EL REGISTRO GENERAL (flag encendido): si el meta repo dice que este número es de una app que
       // existe en este repo, la atiende esa app (el registro es la fuente de verdad de los VÍNCULOS).
-      const delRegistro = await appPorRegistro(iphone, row?.display ?? null);
-      if (delRegistro) {
+      const fromRegistry = await appByRegistry(iphone, row?.display ?? null);
+      if (fromRegistry) {
         return {
           iphone,
-          app: delRegistro,
-          slug: delRegistro.slug,
+          app: fromRegistry,
+          slug: fromRegistry.slug,
           generica: false,
-          asignada: delRegistro.slug,
+          asignada: fromRegistry.slug,
           motivo: null,
         };
       }
@@ -223,14 +223,14 @@ export function createAssignment(op: AssignmentOptions): AssignmentService {
     if (asignada === generic) {
       // EL REGISTRO GENERAL (flag encendido): el genérico es el valor por defecto de la tabla, así que el
       // registro general puede traer la app REAL de ese número (el vínculo del meta repo manda).
-      const delRegistro = await appPorRegistro(iphone, row?.display ?? null);
-      if (delRegistro && delRegistro.slug !== generic) {
+      const fromRegistry = await appByRegistry(iphone, row?.display ?? null);
+      if (fromRegistry && fromRegistry.slug !== generic) {
         return {
           iphone,
-          app: delRegistro,
-          slug: delRegistro.slug,
+          app: fromRegistry,
+          slug: fromRegistry.slug,
           generica: false,
-          asignada: delRegistro.slug,
+          asignada: fromRegistry.slug,
           motivo: null,
         };
       }
@@ -304,7 +304,7 @@ export function createAssignment(op: AssignmentOptions): AssignmentService {
       // EL NOMBRE Y EL TELÉFONO DEL NÚMERO: si no los tiene, se le preguntan a Meta (si se puede).
       if (op.consultarMeta && (!row.nombre || !row.display)) {
         const meta = await op.consultarMeta(iphone).catch((e) => {
-          logError("numero_meta_error", e, { iphone });
+          logFailure("numero_meta_error", e, { iphone });
           return null;
         });
         if (meta && (!row.nombre || !row.display)) {

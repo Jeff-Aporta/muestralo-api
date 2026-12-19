@@ -15,7 +15,7 @@ import { readEnv } from "./dsh-bot.ts";
 import { parsearDsh } from "./dsh-bot.ts";
 import { reasoningDsh } from "./dsh.ts";
 import { log } from "../core/log.ts";
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 import type { Config } from "../core/schemas.ts";
 import type { Usage } from "./dsh.ts";
 
@@ -145,7 +145,7 @@ export async function sondearModelo(cfg: Config, alias: string, profile: string)
     const r = await correr(cfg, { modelo: alias, perfil: profile, prompt: "Responde solo: ok", timeoutMs: 25_000, sinRespaldo: true });
     return Boolean(r.texto.trim());
   } catch (e) {
-    logError("modelo_sondeo_error", e, { modelo: alias, perfil: profile });
+    logFailure("modelo_sondeo_error", e, { modelo: alias, perfil: profile });
     return false;
   }
 }
@@ -168,7 +168,7 @@ export function createLauncher(cfg: Config): Launcher {
       });
       return r;
     } catch (e) {
-      logError("modelo_error", e, { modelo: op.modelo, perfil: op.perfil });
+      logFailure("modelo_error", e, { modelo: op.modelo, perfil: op.perfil });
       // Con `sinRespaldo` NO se reintenta con el perfil de respaldo.
       if (!op.sinRespaldo && cfg.dshPerfilRespaldo && cfg.dshPerfilRespaldo !== op.perfil) {
         const r = await correr(cfg, { ...op, perfil: cfg.dshPerfilRespaldo });

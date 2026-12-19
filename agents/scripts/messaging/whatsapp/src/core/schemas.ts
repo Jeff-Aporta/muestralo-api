@@ -353,7 +353,7 @@ export type Gateway = {
    * Avisa a un cliente suelto (sin que él haya escrito): el resultado de un cobro, el cambio de un
    * pedido. Sale por el número de LA EMPRESA del `iapp`: si esa app no existe, no se manda nada.
    */
-  avisar(para: string, iapp: string, text: string, options?: NoticeOptions): Promise<boolean>;
+  avisar(target: string, iapp: string, text: string, options?: NoticeOptions): Promise<boolean>;
 };
 
 /**

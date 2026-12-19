@@ -64,9 +64,9 @@ const parseJson = (t: unknown): Record<string, unknown> | null => {
   }
 };
 /** Si lo leído es una declaración de capacidades (por su forma: la frontera del JSON). */
-function isDeclaration(valor: unknown): valor is AutonomyDeclaration {
-  if (typeof valor !== "object" || valor === null) return false;
-  const registry: Record<string, unknown> = { ...valor };
+function isDeclaration(value: unknown): value is AutonomyDeclaration {
+  if (typeof value !== "object" || value === null) return false;
+  const registry: Record<string, unknown> = { ...value };
   if (registry["app"] !== undefined && typeof registry["app"] !== "string") return false;
   if (registry["patrones"] !== undefined && !Array.isArray(registry["patrones"])) return false;
   const capabilities = registry["capacidades"];
@@ -219,11 +219,11 @@ function checkErrors(cap: DeclaredCapability): CapabilityResult {
 /** Cada runbook tiene su script (y no delega en el admin). */
 function checkRunbooks(cap: DeclaredCapability, patrones: string[]): CapabilityResult {
   const title = cap.titulo ?? cap.id;
-  const carpeta = join(RAIZ, cap.carpeta ?? "agents/runbooks");
+  const folder = join(RAIZ, cap.carpeta ?? "agents/runbooks");
   const excluir = new Set(cap.excluir ?? ["README.md", "PLANTILLA.md"]);
-  const runbooks = list(carpeta, (n) => n.endsWith(".md")).filter((f) => !excluir.has(basename(f)));
+  const runbooks = list(folder, (n) => n.endsWith(".md")).filter((f) => !excluir.has(basename(f)));
   if (!runbooks.length) {
-    return failure(cap.id, title, `no hay runbooks en ${cap.carpeta ?? "agents/runbooks"}`, { file: carpeta });
+    return failure(cap.id, title, `no hay runbooks en ${cap.carpeta ?? "agents/runbooks"}`, { file: folder });
   }
   const problemas = [];
   for (const f of runbooks) {
@@ -266,8 +266,8 @@ function checkScan(cap: DeclaredCapability, patrones: string[]): CapabilityResul
   const title = cap.titulo ?? cap.id;
   if (!patrones?.length) return failure(cap.id, title, "no hay patrones declarados (agents/autonomia.json)");
   const ficheros = [];
-  for (const carpeta of cap.carpetas ?? []) {
-    for (const f of list(join(RAIZ, carpeta))) ficheros.push(f);
+  for (const folder of cap.carpetas ?? []) {
+    for (const f of list(join(RAIZ, folder))) ficheros.push(f);
   }
   const hits = searchPatterns(ficheros, patrones);
   if (!hits.length) {
@@ -322,9 +322,9 @@ function argumentos(argv: string[]) {
     if (a === "--json") output.json = true;
     else if (a === "--ayuda" || a === "--help" || a === "-h") output.ayuda = true;
     else if (a === "--salida") {
-      const valor = argv[++i];
-      if (!valor || valor.startsWith("--")) throw new Error("--salida necesita la ruta del fichero");
-      output.salida = valor;
+      const value = argv[++i];
+      if (!value || value.startsWith("--")) throw new Error("--salida necesita la ruta del fichero");
+      output.salida = value;
     } else throw new Error(`Opcion desconocida: ${a}`);
   }
   return output;

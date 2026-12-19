@@ -40,10 +40,10 @@ function argumentos(argv: string[]) {
     if (a === "--json") output.json = true;
     else if (a === "--ayuda" || a === "--help" || a === "-h") output.ayuda = true;
     else if (a === "--app.sqlite") {
-      const valor = argv[i + 1];
-      if (!valor || valor.startsWith("--")) throw new Error("--app.sqlite necesita la ruta de la base");
+      const value = argv[i + 1];
+      if (!value || value.startsWith("--")) throw new Error("--app.sqlite necesita la ruta de la base");
       i++;
-      output.ruta = isAbsolute(valor) ? valor : resolve(Deno.cwd(), valor);
+      output.ruta = isAbsolute(value) ? value : resolve(Deno.cwd(), value);
     } else throw new Error(`Opción desconocida: ${a}`);
   }
   return output;
@@ -57,8 +57,8 @@ const SQL = `SELECT ierror, titulo, tipo, severidad, estado, ruta, huella, repet
 
 /** Agrupa las filas por `huella` (la misma huella es el mismo fallo: se cuenta, no se multiplica). */
 /** El texto de un valor (o `null` si no es texto): las fechas de la tabla llegan como `unknown`. */
-function textOpcional(valor: unknown): string | null {
-  return typeof valor === "string" ? valor : null;
+function textOpcional(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
 }
 
 function agrupar(rows: RowError[]): GroupErrors[] {
@@ -84,8 +84,8 @@ function agrupar(rows: RowError[]): GroupErrors[] {
     existing.repeticiones += Number(f.repeticiones ?? 0);
     existing.ids.push(Number(f.ierror));
     // la mas vieja manda: es la que ensena cuando paso
-    const nueva = textOpcional(f.fhcre);
-    if (existing.fhcre && nueva && nueva < existing.fhcre) existing.fhcre = nueva;
+    const newValue = textOpcional(f.fhcre);
+    if (existing.fhcre && newValue && newValue < existing.fhcre) existing.fhcre = newValue;
   }
   return [...groups.values()];
 }

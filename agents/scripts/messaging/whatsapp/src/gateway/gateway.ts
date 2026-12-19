@@ -55,8 +55,8 @@ import { bytesOfContent } from "./graph.ts";
 import { mimeOfContent } from "./graph.ts";
 import { split } from "./graph.ts";
 import { log } from "../core/log.ts";
-import { logError } from "../core/log.ts";
-import { paginaResolutor } from "./public.ts";
+import { logFailure } from "../core/log.ts";
+import { resolverPage } from "./public.ts";
 import { contextDelProfile } from "../clients/profile.ts";
 import { bloquePrecaucion } from "../payments/risk.ts";
 import type { CtxRama } from "../agent/router.ts";
@@ -68,7 +68,7 @@ import type { MedioDispatch } from "../core/schemas.ts";
 import type { NoticeOptions } from "../core/schemas.ts";
 import type { WaRequest } from "../core/schemas.ts";
 import type { TemplateDef } from "../core/schemas.ts";
-import { ROOT_NOTICE, bloqueTurn, contradiceAccount, createStorageCotizaciones, accountCoincide, saysElTotal, extraerCotizacion, parsearQuantities, promptQuantities, raizOf, summaryTurn, turnEnRaiz, validarQuantities } from "../agent/roots.ts";
+import { ROOT_NOTICE, bloqueTurn, contradiceAccount, createStorageCotizaciones, accountCoincide, saysCount, extraerCotizacion, parsearQuantities, promptQuantities, raizOf, summaryTurn, turnEnRaiz, validateQuantities } from "../agent/roots.ts";
 import type { QuantityRead, Turn } from "../agent/roots.ts";
 import type { AppDef } from "../core/schemas.ts";
 
@@ -81,7 +81,7 @@ export const VERSION = "1.1.0";
  * POR QUÉ FIJO: si no se pudo entender el audio, no hay nada que traducir ni que interpretar: un texto corto
  * y amable. La app lo puede cambiar con `jconfig.sttSinTexto`.
  */
-export const TEXT_SIN_AUDIO = "No pude entender el audio. ¿Me lo escribes por texto, por favor?";
+export const TEXT_WITHOUT_AUDIO = "No pude entender el audio. ¿Me lo escribes por texto, por favor?";
 
 /** ¿Es una nota de voz (o un audio)? (Meta manda `type: "audio"` con `voice: true` en las notas de voz). */
 export const esAudio = (tipo: string): boolean => {
@@ -135,11 +135,11 @@ async function readQuantities(
 ): Promise<QuantityRead[]> {
   try {
     const crudo = await bot(profile, promptQuantities(message, productos), modelo, { cwd: raiz });
-    const reads = validarQuantities(parsearQuantities(crudo), message);
+    const reads = validateQuantities(parsearQuantities(crudo), message);
     log("cantidades_leidas", { n: reads.length, leidas: reads });
     return reads;
   } catch (err) {
-    logError("cantidades_error", err);
+    logFailure("cantidades_error", err);
     return [];
   }
 }
@@ -184,7 +184,7 @@ export function createGateway(deps: Dependencias): Gateway {
    * si de verdad no está en ese idioma, se traduce. La traducción no toca los datos: los nombres de los productos,
    * los importes y las referencias se quedan.
    */
-  const enLanguageDelCliente = async (text: string, language: string, detector: DetectorLanguage): Promise<string> => {
+  const inClientLanguage = async (text: string, language: string, detector: DetectorLanguage): Promise<string> => {
     try {
       const current = await detector(text);
       if (!current || current === language) return text;
@@ -198,7 +198,7 @@ export function createGateway(deps: Dependencias): Gateway {
       ].join("\n"), deps.registro.charla.pila || undefined, {});
       return r.trim() || text;
     } catch (e) {
-      logError("idioma_respuesta_error", e);
+      logFailure("idioma_respuesta_error", e);
       return text;
     }
   };
@@ -237,7 +237,7 @@ export function createGateway(deps: Dependencias): Gateway {
     try {
       enrutado = await enrutador.enrutar(ctx);
     } catch (err) {
-      logError("enrutador_error", err, { app: app?.slug });
+      logFailure("enrutador_error", err, { app: app?.slug });
     }
 
     let text = "";
@@ -264,7 +264,7 @@ export function createGateway(deps: Dependencias): Gateway {
           telefono: e.contacto.waid,
           iapp: app?.slug ?? null,
           preferencias: { riesgo: { app: app?.slug ?? null, intentos: riesgo.intentos, fh: riesgo.fhult } },
-        }).catch((err) => logError("perfil_riesgo", err));
+        }).catch((err) => logFailure("perfil_riesgo", err));
       }
     }
     if (enrutado?.bloqueado || enrutado?.respuesta) {
@@ -289,10 +289,10 @@ export function createGateway(deps: Dependencias): Gateway {
       for (let n = 1; n <= 2 && !text; n++) {
         try {
           const crudo = (await bot(profile, prompt, deps.registro.charla.pila || undefined, { alRazonar: alReason })).trim();
-          text = conDataLiterales(crudo, done);
+          text = withLiteralData(crudo, done);
         } catch (err) {
           failure = err instanceof Error ? err.message : String(err);
-          logError("bot_error", err, { app: app?.slug, perfil: profile, intento: n, rama: enrutado.rama });
+          logFailure("bot_error", err, { app: app?.slug, perfil: profile, intento: n, rama: enrutado.rama });
           if (n < 2) await espera(2000);
         }
       }
@@ -317,8 +317,8 @@ export function createGateway(deps: Dependencias): Gateway {
               turnRaiz.necesita_cantidades,
             );
             if (reads.length) {
-              const conQuantities = await turnEnRaiz(raiz, lastUser, cotizaciones.leer(conv.id), reads);
-              if (conQuantities) turnRaiz = conQuantities;
+              const withQuantities = await turnEnRaiz(raiz, lastUser, cotizaciones.leer(conv.id), reads);
+              if (withQuantities) turnRaiz = withQuantities;
             }
           }
           if (turnRaiz && turnRaiz.accion !== "ninguna") {
@@ -326,7 +326,7 @@ export function createGateway(deps: Dependencias): Gateway {
             log("cotizacion_guardada", { app: app?.slug, iconversacion: conv.id, accion: turnRaiz.accion, lista: turnRaiz.estado.lista, total: turnRaiz.cotizacion.total });
           }
         } catch (err) {
-          logError("raiz_turno_error", err, { app: app?.slug });
+          logFailure("raiz_turno_error", err, { app: app?.slug });
         }
       }
       const promptBase = assemblePrompt(app?.contrato ?? "", turns, esDueno, {
@@ -341,12 +341,12 @@ export function createGateway(deps: Dependencias): Gateway {
 
 ${bloqueTurn(turnRaiz)}` : "";
       const precaucion = bloquePrecaucion(riesgo);
-      const conRaiz = raiz ? `${ROOT_NOTICE}${data}
+      const withRoot = raiz ? `${ROOT_NOTICE}${data}
 
 ${promptBase}` : promptBase;
       const prompt = precaucion ? `${precaucion}
 
-${conRaiz}` : conRaiz;
+${withRoot}` : withRoot;
       const t0 = Date.now();
       let leak = false;
       let brandModelo: string | null = null;
@@ -375,7 +375,7 @@ ${conRaiz}` : conRaiz;
           text = brand.texto;
         } catch (err) {
           failure = err instanceof Error ? err.message : String(err);
-          logError("bot_error", err, { app: app?.slug, perfil: profile, intento: n });
+          logFailure("bot_error", err, { app: app?.slug, perfil: profile, intento: n });
           if (n < 2) await espera(2000);
         }
       }
@@ -392,12 +392,12 @@ ${conRaiz}` : conRaiz;
       if (text && turnRaiz && ["nueva", "agregar", "quitar", "elegir"].includes(turnRaiz.accion) && turnRaiz.cotizacion.lineas.length) {
         const c = turnRaiz.cotizacion;
         const brandDistinta = !accountCoincide(brandModelo, turnRaiz.estado.lista);
-        const totalDistinto = !saysElTotal(text, c.total);
+        const differentCount = !saysCount(text, c.total);
         const amountDistinto = contradiceAccount(text, c);
-        if (brandDistinta || totalDistinto || amountDistinto) {
+        if (brandDistinta || differentCount || amountDistinto) {
           log("cotizacion_corregida", {
             app: app?.slug, iconversacion: conv.id, total: c.total_texto,
-            marca: brandDistinta, sinTotal: totalDistinto, montoDistinto: amountDistinto,
+            marca: brandDistinta, sinTotal: differentCount, montoDistinto: amountDistinto,
           });
           text = summaryTurn(turnRaiz);
         }
@@ -405,7 +405,7 @@ ${conRaiz}` : conRaiz;
       // EL IDIOMA DE LA RESPUESTA: el modelo contesta en el idioma del cliente (se lo dice el prompt), pero a veces
       // se va al idioma del contrato (el español). Se comprueba y, si no está en el idioma del cliente, se traduce.
       if (text && enrutado?.idioma && deps.idioma) {
-        const enLanguage = await enLanguageDelCliente(text, enrutado.idioma, deps.idioma);
+        const enLanguage = await inClientLanguage(text, enrutado.idioma, deps.idioma);
         if (enLanguage !== text) {
           log("idioma_corregido", { app: app?.slug, perfil: profile, idioma: enrutado.idioma });
           text = enLanguage;
@@ -423,7 +423,7 @@ ${conRaiz}` : conRaiz;
     const rationaleFinal = rationale as { razonamiento: string; modelo: string | null } | null;
     if (rationaleFinal) {
       await sendAConversacion(conv, e.contacto.waid, messageReasoning(rationaleFinal.razonamiento, rationaleFinal.modelo), null, null, { registrarFallo: false })
-        .catch((err) => logError("razonamiento_envio_error", err, { iconversacion: conv.id }));
+        .catch((err) => logFailure("razonamiento_envio_error", err, { iconversacion: conv.id }));
     }
     const enviado = await sendAConversacion(conv, e.contacto.waid, text, e.mensaje.wamid, (app?.jconfig?.["plantillaFueraVentana"] as TemplateDef | null | undefined) ?? null);
     // Y luego los medios (el QR del cobro). Si el texto no salió (fuera de la ventana), tampoco el QR:
@@ -433,14 +433,14 @@ ${conRaiz}` : conRaiz;
       try {
         await sendMedio(conv, e.contacto.waid, medio);
       } catch (err) {
-        logError("medio_error", err, { iconversacion: conv.id, tipo: medio.tipo });
+        logFailure("medio_error", err, { iconversacion: conv.id, tipo: medio.tipo });
       }
     }
     // EL PERFIL EMBEBIDO SE ALIMENTA con lo que pidió la persona (un intento bloqueado no: no es un gusto). El vector
     // es multilingüe: lo que prefiere sale del significado de sus mensajes, en cualquier idioma, sin listas de frases.
     if (!enrutado?.bloqueado && lastUser.trim()) {
       await deps.perfil?.alimentar({ telefono: e.contacto.waid, iapp: app?.slug ?? null, textos: [lastUser] })
-        .catch((err) => logError("perfil_alimentar_error", err, { iconversacion: conv.id }));
+        .catch((err) => logFailure("perfil_alimentar_error", err, { iconversacion: conv.id }));
     }
   };
 
@@ -464,18 +464,18 @@ ${conRaiz}` : conRaiz;
     }
     const descarga = await deps.descargarMedio(conv.iphone, mediaId);
     if (!descarga.ok || !descarga.bytes?.length) {
-      logError("stt_descarga_error", descarga.error ?? "no se pudo descargar el audio", data);
+      logFailure("stt_descarga_error", descarga.error ?? "no se pudo descargar el audio", data);
       await pedirPorText(e, app);
       return;
     }
     const r = await deps.stt(descarga.bytes, { tipo: descarga.mime ?? "audio/ogg" });
     if (!r.ok || !r.texto.trim()) {
-      logError("stt_error", r.error ?? "la transcripción vino vacía", { ...data, intentos: r.intentos });
+      logFailure("stt_error", r.error ?? "la transcripción vino vacía", { ...data, intentos: r.intentos });
       await pedirPorText(e, app);
       return;
     }
     // LA TRANSCRIPCIÓN EN EL HISTORIAL: el mensaje de voz queda con su texto (lo ve el modelo y lo guarda el chat).
-    await ingest(() => wa.anotarTranscripcion(e.mensaje.id, r.texto)).catch((err) => logError("stt_historial_error", err, data));
+    await ingest(() => wa.anotarTranscripcion(e.mensaje.id, r.texto)).catch((err) => logFailure("stt_historial_error", err, data));
     log("stt_texto", { ...data, chars: r.texto.length, modelo: r.modelo, intentos: r.intentos });
     // Y ahora, la respuesta de verdad: el modelo contesta con lo que oyó.
     await answer(e, app, generic);
@@ -488,7 +488,7 @@ ${conRaiz}` : conRaiz;
    */
   const pedirPorText = async (e: WaIncoming, app: WaApp | null): Promise<void> => {
     const conv = e.conversacion;
-    const text = String((app?.jconfig?.["sttSinTexto"] as string | undefined | null) ?? "").trim() || TEXT_SIN_AUDIO;
+    const text = String((app?.jconfig?.["sttSinTexto"] as string | undefined | null) ?? "").trim() || TEXT_WITHOUT_AUDIO;
     const r = await sendAConversacion(
       conv,
       e.contacto.waid,
@@ -496,7 +496,7 @@ ${conRaiz}` : conRaiz;
       e.mensaje.wamid,
       (app?.jconfig?.["plantillaFueraVentana"] as TemplateDef | null | undefined) ?? null,
     );
-    if (!r.ok) logError("stt_pedido_texto_no_salio", r.error ?? "no se pudo enviar", { iconversacion: conv.id });
+    if (!r.ok) logFailure("stt_pedido_texto_no_salio", r.error ?? "no se pudo enviar", { iconversacion: conv.id });
   };
 
   /** Manda un cuerpo ya armado a Meta y guarda el saliente; nunca lanza por Meta. */
@@ -505,15 +505,15 @@ ${conRaiz}` : conRaiz;
     body: Record<string, unknown>,
     text: string,
     tipo: string,
-    para: string,
+    target: string,
   ): Promise<{ ok: boolean; wamid: string | null; error: string | null }> => {
     const dispatch = await send(conv.iphone, body);
     const saved = await ingest(() => wa.guardarSaliente({ iconversacion: conv.id, texto: text, tipo, wamid: dispatch.wamid, estado: dispatch.ok ? "enviado" : "fallido", error: dispatch.error, payload: { intentos: dispatch.intentos, codigo: dispatch.codigo } }));
     // EL REGISTRO CENTRAL: el mismo mensaje, en la base de SU app (con el esquema del bus). Apagado por
     // defecto (WA_BUS_REGISTRO=0): con el flag apagado, aquí no pasa nada y el bot se comporta igual que antes.
-    await registrarCentralOutgoing(conv, para, saved, dispatch);
+    await registrarCentralOutgoing(conv, target, saved, dispatch);
     if (!dispatch.ok) {
-      logError("envio_error", dispatch.error, { iconversacion: conv.id, iphone: conv.iphone, codigo: dispatch.codigo, intentos: dispatch.intentos });
+      logFailure("envio_error", dispatch.error, { iconversacion: conv.id, iphone: conv.iphone, codigo: dispatch.codigo, intentos: dispatch.intentos });
       return { ok: false, wamid: null, error: dispatch.error };
     }
     log("envio", { iconversacion: conv.id, iphone: conv.iphone, wamid: dispatch.wamid, intentos: dispatch.intentos, tipo });
@@ -529,18 +529,18 @@ ${conRaiz}` : conRaiz;
    */
   const registrarCentralOutgoing = async (
     conv: WaConversation,
-    para: string,
+    target: string,
     message: WaMessage,
     dispatch: { ok: boolean; wamid: string | null; error: string | null },
   ): Promise<void> => {
     const central = deps.central;
     if (!central?.activo) return;
     try {
-      const appid = appidCentral(conv.app, para, { appGenerica: cfg.appGenerica, roots: cfg.roots });
+      const appid = appidCentral(conv.app, target, { appGenerica: cfg.appGenerica, roots: cfg.roots });
       const ref = message.wamid ? `wamid:${message.wamid}` : `msg:${message.id}`;
       await central.registrar({
         appid,
-        destino: para,
+        destino: target,
         direccion: "out",
         texto: message.texto ?? "",
         tipo: message.tipo ?? "text",
@@ -551,7 +551,7 @@ ${conRaiz}` : conRaiz;
         ref,
       });
     } catch (e) {
-      logError("registro_central_saliente", e, { iconversacion: conv.id, appid: conv.app });
+      logFailure("registro_central_saliente", e, { iconversacion: conv.id, appid: conv.app });
     }
   };
 
@@ -579,7 +579,7 @@ ${conRaiz}` : conRaiz;
         ref: `wamid:${e.mensaje.id}`,
       });
     } catch (err) {
-      logError("registro_central_entrante", err, { iconversacion: e.conversacion.id });
+      logFailure("registro_central_entrante", err, { iconversacion: e.conversacion.id });
     }
   };
 
@@ -589,7 +589,7 @@ ${conRaiz}` : conRaiz;
    * POR QUÉ: WhatsApp no acepta el archivo dentro del mensaje. Si el medio no se puede mandar, el
    * bot NO se cae: ya mandó el texto con el link y el cliente puede pagar igual.
    */
-  const sendMedio = async (conv: WaConversation, para: string, medio: MedioDispatch): Promise<boolean> => {
+  const sendMedio = async (conv: WaConversation, target: string, medio: MedioDispatch): Promise<boolean> => {
     const subidor = deps.subirMedio;
     if (!subidor) {
       log("medio_sin_subidor", { iconversacion: conv.id, tipo: medio.tipo });
@@ -603,11 +603,11 @@ ${conRaiz}` : conRaiz;
     const mime = medio.mime || mimeOfContent(medio.contenido);
     const subida = await subidor(conv.iphone, bytes, mime);
     if (!subida.ok || !subida.id) {
-      logError("medio_subida_error", subida.error, { iconversacion: conv.id, tipo: medio.tipo });
+      logFailure("medio_subida_error", subida.error, { iconversacion: conv.id, tipo: medio.tipo });
       return false;
     }
-    const body = bodyMedio(para, medio.tipo, subida.id, medio.pie ?? null, medio.nombre ?? null);
-    const r = await sendBody(conv, body, medio.pie ?? "", medio.tipo, para);
+    const body = bodyMedio(target, medio.tipo, subida.id, medio.pie ?? null, medio.nombre ?? null);
+    const r = await sendBody(conv, body, medio.pie ?? "", medio.tipo, target);
     return r.ok;
   };
 
@@ -620,7 +620,7 @@ ${conRaiz}` : conRaiz;
    */
   const sendAConversacion = async (
     conv: WaConversation,
-    para: string,
+    target: string,
     text: string,
     answerA: string | null,
     template: TemplateDef | null,
@@ -642,11 +642,11 @@ ${conRaiz}` : conRaiz;
       return { ok: false, wamids: [], error: "plantillas desactivadas", plantilla: false };
     }
     const bodies = abierta
-      ? split(text).map((t, i) => ({ texto: t, cuerpo: bodyText(para, t, i === 0 ? answerA : null) }))
-      : [{ texto: `[plantilla ${template!.nombre}]`, cuerpo: bodyTemplate(para, template!.nombre, template!.idioma, template!.parametros ?? []) }];
+      ? split(text).map((t, i) => ({ texto: t, cuerpo: bodyText(target, t, i === 0 ? answerA : null) }))
+      : [{ texto: `[plantilla ${template!.nombre}]`, cuerpo: bodyTemplate(target, template!.nombre, template!.idioma, template!.parametros ?? []) }];
     const wamids: (string | null)[] = [];
     for (const c of bodies) {
-      const r = await sendBody(conv, c.cuerpo, c.texto, abierta ? "text" : "template", para);
+      const r = await sendBody(conv, c.cuerpo, c.texto, abierta ? "text" : "template", target);
       wamids.push(r.wamid);
       if (!r.ok) return { ok: false, wamids, error: r.error, plantilla: !abierta };
     }
@@ -665,7 +665,7 @@ ${conRaiz}` : conRaiz;
     const svc = deps.asignacion;
     if (!svc) return { app: e.app, generica: false, asignada: e.app?.slug ?? null, motivo: null };
     const r = await svc.resolver(e.conversacion.iphone).catch((err) => {
-      logError("asignacion_error", err, { iphone: e.conversacion.iphone });
+      logFailure("asignacion_error", err, { iphone: e.conversacion.iphone });
       return null;
     });
     if (!r) return { app: e.app, generica: false, asignada: e.app?.slug ?? null, motivo: null };
@@ -771,7 +771,7 @@ ${conRaiz}` : conRaiz;
    * FUERA DE LA VENTANA DE 24 h: si la app tiene `plantilla_fuera_ventana`, sale la plantilla; si no la
    * tiene, el aviso NO se manda (queda en cola en el seguimiento, no se pierde).
    */
-  const avisar = async (para: string, iapp: string, text: string, options?: NoticeOptions): Promise<boolean> => {
+  const avisar = async (target: string, iapp: string, text: string, options?: NoticeOptions): Promise<boolean> => {
     const app = appOfIapp(iapp);
     if (!app) {
       log("aviso_sin_app", { iapp });
@@ -783,7 +783,7 @@ ${conRaiz}` : conRaiz;
       log("aviso_sin_numero", { iapp, app: app.slug });
       return false;
     }
-    const conv = await conversacionOf(destinatario(para) ?? para, iphone);
+    const conv = await conversacionOf(destinatario(target) ?? target, iphone);
     // La plantilla de la app: si el aviso trae sus propios parámetros (la referencia del cobro), se usan
     // SOLO si la plantilla los declara (si no, Meta rechaza el envío: 132005).
     const declared = app.plantillaFueraVentana;
@@ -791,12 +791,12 @@ ${conRaiz}` : conRaiz;
     const template = declared
       ? { ...declared, ...(dinamicos.length && declared.parametros?.length ? { parametros: dinamicos } : {}) }
       : null;
-    const r = await sendAConversacion(conv, para, text, null, template, { registrarFallo: false });
+    const r = await sendAConversacion(conv, target, text, null, template, { registrarFallo: false });
     if (!r.ok) return false;
     // El documento (el PDF del comprobante) solo sale con la ventana abierta: fuera de ella va la plantilla
     // (Meta no admite archivos fuera de las 24 h).
     if (options?.documento && !r.plantilla) {
-      await sendMedio(conv, para, {
+      await sendMedio(conv, target, {
         tipo: "document",
         contenido: options.documento.contenido,
         mime: options.documento.mime ?? "application/pdf",
@@ -810,12 +810,12 @@ ${conRaiz}` : conRaiz;
   const admin = (req: Request): boolean => iguales(cfg.adminToken, req.headers.get("x-admin-token") ?? "");
 
   /** La conversación (o el contacto) de un teléfono: la que se usa para mandar sueltas. */
-  const conversacionOf = async (para: string, iphone: string): Promise<WaConversation> => {
+  const conversacionOf = async (target: string, iphone: string): Promise<WaConversation> => {
     return await ingest(async () => {
       const c = wa.controllers["contactos"]!;
-      const [previo] = (await c.query({ where: { waid: para }, pageSize: 1 } as never)).map((p: any) => p.toJSON());
+      const [previo] = (await c.query({ where: { waid: target }, pageSize: 1 } as never)).map((p: any) => p.toJSON());
       const id = previo?.id ?? `${Date.now().toString(36).padStart(9, "0")}${crypto.randomUUID().slice(0, 8)}`;
-      if (!previo) await c.post(c.pojo({ id, waid: para, nombre: null, fhcre: new Date().toISOString(), fhult: null }));
+      if (!previo) await c.post(c.pojo({ id, waid: target, nombre: null, fhcre: new Date().toISOString(), fhult: null }));
       return await wa.abrirConversacion(id, iphone, false);
     });
   };
@@ -829,35 +829,35 @@ ${conRaiz}` : conRaiz;
    */
   const bodyOfPeticion = async (
     peticion: WaRequest,
-    para: string,
+    target: string,
     iphone: string,
   ): Promise<{ cuerpo: Record<string, unknown>; texto: string; tipo: string; error: string | null }> => {
     switch (peticion.tipo) {
       case "texto":
-        return { cuerpo: bodyText(para, peticion.texto, peticion.citar ?? null), texto: peticion.texto, tipo: "text", error: null };
+        return { cuerpo: bodyText(target, peticion.texto, peticion.citar ?? null), texto: peticion.texto, tipo: "text", error: null };
       case "botones":
-        return { cuerpo: bodyButtons(para, peticion.texto, peticion.botones ?? []), texto: peticion.texto, tipo: "interactive", error: null };
+        return { cuerpo: bodyButtons(target, peticion.texto, peticion.botones ?? []), texto: peticion.texto, tipo: "interactive", error: null };
       case "lista":
-        return { cuerpo: bodyList(para, peticion.texto, peticion.secciones ?? []), texto: peticion.texto, tipo: "interactive", error: null };
+        return { cuerpo: bodyList(target, peticion.texto, peticion.secciones ?? []), texto: peticion.texto, tipo: "interactive", error: null };
       case "enlace": {
         const button = peticion.botones?.[0];
         if (!button?.url) return { cuerpo: {}, texto: "", tipo: "interactive", error: "la peticion de enlace no trae url" };
-        return { cuerpo: bodyLink(para, button.url, peticion.texto), texto: peticion.texto, tipo: "interactive", error: null };
+        return { cuerpo: bodyLink(target, button.url, peticion.texto), texto: peticion.texto, tipo: "interactive", error: null };
       }
       case "ubicacion":
         return {
-          cuerpo: bodyUbicacion(para, Number(peticion.latitud), Number(peticion.longitud), peticion.nombre, peticion.direccion ?? null),
+          cuerpo: bodyUbicacion(target, Number(peticion.latitud), Number(peticion.longitud), peticion.nombre, peticion.direccion ?? null),
           texto: peticion.nombre,
           tipo: "location",
           error: null,
         };
       case "contacto":
-        return { cuerpo: bodyContact(para, peticion.nombre, peticion.telefonos ?? []), texto: peticion.nombre, tipo: "contacts", error: null };
+        return { cuerpo: bodyContact(target, peticion.nombre, peticion.telefonos ?? []), texto: peticion.nombre, tipo: "contacts", error: null };
       case "reaccion":
-        return { cuerpo: bodyReaccion(para, peticion.idMensaje, peticion.emoji), texto: `reaccion ${peticion.emoji}`, tipo: "reaction", error: null };
+        return { cuerpo: bodyReaccion(target, peticion.idMensaje, peticion.emoji), texto: `reaccion ${peticion.emoji}`, tipo: "reaction", error: null };
       case "plantilla":
         return {
-          cuerpo: bodyTemplate(para, peticion.nombre, peticion.idioma, peticion.parametros ?? []),
+          cuerpo: bodyTemplate(target, peticion.nombre, peticion.idioma, peticion.parametros ?? []),
           texto: `[plantilla ${peticion.nombre}]`,
           tipo: "template",
           error: null,
@@ -876,7 +876,7 @@ ${conRaiz}` : conRaiz;
         const mime = peticion.mime || mimeOfContent(peticion.contenido ?? "");
         const subida = await subidor(iphone, bytes, mime);
         if (!subida.ok || !subida.id) return { cuerpo: {}, texto: "", tipo, error: subida.error ?? "no se pudo subir el archivo a Meta" };
-        const body = bodyMedio(para, tipo, subida.id, peticion.pie ?? null, peticion.nombre ?? null);
+        const body = bodyMedio(target, tipo, subida.id, peticion.pie ?? null, peticion.nombre ?? null);
         if (peticion.citar) body["context"] = { message_id: peticion.citar };
         return { cuerpo: body, texto: peticion.pie ?? "", tipo, error: null };
       }
@@ -888,7 +888,7 @@ ${conRaiz}` : conRaiz;
   /** POST /enviar: un mensaje iniciado por el negocio (texto si hay ventana; si no, plantilla). */
   const sendAdmin = async (req: Request): Promise<Response> => {
     const b = await req.json().catch(() => ({})) as Record<string, any>;
-    const para = destinatario(b.para);
+    const target = destinatario(b.para);
     const numbers = await ingest(() => wa.numeros());
     // EL NÚMERO NO SE DEDUCE: o viene explícito (`phoneId`) o se dice la app. Antes, si no venía
     // ninguno, salía por el PRIMER NÚMERO de cualquier app: un mensaje de una empresa podía salir
@@ -904,12 +904,12 @@ ${conRaiz}` : conRaiz;
       return Response.json({ error: "ese phoneId no es el de la app indicada" }, { status: 400 });
     }
     const iphone = explicito || numberApp;
-    if (!para || !iphone) {
+    if (!target || !iphone) {
       return Response.json({ error: "faltan para y phoneId (o app con número vinculado): el número no se deduce" }, { status: 400 });
     }
     const peticion = (b.peticion ?? null) as WaRequest | null;
     if (!b.texto && !b.plantilla && !peticion) return Response.json({ error: "falta texto, plantilla o peticion" }, { status: 400 });
-    const conv = await conversacionOf(para, iphone);
+    const conv = await conversacionOf(target, iphone);
     const template = b.plantilla ? { nombre: String(b.plantilla.nombre ?? b.plantilla), idioma: String(b.plantilla.idioma ?? "es") } : null;
     const abierta = await ingest(() => wa.ventanaAbierta(conv.id));
     if (!abierta && !template && peticion?.tipo !== "plantilla") {
@@ -917,21 +917,21 @@ ${conRaiz}` : conRaiz;
     }
     // La petición multimedia (api-crm la usa para entregar archivos, botones, listas…).
     if (peticion) {
-      const armado = await bodyOfPeticion(peticion, para, iphone);
+      const armado = await bodyOfPeticion(peticion, target, iphone);
       if (armado.error) return Response.json({ error: armado.error }, { status: 400 });
-      const r = await sendBody(conv, armado.cuerpo, armado.texto, armado.tipo, para);
+      const r = await sendBody(conv, armado.cuerpo, armado.texto, armado.tipo, target);
       return Response.json({ iconversacion: conv.id, ok: r.ok, wamid: r.wamid, error: r.error }, { status: r.ok ? 200 : 502 });
     }
-    const r = await sendAConversacion(conv, para, String(b.texto ?? ""), null, template);
+    const r = await sendAConversacion(conv, target, String(b.texto ?? ""), null, template);
     return Response.json({ iconversacion: conv.id, ...r }, { status: r.ok ? 200 : 502 });
   };
 
   /** POST /otp: el CRM pide un código de un solo uso; este bot lo manda por WhatsApp. */
   const mandarOtp = async (req: Request): Promise<Response> => {
     const b = await req.json().catch(() => ({})) as Record<string, any>;
-    const para = destinatario(b.para);
+    const target = destinatario(b.para);
     const proposito = String(b.proposito ?? "crm");
-    if (!para) return Response.json({ error: "falta para" }, { status: 400 });
+    if (!target) return Response.json({ error: "falta para" }, { status: 400 });
     const numbers = await numbersOfApp();
     // EL NÚMERO NO SE DEDUCE (igual que en /enviar): el código de una empresa no puede salir por el
     // número de otra. Si quien lo pide dice el phoneId, ese es; si el bot solo tiene un número, ese
@@ -940,15 +940,15 @@ ${conRaiz}` : conRaiz;
     if (!explicito && !numbers.length) return Response.json({ error: "no hay ningun numero vinculado" }, { status: 500 });
     const iphone = explicito || (numbers.length === 1 ? numbers[0]!.iphone : "");
     if (!iphone) return Response.json({ error: "hay varios numeros: manda el phoneId del que debe salir el codigo" }, { status: 400 });
-    const code = await otp.crear(para, proposito);
-    const conv = await conversacionOf(para, iphone);
+    const code = await otp.crear(target, proposito);
+    const conv = await conversacionOf(target, iphone);
     const abierta = await ingest(() => wa.ventanaAbierta(conv.id));
     if (!abierta) {
       // Sin ventana de 24 h no se manda nada: ni mensaje ni plantilla (la plantilla cuesta).
       return Response.json({ error: "no hay ventana de 24 horas con el bot" }, { status: 409 });
     }
     const text = `Tu codigo es ${code.codigo}. Caduca en ${code.expira_en}.`;
-    const r = await sendAConversacion(conv, para, text, null, null);
+    const r = await sendAConversacion(conv, target, text, null, null);
     if (!r.ok) return Response.json({ error: r.error ?? "no se pudo enviar" }, { status: 502 });
     return Response.json({ ok: true, expira_en: code.expira_en });
   };
@@ -956,11 +956,11 @@ ${conRaiz}` : conRaiz;
   /** POST /otp/verificar: el CRM valida el código contra este bot. */
   const verifyOtp = async (req: Request): Promise<Response> => {
     const b = await req.json().catch(() => ({})) as Record<string, any>;
-    const para = destinatario(b.para);
+    const target = destinatario(b.para);
     const code = String(b.codigo ?? "").trim();
     const proposito = String(b.proposito ?? "crm");
-    if (!para || !code) return Response.json({ error: "faltan para/codigo" }, { status: 400 });
-    const r = await otp.verificar(para, code, proposito);
+    if (!target || !code) return Response.json({ error: "faltan para/codigo" }, { status: 400 });
+    const r = await otp.verificar(target, code, proposito);
     if (!r.ok) return Response.json({ ok: false, motivo: r.motivo }, { status: 200 });
     return Response.json({ ok: true });
   };
@@ -993,7 +993,7 @@ ${conRaiz}` : conRaiz;
         log("webhook", { entrantes: r.entrantes, nuevos: r.nuevos.length, estados: r.estados, eventos: r.eventos, bsuid });
         for (const e of r.nuevos) await programar(e);
       } catch (e) {
-        logError("webhook_ingesta", e);
+        logFailure("webhook_ingesta", e);
         return new Response("Error guardando", { status: 500 });
       }
       return new Response("EVENT_RECEIVED", { status: 200 });
@@ -1088,12 +1088,12 @@ ${conRaiz}` : conRaiz;
     }
     if (url.pathname === "/salud") {
       const numbers = await ingest(() => wa.numeros());
-      const conApp = numbers.filter((n) => !!n.app);
-      return Response.json({ ok: true, version: VERSION, apps: deps.apps.map((a) => a.slug), numeros: conApp.length, numeros_totales: numbers.length, cola: queue.estado(), firma: !!cfg.appSecret, verify: !!cfg.verifyToken, crm: cfg.crmApi ? "configurada" : "sin api (cola local de errores)", plantillas: cfg.plantillas });
+      const withApp = numbers.filter((n) => !!n.app);
+      return Response.json({ ok: true, version: VERSION, apps: deps.apps.map((a) => a.slug), numeros: withApp.length, numeros_totales: numbers.length, cola: queue.estado(), firma: !!cfg.appSecret, verify: !!cfg.verifyToken, crm: cfg.crmApi ? "configurada" : "sin api (cola local de errores)", plantillas: cfg.plantillas });
     }
     // EL RESOLUTOR DE ENLACES CORTOS: la página que lee el fragmento `#u-…` y redirige al destino.
     if (req.method === "GET" && url.pathname === "/") {
-      const html = await paginaResolutor(cfg.cdnCarpeta);
+      const html = await resolverPage(cfg.cdnCarpeta);
       return new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
     }
     // EL ENLACE CORTO: `/url/{codigo}` redirige al destino (o dice por qué no); con `?json=1`, el destino en JSON.
@@ -1165,7 +1165,7 @@ export function messageReasoning(reasoning: string, modelo: string | null, max =
  * LOS DATOS LITERALES: los enlaces, las referencias (#123) y los códigos del borrador del sistema tienen que estar
  * en lo que redactó el agente. Los que falten se añaden al final (un enlace de pago nunca se pierde).
  */
-export function conDataLiterales(redactado: string, done: string): string {
+export function withLiteralData(redactado: string, done: string): string {
   const text = String(redactado ?? "").trim();
   if (!text) return "";
   const data = [...new Set(String(done ?? "").match(/https?:\/\/\S+|#\d+/g) ?? [])].map((d) => d.replace(/[).,;]+$/, ""));

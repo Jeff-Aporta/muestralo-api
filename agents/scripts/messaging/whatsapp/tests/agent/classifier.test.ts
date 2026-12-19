@@ -10,15 +10,15 @@
 import { assert } from "@std/assert";
 import { assertEquals } from "@std/assert";
 import { createClassifierLocal } from "../../src/agent/classifier.ts";
-import { createStorageClientes } from "../../src/clients/clients.ts";
+import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createQueueErrors } from "../../src/core/errors.ts";
 import { createEnrutador } from "../../src/agent/router.ts";
-import { createRegistroAttempts } from "../../src/core/attempts.ts";
+import { createAttemptsRegistry } from "../../src/core/attempts.ts";
 import { createStorageOtp } from "../../src/clients/otp.ts";
 import { createPending } from "../../src/core/pending.ts";
-import { readRegistro } from "../../src/gateway/branches.ts";
+import { readRegistry } from "../../src/gateway/branches.ts";
 import { createTracking } from "../../src/payments/tracking.ts";
-import { clienteCrmFalse } from "../gateway/_helpers.ts";
+import { crmClientFalse } from "../gateway/_helpers.ts";
 import { configOfTest } from "../gateway/_helpers.ts";
 import { launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
@@ -27,7 +27,7 @@ import type { CtxRama } from "../../src/agent/router.ts";
  * Un registro mínimo: la única rama NO tiene patrones, así que la única forma de llegar a ella es
  * el clasificador (ni las reglas ni las marcas).
  */
-const REGISTRO_MINIMO = [
+const MINIMAL_REGISTRY = [
   "charla:",
   "  modelo: nemo",
   "  perfil: dsh-whatsapp-publico",
@@ -67,9 +67,9 @@ const fetchQueSeCuelga: typeof fetch = (_url, init) =>
 async function montar(fetchFalse: typeof fetch, timeoutMs = 200) {
   const dir = await Deno.makeTempDir();
   const cfg = configOfTest(dir);
-  const registry = readRegistro(REGISTRO_MINIMO);
+  const registry = readRegistry(MINIMAL_REGISTRY);
   const launcher = launcherFalse();
-  const crm = clienteCrmFalse();
+  const crm = crmClientFalse();
   const enrutador = createEnrutador({
     cfg,
     registro: registry,
@@ -79,9 +79,9 @@ async function montar(fetchFalse: typeof fetch, timeoutMs = 200) {
     errores: createQueueErrors(cfg.archivoErrores),
     otp: createStorageOtp(cfg.archivoOtp),
     pendientes: createPending(cfg.archivoPendientes),
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
-    intentos: createRegistroAttempts(cfg.archivoIntentos),
+    intentos: createAttemptsRegistry(cfg.archivoIntentos),
     seguimiento: createTracking(cfg.archivoSeguimiento),
     idioma: null,   // en estas pruebas no se mide el idioma (no se gasta un turno de modelo)
   });
@@ -98,9 +98,9 @@ async function montar(fetchFalse: typeof fetch, timeoutMs = 200) {
 }
 
 Deno.test("clasificador local: pregunta al servicio con la tarea, el texto y las etiquetas", async () => {
-  const pedidos: { url: string; metodo: string; cuerpo: unknown }[] = [];
+  const orders: { url: string; metodo: string; cuerpo: unknown }[] = [];
   const pedir: typeof fetch = async (url, init) => {
-    pedidos.push({ url: String(url), metodo: init?.method ?? "", cuerpo: JSON.parse(String(init?.body ?? "{}")) });
+    orders.push({ url: String(url), metodo: init?.method ?? "", cuerpo: JSON.parse(String(init?.body ?? "{}")) });
     return new Response(
       JSON.stringify({
         etiqueta: "pago",
@@ -120,10 +120,10 @@ Deno.test("clasificador local: pregunta al servicio con la tarea, el texto y las
   assertEquals(r.confianza, 0.71);
   assertEquals(r.seguro, true);
   assertEquals(r.umbral, 0.45);
-  assertEquals(pedidos.length, 1);
-  assertEquals(pedidos[0]?.url, "http://127.0.0.1:8087/clasificar");
-  assertEquals(pedidos[0]?.metodo, "POST");
-  assertEquals(pedidos[0]?.cuerpo, { tarea: "enrutador", texto: "quiero pagar", etiquetas: ["pago", "charla"] });
+  assertEquals(orders.length, 1);
+  assertEquals(orders[0]?.url, "http://127.0.0.1:8087/clasificar");
+  assertEquals(orders[0]?.metodo, "POST");
+  assertEquals(orders[0]?.cuerpo, { tarea: "enrutador", texto: "quiero pagar", etiquetas: ["pago", "charla"] });
 });
 
 Deno.test("clasificador local: si el servicio falla, devuelve null y NO lanza", async () => {

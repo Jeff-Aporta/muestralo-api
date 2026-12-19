@@ -10,14 +10,14 @@
  * sale la plantilla; si no la tiene, el aviso QUEDA EN COLA (no se pierde: se reintenta).
  */
 import type { ClienteCrm } from "./crm-api.ts";
-import { ErrorCrm } from "./crm-api.ts";
+import { CrmFailure } from "./crm-api.ts";
 import type { ComprobanteCrm } from "./crm-api.ts";
 import type { StatePaymentCrm } from "./crm-api.ts";
 import type { NoticeOptions } from "../core/schemas.ts";
 import { writeJson } from "../core/json-file.ts";
 import { readJson } from "../core/json-file.ts";
 import { log } from "../core/log.ts";
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 import { weights } from "../gateway/formats.ts";
 import { esPaymentFinal, mismoPayment, normalizaState } from "./payment-states.ts";
 
@@ -106,7 +106,7 @@ const comprobanteOf = async (crm: ClienteCrm, t: Seguido): Promise<ComprobanteCr
   try {
     return await crm.comprobantePago({ iapp: t.iapp, referencia: t.referencia });
   } catch (e) {
-    logError("cobro_comprobante", e, { referencia: t.referencia });
+    logFailure("cobro_comprobante", e, { referencia: t.referencia });
     return null;
   }
 };
@@ -152,7 +152,7 @@ const reviewCharge = async (
     payment = await crm.estadoPagoReal({ iapp: t.iapp, referencia: t.referencia });
   } catch (e) {
     // Si la API dice que ese cobro no existe, no hay nada que seguir (se anuló en el CRM).
-    if (e instanceof ErrorCrm && e.status === 404) {
+    if (e instanceof CrmFailure && e.status === 404) {
       await tracking.cerrar(t.referencia);
       return null;
     }
@@ -160,11 +160,11 @@ const reviewCharge = async (
   }
   const state = String(payment.estado ?? "").trim().toUpperCase();
   if (!state) return null;
-  const anterior = String(t.estado ?? "").trim().toUpperCase();
+  const previous = String(t.estado ?? "").trim().toUpperCase();
   // EL ESTADO SE COMPARA NORMALIZADO: «aprobado» (el del plugin DER) y «APPROVED» (el de la pasarela)
   // son el MISMO estado. Sin esto, el bot cree que el pago cambió y avisa OTRA VEZ de un pago ya
   // avisado (o, al revés, nunca avisa del que sí cambió).
-  const cambio = !mismoPayment(state, anterior);
+  const cambio = !mismoPayment(state, previous);
 
   // Si la API YA AVISÓ al pagador de este estado (el fan-out por cobro del CRM), el bot NO repite el
   // aviso: un solo mensaje para el cliente. El API avisa con `notificado`/`whatsapp_enviado`.
@@ -240,7 +240,7 @@ export async function reviewTracking(
       if (esFinal(p.estado)) await tracking.cerrar(t.referencia);
       else await tracking.actualizar(t.referencia, p.estado, payment);
     } catch (e) {
-      logError("tiquete_revision", e, { referencia: t.referencia });
+      logFailure("tiquete_revision", e, { referencia: t.referencia });
     }
   }
   return avisos;

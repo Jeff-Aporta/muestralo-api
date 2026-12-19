@@ -9,7 +9,7 @@ import { assert, assertEquals } from "@std/assert";
 import { ChatDatabase, threadChatId, threadThreadId } from "../../src/chat/chat-db.ts";
 
 /** Abre una base temporal, la usa y la borra (con su carpeta). */
-async function conBaseTemporal(fn: (bd: ChatDatabase) => Promise<void>): Promise<void> {
+async function withTempBase(fn: (bd: ChatDatabase) => Promise<void>): Promise<void> {
   const dir = await Deno.makeTempDir({ prefix: "muestralo-tg-bd-" });
   try {
     const bd = new ChatDatabase(`${dir}/chat.sqlite`);
@@ -25,7 +25,7 @@ async function conBaseTemporal(fn: (bd: ChatDatabase) => Promise<void>): Promise
 }
 
 Deno.test("la base se crea, se publica un mensaje y se lee", async () => {
-  await conBaseTemporal(async (bd) => {
+  await withTempBase(async (bd) => {
     const input = await bd.guardarEntradaConCursor({
       cursor: 42,
       updateId: 7,
@@ -53,7 +53,7 @@ Deno.test("la base se crea, se publica un mensaje y se lee", async () => {
 });
 
 Deno.test("el mismo mensaje no se duplica", async () => {
-  await conBaseTemporal(async (bd) => {
+  await withTempBase(async (bd) => {
     const message = {
       cursor: 5,
       updateId: 9,
@@ -72,7 +72,7 @@ Deno.test("el mismo mensaje no se duplica", async () => {
 });
 
 Deno.test("el hilo se identifica por chat:tema (en privado, el hilo es 0)", async () => {
-  await conBaseTemporal(async (bd) => {
+  await withTempBase(async (bd) => {
     await bd.guardarMensajeSuelto({
       chatId: 12345,
       threadId: 0,

@@ -52,13 +52,13 @@ function fetchFalse(response: (url: string, headers: Headers, call: number) => R
 }
 
 /** La respuesta buena de Groq (la transcripción). */
-const CON_TEXT = (text: string): Response => Response.json({ text: text });
+const WITH_TEXT = (text: string): Response => Response.json({ text: text });
 
 /** La respuesta mala (cuota agotada). */
-const SIN_QUOTA = (): Response => Response.json({ error: { message: "rate limit" } }, { status: 429 });
+const WITHOUT_QUOTA = (): Response => Response.json({ error: { message: "rate limit" } }, { status: 429 });
 
 Deno.test("stt: el módulo compartido manda el audio a Groq con el modelo de Whisper y con una llave", async () => {
-  const f = fetchFalse(() => CON_TEXT("quiero dos pizzas margarita"));
+  const f = fetchFalse(() => WITH_TEXT("quiero dos pizzas margarita"));
   const stt = createTranscriptor(CFG, { llaves: { groq: ["gsk_una", "gsk_dos", "gsk_tres"] }, fetch: f.pedir });
   const r = await stt(AUDIO, { tipo: "audio/ogg; codecs=opus" });
   assertEquals([r.ok, r.texto], [true, "quiero dos pizzas margarita"]);
@@ -70,7 +70,7 @@ Deno.test("stt: el módulo compartido manda el audio a Groq con el modelo de Whi
 });
 
 Deno.test("stt: si una llave falla (sin cuota), prueba con la siguiente y sale con el texto", async () => {
-  const f = fetchFalse((_url, _h, n) => (n === 0 ? SIN_QUOTA() : CON_TEXT("hola")));
+  const f = fetchFalse((_url, _h, n) => (n === 0 ? WITHOUT_QUOTA() : WITH_TEXT("hola")));
   const stt = createTranscriptor(CFG, { llaves: { groq: ["gsk_falla1", "gsk_falla2"] }, fetch: f.pedir });
   const r = await stt(AUDIO, { tipo: "audio/ogg" });
   assertEquals([r.ok, r.texto], [true, "hola"]);
@@ -79,7 +79,7 @@ Deno.test("stt: si una llave falla (sin cuota), prueba con la siguiente y sale c
 });
 
 Deno.test("stt: rota las llaves (las llamadas van repartidas entre las 3)", async () => {
-  const f = fetchFalse(() => CON_TEXT("hola"));
+  const f = fetchFalse(() => WITH_TEXT("hola"));
   const stt = createTranscriptor(CFG, { llaves: { groq: ["gsk_rota1", "gsk_rota2", "gsk_rota3"] }, fetch: f.pedir });
   await stt(AUDIO, { tipo: "audio/ogg" });
   await stt(AUDIO, { tipo: "audio/ogg" });
@@ -91,7 +91,7 @@ Deno.test("stt: rota las llaves (las llamadas van repartidas entre las 3)", asyn
 });
 
 Deno.test("stt: sin llaves no hay transcripción (y el bot lo sabe: no se calla)", async () => {
-  const stt = createTranscriptor(CFG, { llaves: { groq: [] }, fetch: fetchFalse(() => CON_TEXT("x")).pedir });
+  const stt = createTranscriptor(CFG, { llaves: { groq: [] }, fetch: fetchFalse(() => WITH_TEXT("x")).pedir });
   const r = await stt(AUDIO, { tipo: "audio/ogg" });
   assertEquals(r.ok, false);
   assert(r.error, "dice por qué falló");
@@ -135,7 +135,7 @@ async function montarAudio(stt: ReturnType<typeof createTranscriptor>) {
   await wa.seed();
   const asignacion = createAssignment({ wa, apps: [], appGenerica: "chat-assistant" });
   const sent: { cuerpo: Record<string, unknown> }[] = [];
-  const pedidosBot: { prompt: string }[] = [];
+  const botOrders: { prompt: string }[] = [];
   const queue = createQueue(2);
   const gw = createGateway({
     ...EXTRAS,
@@ -150,7 +150,7 @@ async function montarAudio(stt: ReturnType<typeof createTranscriptor>) {
     },
     cortesia: () => Promise.resolve<Dispatch>({ ok: true, wamid: null, error: null, codigo: null, intentos: 1, reintentable: false }),
     bot: (_perfil, prompt) => {
-      pedidosBot.push({ prompt });
+      botOrders.push({ prompt });
       return Promise.resolve("Claro, dos pizzas margarita.");
     },
     stt,
@@ -159,16 +159,16 @@ async function montarAudio(stt: ReturnType<typeof createTranscriptor>) {
   const crudo = JSON.stringify(payloadAudio("573100000000", "wamid.AUDIO"));
   const res = await gw.fetch(new Request("http://t/webhook", { method: "POST", body: crudo, headers: { "x-hub-signature-256": await sign(crudo, SECRET) } }));
   await queue.drenar(2000);
-  return { db, wa, gw, enviados: sent, pedidosBot, status: res.status };
+  return { db, wa, gw, enviados: sent, pedidosBot: botOrders, status: res.status };
 }
 
 Deno.test("stt: la nota de voz se transcribe, la transcripción queda en el historial y el bot contesta con ella", async () => {
-  const f = fetchFalse(() => CON_TEXT("quiero dos pizzas margarita"));
+  const f = fetchFalse(() => WITH_TEXT("quiero dos pizzas margarita"));
   const stt = createTranscriptor(CFG, { llaves: { groq: ["gsk_flujo1"] }, fetch: f.pedir });
-  const { db, wa, enviados: sent, pedidosBot, status } = await montarAudio(stt);
+  const { db, wa, enviados: sent, pedidosBot: botOrders, status } = await montarAudio(stt);
   assertEquals(status, 200);
-  assertEquals(pedidosBot.length, 1, "el bot contesta con el modelo");
-  assert(pedidosBot[0]?.prompt.includes("quiero dos pizzas margarita"), "el modelo lee lo que se oyó");
+  assertEquals(botOrders.length, 1, "el bot contesta con el modelo");
+  assert(botOrders[0]?.prompt.includes("quiero dos pizzas margarita"), "el modelo lee lo que se oyó");
   assertEquals(sent.length, 1);
   assertEquals((sent[0]?.cuerpo["text"] as { body: string }).body, "Claro, dos pizzas margarita.");
   // LA TRANSCRIPCIÓN EN EL HISTORIAL: el chat guarda la nota de voz como un turno del cliente.
@@ -180,11 +180,11 @@ Deno.test("stt: la nota de voz se transcribe, la transcripción queda en el hist
 });
 
 Deno.test("stt: si el STT falla, el bot pide el mensaje por texto (no se queda mudo)", async () => {
-  const f = fetchFalse(() => SIN_QUOTA());
+  const f = fetchFalse(() => WITHOUT_QUOTA());
   // `esperaMs`: sin llaves libres el módulo espera antes de reintentar (en la prueba, un instante).
   const stt = createTranscriptor(CFG, { llaves: { groq: ["gsk_flujo2"] }, fetch: f.pedir, esperaMs: 1 });
-  const { db, enviados: sent, pedidosBot } = await montarAudio(stt);
-  assertEquals(pedidosBot.length, 0, "sin transcripción no se le pregunta al modelo");
+  const { db, enviados: sent, pedidosBot: botOrders } = await montarAudio(stt);
+  assertEquals(botOrders.length, 0, "sin transcripción no se le pregunta al modelo");
   assertEquals(sent.length, 1, "el bot contesta algo");
   const body = (sent[0]?.cuerpo["text"] as { body: string }).body;
   assert(body.toLowerCase().includes("texto"), `pide el mensaje por texto: ${body}`);

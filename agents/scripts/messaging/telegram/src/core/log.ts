@@ -82,7 +82,7 @@ export const log: Log = createLog();
  *
  * `e` es el error (o el motivo): se guarda su mensaje, nunca el objeto entero.
  */
-export function logError(event: string, e: unknown, data: Record<string, unknown> = {}): void {
+export function logFailure(event: string, e: unknown, data: Record<string, unknown> = {}): void {
   const msg = e instanceof Error ? e.message : String(e ?? "error desconocido");
   log.error(event, { ...data, error: msg });
 }

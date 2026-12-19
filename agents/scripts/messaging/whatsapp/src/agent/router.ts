@@ -27,7 +27,7 @@ import { weights } from "../gateway/formats.ts";
 import { mismoPayment, normalizaState } from "../payments/payment-states.ts";
 import { svgAPng } from "../gateway/qr.ts";
 import { log } from "../core/log.ts";
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 import type { StorageClientes } from "../clients/clients.ts";
 import type { StorageOtp } from "../clients/otp.ts";
 import type { ClienteCrm } from "../payments/crm-api.ts";
@@ -48,7 +48,7 @@ import type { ClienteAccess } from "../clients/access.ts";
 import type { ClienteIdentidad } from "../clients/identity.ts";
 import { validName } from "../clients/identity.ts";
 import { cotizarEnRaiz, createStorageCotizaciones, raizOf } from "./roots.ts";
-import { TEXT_SIN_ACCESS } from "../clients/access.ts";
+import { TEXT_WITHOUT_ACCESS } from "../clients/access.ts";
 import { createDetectorLanguage } from "./language.ts";
 import type { DetectorLanguage } from "./language.ts";
 
@@ -225,7 +225,7 @@ export function extraerJson(text: string): Record<string, any> | null {
 }
 
 /** Normaliza para comparar (sin tildes, en minúsculas) SIN tocar la sintaxis de las expresiones regulares. */
-export function sinAcentos(text: string): string {
+export function withoutAccents(text: string): string {
   return String(text ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
@@ -247,7 +247,7 @@ export function esActionOfIdentidad(rama: Rama | null, canal: Canal): boolean {
 }
 
 /** El prompt del sub-agente que resume una incidencia. */
-const PROMPT_ERROR = [
+const PROMPT_FAILURE = [
   "Eres un agente que RESUME incidencias de un bot de atencion. Tu unico trabajo es devolver un JSON.",
   "",
   "Responde SOLO con este JSON y nada mas:",
@@ -272,7 +272,7 @@ const PROMPT_ERROR = [
  * sistema, por mucho que la persona lo cuente con palabras suaves o en cualquier idioma. Lo que se anota es el
  * fallo, no el mal humor.
  */
-export const PROMPT_ERROR_USER = [
+export const PROMPT_FAILURE_USER = [
   "Eres un agente que RESUME incidencias de un bot de atencion. Tu unico trabajo es devolver un JSON.",
   "",
   "Responde SOLO con este JSON y nada mas:",
@@ -301,7 +301,7 @@ export const PROMPT_ERROR_USER = [
  * SUENA A LA REGLA DE LA CALMA (`REGLA_CALMA`, `src/dsh-bot.ts`): se lamenta y se sigue ayudando. NUNCA se le
  * pide al cliente que se calme ni que respete (ni "tranquilizate"): el enojo no es un fallo del bot.
  */
-export const RESPONSE_ERROR_SIN_DETAIL =
+export const RESPONSE_FAILURE_WITHOUT_DETAIL =
   "Lamento mucho que estés pasando por esto. Cuéntame qué pasó exactamente (qué hiciste, qué esperabas y qué viste) y lo reviso para ayudarte.";
 
 /**
@@ -410,7 +410,7 @@ export function prosaValida(base: string, candidato: string | null | undefined):
 const LAMENTO_HUMAN = "Lamento mucho que estés pasando por esto. Si prefieres hablar con una persona, puedes contactar a:";
 const CIERRE_HUMAN = "Mientras tanto, aquí sigo para ayudarte con lo que necesites.";
 /** Sin contactos registrados: se dice con honestidad y se sigue ayudando (nunca un numero inventado). */
-export const LAMENTO_HUMAN_SIN_CONTACTS =
+export const HUMAN_APOLOGY_WITHOUT_CONTACTS =
   "Lamento mucho que estés pasando por esto. Ahora mismo no tengo el contacto de una persona para pasarte, pero aquí sigo para ayudarte: cuéntame qué pasó y lo resolvemos.";
 /** El texto base que se adapta al idioma del cliente (los contactos van en el marcador). */
 export const BASE_CONTACT_HUMAN = `${LAMENTO_HUMAN}\n${MARCADOR_DATA}\n${CIERRE_HUMAN}`;
@@ -426,7 +426,7 @@ export function responseContactHuman(contacts: ContactHuman[], prosa?: string | 
   const p = String(prosa ?? "").trim();
   if (!list.length) {
     // Sin contactos: el modelo no puede inventar un numero, asi que solo se usa su prosa si no trae el marcador.
-    return p && !p.includes(MARCADOR_DATA) ? p : LAMENTO_HUMAN_SIN_CONTACTS;
+    return p && !p.includes(MARCADOR_DATA) ? p : HUMAN_APOLOGY_WITHOUT_CONTACTS;
   }
   const lines = list.map((c) => `- ${c.nombre}${c.rol ? ` (${c.rol})` : ""}: ${c.telefono}`).join("\n");
   const text = p.includes(MARCADOR_DATA) ? p : `${LAMENTO_HUMAN}\n${MARCADOR_DATA}\n${CIERRE_HUMAN}`;
@@ -449,7 +449,7 @@ const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 export { weights };
 
 /** El prompt del sub-agente que prepara un pedido. */
-const PROMPT_PEDIDO = [
+const PROMPT_ORDER = [
   "Eres un agente que PREPARA pedidos de un restaurante o una tienda. Tu unico trabajo es devolver un JSON.",
   "",
   "Responde SOLO con este JSON y nada mas:",
@@ -527,7 +527,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
   const cotizaciones = createStorageCotizaciones();
   /** Quién dijo «ya pagué» con el pago pendiente (conversación → cuándo): la segunda vez se registra para revisión. */
   const yaPaymentPending = new Map<string, number>();
-  const { registro: registry, lanzador: launcher, crm, errores: errors, otp, pendientes: pending, clientes, roles, seguimiento: tracking, acortador } = deps;
+  const { registro: registry, lanzador: launcher, crm, errores: errors, otp, pendientes: pending, clientes: clients, roles, seguimiento: tracking, acortador } = deps;
 
   /**
    * EL CLASIFICADOR LOCAL: el paso barato que va ANTES del modelo.
@@ -614,7 +614,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
       if (bueno !== base) log("prosa_idioma", { rama: rama.id, modelo });
       return bueno;
     } catch (e) {
-      logError("prosa_error", e, { rama: rama.id });
+      logFailure("prosa_error", e, { rama: rama.id });
       return base;
     }
   };
@@ -642,7 +642,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
   };
 
   /** Registra el error en el sistema de errores (API de api-crm o cola local). */
-  const registrarError = async (
+  const registerFailure = async (
     title: string,
     description: string,
     severidad: "baja" | "media" | "alta",
@@ -655,7 +655,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
         log("error_reportado", { ierror: r.ierror, origen: "api", rama: "errores" });
         return { ierror: r.ierror, origen: "api" };
       } catch (e) {
-        logError("error_api_fallo", e, { rama: "errores" });
+        logFailure("error_api_fallo", e, { rama: "errores" });
       }
     }
     const r = await errors.encolar({ titulo: title, descripcion: description, severidad, contexto: context, apporigin: "whatsapp-bot" });
@@ -666,12 +666,12 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
   /** Resuelve los nombres de producto contra el catálogo de la app (el dato sale de la API). */
   const resolveItems = async (
     iapp: string,
-    pedidos: { nombre: string; cantidad: number }[],
+    orders: { nombre: string; cantidad: number }[],
   ): Promise<{ iitem: string; cantidad: number }[]> => {
     const catalogo = await crm.catalogo(iapp);
     const items = catalogo.items ?? [];
     const resolved: { iitem: string; cantidad: number }[] = [];
-    for (const p of pedidos) {
+    for (const p of orders) {
       const objetivo = plano(p.nombre);
       if (!objetivo) continue;
       let item = items.find((i) => plano(i.nombre) === objetivo);
@@ -709,21 +709,21 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
   };
 
   /** Un pedido recién creado: queda en seguimiento y se informa número, estado y cómo pagar. */
-  const pedidoCreated = async (pedido: CrmOrder, ctx: CtxRama, iapp: string): Promise<{ respuesta: string; acciones: ActionPerformed[] }> => {
+  const orderCreated = async (order: CrmOrder, ctx: CtxRama, iapp: string): Promise<{ respuesta: string; acciones: ActionPerformed[] }> => {
     if (ctx.iconversacion && ctx.telefono) {
-      await tracking.seguir({ referencia: pedido.referencia, iapp, telefono: ctx.telefono, iconversacion: ctx.iconversacion, estado: pedido.estado, pago: pedido.pago?.estado ?? null });
+      await tracking.seguir({ referencia: order.referencia, iapp, telefono: ctx.telefono, iconversacion: ctx.iconversacion, estado: order.estado, pago: order.pago?.estado ?? null });
     }
-    const parts = [`Pedido #${pedido.referencia} creado. Estado: ${pedido.estado}.`];
-    if (pedido.pago?.url_pago) {
+    const parts = [`Pedido #${order.referencia} creado. Estado: ${order.estado}.`];
+    if (order.pago?.url_pago) {
       const corta = await linkCorto(
-        { url: pedido.pago.url_pago, referencia: pedido.pago.referencia ?? pedido.referencia, url_corta: pedido.pago.url_corta },
+        { url: order.pago.url_pago, referencia: order.pago.referencia ?? order.referencia, url_corta: order.pago.url_corta },
         iapp,
       );
       if (corta) parts.push(`Paga aquí: ${corta}`);
       else parts.push("No he podido enviarte el link de pago: pídemelo otra vez.");
-    } else if (pedido.pago?.instrucciones) parts.push(pedido.pago.instrucciones);
-    if (!mismoPayment(pedido.pago?.estado, "aprobado")) parts.push("Te aviso cuando avance.");
-    return { respuesta: parts.join(" "), acciones: [{ tipo: "pedido", id: pedido.referencia, detalle: { estado: pedido.estado, pago: pedido.pago?.estado ?? null } }] };
+    } else if (order.pago?.instrucciones) parts.push(order.pago.instrucciones);
+    if (!mismoPayment(order.pago?.estado, "aprobado")) parts.push("Te aviso cuando avance.");
+    return { respuesta: parts.join(" "), acciones: [{ tipo: "pedido", id: order.referencia, detalle: { estado: order.estado, pago: order.pago?.estado ?? null } }] };
   };
 
   /**
@@ -732,9 +732,9 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
    * POR QUÉ: cuando el cliente pregunta «cuánto tengo que pagar», la respuesta sale del PEDIDO (la
    * API), no del modelo: el bot nunca inventa un importe ni una descripción.
    */
-  const summaryCharge = async (iapp: string, pedido: string | null): Promise<string> => {
-    if (!pedido) return "";
-    const p = await crm.estadoPedido(pedido, iapp).catch(() => null);
+  const summaryCharge = async (iapp: string, order: string | null): Promise<string> => {
+    if (!order) return "";
+    const p = await crm.estadoPedido(order, iapp).catch(() => null);
     if (!p) return "";
     const parts: string[] = [];
     const items = (p.items ?? []).map((i) => `${i.cantidad ?? 1} x ${i.nombre ?? ""}`.trim()).filter(Boolean);
@@ -815,12 +815,12 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
         // Solo root/admin piden que se anote directo; con un usuario común, el modelo decide si es verídico.
         const directo = ctx.rol === "root" || ctx.rol === "admin";
         try {
-          const text = await launch(rama, directo ? PROMPT_ERROR : PROMPT_ERROR_USER, context, ctx.texto, actionOf(rama, ctx.canal));
+          const text = await launch(rama, directo ? PROMPT_FAILURE : PROMPT_FAILURE_USER, context, ctx.texto, actionOf(rama, ctx.canal));
           const j = extraerJson(text);
           if (!directo && (j?.veridico !== true || !String(j?.titulo ?? "").trim())) {
             log("error_no_veridico", { rama: rama.id, canal: ctx.canal });
             // El texto fijo, en el idioma del cliente (lo escribe el modelo; si no, el original).
-            const p = await prosa(RESPONSE_ERROR_SIN_DETAIL, rama, ctx);
+            const p = await prosa(RESPONSE_FAILURE_WITHOUT_DETAIL, rama, ctx);
             return empty({ respuesta: p, acciones: [{ tipo: "error_descartado" }] });
           }
           const title = String(j?.titulo ?? "").trim() || ctx.texto.slice(0, 80).trim();
@@ -829,17 +829,17 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
             | "baja"
             | "media"
             | "alta";
-          const r = await registrarError(title, description, severidad, ctx);
+          const r = await registerFailure(title, description, severidad, ctx);
           const response = `Anotado en errores (#${r.ierror}). Lo revisa el equipo de soporte.`;
           return empty({
             respuesta: response,
             acciones: [{ tipo: "error", id: String(r.ierror), detalle: { origen: r.origen, severidad } }],
           });
         } catch (e) {
-          logError("rama_errores_error", e, { rama: rama.id });
-          if (!directo) return empty({ respuesta: RESPONSE_ERROR_SIN_DETAIL, error: e instanceof Error ? e.message : String(e) });
+          logFailure("rama_errores_error", e, { rama: rama.id });
+          if (!directo) return empty({ respuesta: RESPONSE_FAILURE_WITHOUT_DETAIL, error: e instanceof Error ? e.message : String(e) });
           // Si el sub-agente falla, el reporte de un admin NO se pierde: se anota igual con lo que hay.
-          const r = await registrarError(ctx.texto.slice(0, 80).trim() || "Incidencia", ctx.texto.slice(0, 1000), "media", ctx);
+          const r = await registerFailure(ctx.texto.slice(0, 80).trim() || "Incidencia", ctx.texto.slice(0, 1000), "media", ctx);
           return empty({
             respuesta: `Anotado en errores (#${r.ierror}). Lo revisa el equipo de soporte.`,
             acciones: [{ tipo: "error", id: String(r.ierror), detalle: { origen: r.origen } }],
@@ -850,10 +850,10 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
       case "crear_pedido": {
         if (!iapp) return empty({ respuesta: "Esta conversación todavía no está conectada con el negocio.", error: "sin iapp" });
         try {
-          const text = await launch(rama, PROMPT_PEDIDO, context, ctx.texto, actionOf(rama, ctx.canal));
+          const text = await launch(rama, PROMPT_ORDER, context, ctx.texto, actionOf(rama, ctx.canal));
           const j = extraerJson(text) ?? {};
-          const pedidos = Array.isArray(j?.items) ? j.items : [];
-          const resolved = await resolveItems(iapp, pedidos.map((i: any) => ({ nombre: String(i?.nombre ?? ""), cantidad: Number(i?.cantidad ?? 1) })));
+          const orders = Array.isArray(j?.items) ? j.items : [];
+          const resolved = await resolveItems(iapp, orders.map((i: any) => ({ nombre: String(i?.nombre ?? ""), cantidad: Number(i?.cantidad ?? 1) })));
           if (!resolved.length) {
             return empty({ respuesta: "Dime qué quieres pedir exactamente y te lo anoto.", acciones: [{ tipo: "faltan_productos" }] });
           }
@@ -872,11 +872,11 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
           const method = ["transferencia", "tarjeta", "efectivo"].includes(String(j?.pago?.metodo)) ? String(j?.pago?.metodo) : "efectivo";
           const payment: { metodo: "transferencia" | "tarjeta" | "efectivo"; banco?: string } = { metodo: method as "efectivo" };
           if (j?.pago?.banco) payment.banco = String(j.pago.banco);
-          const token = ctx.telefono ? await clientes.token(iapp, ctx.telefono) : null;
+          const token = ctx.telefono ? await clients.token(iapp, ctx.telefono) : null;
           if (!token) {
             // Sin sesion: se pide el codigo (lo manda este bot por WhatsApp) y se espera la respuesta.
             if (ctx.telefono) {
-              await crm.pedirCodigo(ctx.telefono, iapp).catch((e) => logError("otp_pedir", e, { iapp }));
+              await crm.pedirCodigo(ctx.telefono, iapp).catch((e) => logFailure("otp_pedir", e, { iapp }));
               await pending.guardar(ctx.iconversacion ?? "", {
                 rama: rama.id,
                 iapp,
@@ -891,7 +891,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
             }
             return empty({ respuesta: "¿A qué número te confirmo el pedido?", acciones: [{ tipo: "faltan_telefono" }] });
           }
-          const pedido = await crm.crearPedido({
+          const order = await crm.crearPedido({
             items: resolved,
             entrega: delivery,
             direccion: address ? { direccion: address } : undefined,
@@ -901,9 +901,9 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
             iapp,
           });
           await pending.borrar(ctx.iconversacion ?? "");
-          return empty(await pedidoCreated(pedido, ctx, iapp));
+          return empty(await orderCreated(order, ctx, iapp));
         } catch (e) {
-          logError("rama_tiquetes_error", e, { rama: rama.id, iapp });
+          logFailure("rama_tiquetes_error", e, { rama: rama.id, iapp });
           return empty({
             respuesta: "No he podido registrar el pedido. Dímelo y lo intentamos otra vez.",
             error: e instanceof Error ? e.message : String(e),
@@ -913,7 +913,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
       case "crear_reserva": {
         if (!iapp) return empty({ respuesta: "Esta conversación todavía no está conectada con el negocio.", error: "sin iapp" });
         try {
-          const text = await launch(rama, PROMPT_PEDIDO, context, ctx.texto, actionOf(rama, ctx.canal));
+          const text = await launch(rama, PROMPT_ORDER, context, ctx.texto, actionOf(rama, ctx.canal));
           const j = extraerJson(text) ?? {};
           const reference = String(j?.items?.[0]?.nombre ?? "");
           const resolved = await resolveItems(iapp, [{ nombre: reference, cantidad: 1 }]);
@@ -923,7 +923,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
             acciones: [{ tipo: "reserva_preparada", detalle: { iitem: resolved[0]?.iitem } }],
           });
         } catch (e) {
-          logError("rama_reserva_error", e, { rama: rama.id });
+          logFailure("rama_reserva_error", e, { rama: rama.id });
           return empty({ respuesta: "No he podido preparar la reserva.", error: e instanceof Error ? e.message : String(e) });
         }
       }
@@ -931,14 +931,14 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
         // El link SIEMPRE lo da la API (crear_link_pago); sin pasarela, los medios manuales de la empresa.
         if (!iapp) return empty({ respuesta: "Esta conversación todavía no está conectada con el negocio.", error: "sin iapp" });
         try {
-          const pedido = await referenceOf(ctx);
+          const order = await referenceOf(ctx);
           // EL RESUMEN DEL COBRO (qué se debe y por qué): sale del pedido, nunca del modelo.
-          let summary = await summaryCharge(iapp, pedido);
+          let summary = await summaryCharge(iapp, order);
           let amount = 0;
           let description = "";
           // LA COTIZACIÓN DE LA RAÍZ: si el agente cotizó en esta conversación, el TOTAL lo recalcula el script de
           // la raíz con los códigos marcados (el monto nunca sale del modelo).
-          if (!pedido && ctx.iconversacion != null) {
+          if (!order && ctx.iconversacion != null) {
             const raiz = raizOf(ctx.app?.slug);
             const cot = raiz ? cotizaciones.leer(ctx.iconversacion) : null;
             if (raiz && cot) {
@@ -951,7 +951,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
               }
             }
           }
-          if (!pedido && !amount) {
+          if (!order && !amount) {
             // «¿cuánto tengo que pagar?» sin pedido: no se inventa el importe, se pide el pedido.
             // EL MONTO LIBRE es solo del dueño de la app o de un root: un cliente común solo paga lo que dice un
             // pedido (la API) o la cotización de la raíz. Nunca un importe que diga el cliente.
@@ -966,7 +966,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
             }
           }
           try {
-            const link = await crm.crearLinkPago({ iapp, telefono: ctx.telefono ?? "", pedido: pedido || null, monto: amount || undefined, descripcion: description || (amount ? `Pago de ${iapp}` : undefined) });
+            const link = await crm.crearLinkPago({ iapp, telefono: ctx.telefono ?? "", pedido: order || null, monto: amount || undefined, descripcion: description || (amount ? `Pago de ${iapp}` : undefined) });
             // EL LINK QUE SE MANDA ES EL CORTO: el directo de la pasarela no sale nunca.
             const corta = await linkCorto(link, iapp);
             if (!corta) throw new Error("no se pudo acortar el link de pago");
@@ -980,7 +980,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
             //
             // SOLO los que NO tienen pedido: si el cobro va ligado a un pedido, el API ya avisa al
             // pagador (su gancho de pedidos) y el bot repetiría el mensaje.
-            if (!pedido && ctx.iconversacion && ctx.telefono && link.referencia) {
+            if (!order && ctx.iconversacion && ctx.telefono && link.referencia) {
               await tracking.seguir({
                 referencia: link.referencia,
                 iapp,
@@ -996,47 +996,47 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
             return empty({
               respuesta: parts.join(" "),
               medios: media,
-              acciones: [{ tipo: "link_pago", id: link.referencia, detalle: { pedido: pedido || null, qr: media.length > 0 } }],
+              acciones: [{ tipo: "link_pago", id: link.referencia, detalle: { pedido: order || null, qr: media.length > 0 } }],
             });
           } catch (e) {
-            logError("crear_link_pago", e, { iapp });
+            logFailure("crear_link_pago", e, { iapp });
             const manual = await mediaManuales(iapp);
             if (!manual) throw e;
             return empty({ respuesta: `${manual} Cuando pagues, mándame el comprobante.`, acciones: [{ tipo: "medios_manuales" }] });
           }
         } catch (e) {
-          logError("rama_pago_error", e, { rama: rama.id });
+          logFailure("rama_pago_error", e, { rama: rama.id });
           return empty({ respuesta: "No he podido generar el link de pago ahora mismo.", error: e instanceof Error ? e.message : String(e) });
         }
       }
       case "reenviar_link": {
         if (!iapp) return empty({ respuesta: "Esta conversación todavía no está conectada con el negocio.", error: "sin iapp" });
-        const pedido = await referenceOf(ctx);
-        if (!pedido) return empty({ respuesta: "¿Me dices el número de pedido?", acciones: [{ tipo: "faltan_referencia" }] });
+        const order = await referenceOf(ctx);
+        if (!order) return empty({ respuesta: "¿Me dices el número de pedido?", acciones: [{ tipo: "faltan_referencia" }] });
         try {
-          const link = await crm.reenviarLinkPago({ iapp, telefono: ctx.telefono ?? "", pedido });
+          const link = await crm.reenviarLinkPago({ iapp, telefono: ctx.telefono ?? "", pedido: order });
           // EL LINK QUE SE MANDA ES EL CORTO: el directo de la pasarela no sale nunca.
           const corta = await linkCorto(link, iapp);
           if (!corta) throw new Error("no se pudo acortar el link de pago");
           // El QR del nuevo link, también como imagen: el cliente lo escanea sin abrir nada.
           const media = await qrAsMedio(link.qr_svg);
-          return empty({ respuesta: `Paga aquí: ${corta}`, medios: media, acciones: [{ tipo: "link_reenviado", id: link.referencia, detalle: { pedido, qr: media.length > 0 } }] });
+          return empty({ respuesta: `Paga aquí: ${corta}`, medios: media, acciones: [{ tipo: "link_reenviado", id: link.referencia, detalle: { pedido: order, qr: media.length > 0 } }] });
         } catch (e) {
-          logError("reenviar_link_pago", e, { iapp, pedido });
+          logFailure("reenviar_link_pago", e, { iapp, pedido: order });
           return empty({ respuesta: "No he podido recuperar el link de pago ahora mismo.", error: e instanceof Error ? e.message : String(e) });
         }
       }
       case "verificar_pago": {
         // «Ya pagué» → el estado REAL (verificado contra la pasarela). Nunca se confirma un pago sin la API.
         if (!iapp) return empty({ respuesta: "Esta conversación todavía no está conectada con el negocio.", error: "sin iapp" });
-        const pedido = await referenceOf(ctx);
+        const order = await referenceOf(ctx);
         // Si no hay pedido, puede ser un COBRO SUELTO (un link que el bot mandó): se busca el último.
-        const charge = pedido ? null : await tracking.ultimoDe(ctx.iconversacion ?? "", "cobro");
+        const charge = order ? null : await tracking.ultimoDe(ctx.iconversacion ?? "", "cobro");
         const reference = charge?.referencia ?? null;
-        if (!pedido && !reference) return empty({ respuesta: "¿Me dices el número de pedido para revisar el pago?", acciones: [{ tipo: "faltan_referencia" }] });
-        const cual = pedido || reference || "";
+        if (!order && !reference) return empty({ respuesta: "¿Me dices el número de pedido para revisar el pago?", acciones: [{ tipo: "faltan_referencia" }] });
+        const cual = order || reference || "";
         try {
-          const payment = await crm.estadoPagoReal({ iapp, pedido: pedido || null, referencia: reference });
+          const payment = await crm.estadoPagoReal({ iapp, pedido: order || null, referencia: reference });
           const state = String(payment.estado ?? "").trim().toUpperCase();
           // El estado de la pasarela (inglés) se compara con el del plugin DER (español): «APPROVED» es
           // «aprobado» (traduce `payment-states.ts`). Así el bot responde igual lo diga la API.
@@ -1044,13 +1044,13 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
           // El importe del cobro (lo dice la API): el cliente lo ve siempre, aprobado o pendiente.
           const cuanto = payment.monto ? weights(payment.monto) : "";
           if (normal === "aprobado") {
-            const p = pedido ? await crm.estadoPedido(pedido, iapp).catch(() => null) : null;
+            const p = order ? await crm.estadoPedido(order, iapp).catch(() => null) : null;
             // El pago se acaba de VERIFICAR contra la pasarela: se guarda como «aprobado». El seguimiento
             // compara los estados normalizados («aprobado» es «APPROVED»): así no se vuelve
             // a avisar de un pago que ya se avisó.
-            if (p) await tracking.actualizar(pedido, p.estado, "aprobado");
-            const response = pedido
-              ? `Pago confirmado${cuanto ? ` (son ${cuanto})` : ""}. Tu pedido #${pedido} va en estado ${p?.estado ?? "en proceso"}.`
+            if (p) await tracking.actualizar(order, p.estado, "aprobado");
+            const response = order
+              ? `Pago confirmado${cuanto ? ` (son ${cuanto})` : ""}. Tu pedido #${order} va en estado ${p?.estado ?? "en proceso"}.`
               : `Pago confirmado${cuanto ? ` (son ${cuanto})` : ""}. Referencia: ${cual}.`;
             return empty({
               respuesta: response,
@@ -1065,7 +1065,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
           if (normal === "pendiente" && !insiste) yaPaymentPending.set(keyInsiste, Date.now());
           if (insiste) {
             yaPaymentPending.delete(keyInsiste);
-            const r = await registrarError(
+            const r = await registerFailure(
               `Pago no reflejado (${cual})`,
               `El cliente insiste en que ya pagó, pero el pago figura ${state}. Mensaje: ${ctx.texto.slice(0, 600)}`,
               "alta",
@@ -1088,7 +1088,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
             acciones: [{ tipo: "estado_pago", id: cual, detalle: { estado: state, monto: payment.monto ?? null } }],
           });
         } catch (e) {
-          logError("rama_verificar_pago_error", e, { rama: rama.id });
+          logFailure("rama_verificar_pago_error", e, { rama: rama.id });
           return empty({ respuesta: "No he podido consultar el pago ahora mismo. Lo reviso y te escribo.", error: e instanceof Error ? e.message : String(e) });
         }
       }
@@ -1096,25 +1096,25 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
         // El cliente pide su factura: la SOLICITUD se registra en la API (nunca se inventan datos fiscales).
         if (!iapp) return empty({ respuesta: "Esta conversación todavía no está conectada con el negocio.", error: "sin iapp" });
         try {
-          const pedido = await referenceOf(ctx);
+          const order = await referenceOf(ctx);
           const email = EMAIL.exec(ctx.texto)?.[0] ?? null;
           const r = await crm.solicitarFactura({
             iapp,
             telefono: ctx.telefono ?? "",
-            pedido: pedido || null,
+            pedido: order || null,
             detalle: ctx.texto.slice(0, 500),
             correo: email,
           });
-          const parts = [`Anoté tu solicitud de factura${pedido ? ` del pedido #${pedido}` : ""}${r.id ? ` (#${r.id})` : ""}.`];
+          const parts = [`Anoté tu solicitud de factura${order ? ` del pedido #${order}` : ""}${r.id ? ` (#${r.id})` : ""}.`];
           parts.push("El negocio te la envía al correo o canal que tiene registrado.");
           // Si el cliente no dio un correo, se le pide (es el dato que falta): el bot captura, no inventa.
           if (!email) parts.push("¿Quieres que la mande a otro correo? Dímelo y lo anoto.");
           return empty({
             respuesta: parts.join(" "),
-            acciones: [{ tipo: "solicitud_factura", id: r.id ?? undefined, detalle: { origen: r.origen, pedido: pedido || null, correo: email } }],
+            acciones: [{ tipo: "solicitud_factura", id: r.id ?? undefined, detalle: { origen: r.origen, pedido: order || null, correo: email } }],
           });
         } catch (e) {
-          logError("rama_factura_error", e, { rama: rama.id, iapp });
+          logFailure("rama_factura_error", e, { rama: rama.id, iapp });
           return empty({ respuesta: "No he podido registrar tu solicitud de factura ahora mismo. Inténtalo otra vez.", error: e instanceof Error ? e.message : String(e) });
         }
       }
@@ -1124,7 +1124,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
         // El texto va en el idioma del cliente (lo escribe el modelo); los contactos los pone el bot, no el modelo.
         const contacts = iapp ? ((await crm.appPublica(iapp).catch(() => null))?.contactos ?? []) : [];
         log("rama_ejecutada", { rama: rama.id, motivo: reason, contactos: contacts.length });
-        const base = contacts.some((c) => c?.nombre && c?.telefono) ? BASE_CONTACT_HUMAN : LAMENTO_HUMAN_SIN_CONTACTS;
+        const base = contacts.some((c) => c?.nombre && c?.telefono) ? BASE_CONTACT_HUMAN : HUMAN_APOLOGY_WITHOUT_CONTACTS;
         const p = await prosa(base, rama, ctx);
         return empty({ respuesta: responseContactHuman(contacts, p), acciones: [{ tipo: "contacto_humano", detalle: { contactos: contacts.length } }] });
       }
@@ -1132,24 +1132,24 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
         try {
           const text = await launch(rama, PROMPT_QUEJA, context, ctx.texto, actionOf(rama, ctx.canal));
           const j = extraerJson(text) ?? {};
-          const valor = Math.min(5, Math.max(1, Number(j?.valor ?? 1)));
+          const value = Math.min(5, Math.max(1, Number(j?.valor ?? 1)));
           const comentario = String(j?.comentario ?? ctx.texto).slice(0, 500);
           const reference = String(j?.referencia ?? "").trim();
-          const token = ctx.telefono ? await clientes.token(iapp ?? "", ctx.telefono) : null;
+          const token = ctx.telefono ? await clients.token(iapp ?? "", ctx.telefono) : null;
           if (iapp && token && reference) {
-            const pedido = await crm.estadoPedido(reference, iapp).catch(() => null);
-            const item = pedido?.items?.[0]?.nombre;
+            const order = await crm.estadoPedido(reference, iapp).catch(() => null);
+            const item = order?.items?.[0]?.nombre;
             const iitem = item ? (await crm.catalogo(iapp)).items.find((x) => x.nombre === item)?.iitem : undefined;
             if (iitem) {
-              const r = await crm.calificar({ ipedido: reference, iitem, valor, comentario, iapp, token });
+              const r = await crm.calificar({ ipedido: reference, iitem, valor: value, comentario, iapp, token });
               const texto2 = r.insatisfecho
                 ? `Queja registrada${r.itiquete_queja ? ` (tiquete #${r.itiquete_queja})` : ""}. Los encargados ya están avisados.`
                 : "Gracias por la valoración. La he registrado.";
-              return empty({ respuesta: texto2, acciones: [{ tipo: "calificacion", id: reference, detalle: { valor, insatisfecho: !!r.insatisfecho } }] });
+              return empty({ respuesta: texto2, acciones: [{ tipo: "calificacion", id: reference, detalle: { valor: value, insatisfecho: !!r.insatisfecho } }] });
             }
           }
           // Sin pedido al que atar la queja: no se pierde, se registra como incidencia.
-          const reg = await registrarError("Queja del cliente", comentario.slice(0, 1000), valor <= 2 ? "alta" : "media", ctx);
+          const reg = await registerFailure("Queja del cliente", comentario.slice(0, 1000), value <= 2 ? "alta" : "media", ctx);
           // Con un cliente molesto se LAMENTA y se sigue ayudando (regla de la calma): nunca se le pide calma ni respeto.
           const base = `Lamento mucho que estés pasando por esto. Lo he anotado para que lo revisen (#${reg.ierror}). Aquí sigo para ayudarte.`;
           const p = await prosa(base, rama, ctx);
@@ -1158,7 +1158,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
             acciones: [{ tipo: "error", id: String(reg.ierror), detalle: { origen: reg.origen, motivo: "queja" } }],
           });
         } catch (e) {
-          logError("rama_queja_error", e, { rama: rama.id });
+          logFailure("rama_queja_error", e, { rama: rama.id });
           return empty({ respuesta: "Lo he anotado para que lo revisen.", error: e instanceof Error ? e.message : String(e) });
         }
       }
@@ -1170,15 +1170,15 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
           if (!reference || !iapp) {
             return empty({ respuesta: "¿Me dices el número de pedido para mirarlo?", acciones: [{ tipo: "faltan_referencia" }] });
           }
-          const pedido = await crm.estadoPedido(reference, iapp);
-          const parts = [`Tu pedido #${pedido.referencia} va en estado ${pedido.estado}.`];
-          if (pedido.pago?.estado && !mismoPayment(pedido.pago.estado, "aprobado")) parts.push(`El pago está ${pedido.pago.estado}.`);
+          const order = await crm.estadoPedido(reference, iapp);
+          const parts = [`Tu pedido #${order.referencia} va en estado ${order.estado}.`];
+          if (order.pago?.estado && !mismoPayment(order.pago.estado, "aprobado")) parts.push(`El pago está ${order.pago.estado}.`);
           return empty({
             respuesta: parts.join(" "),
-            acciones: [{ tipo: "consulta_pedido", id: reference, detalle: { estado: pedido.estado } }],
+            acciones: [{ tipo: "consulta_pedido", id: reference, detalle: { estado: order.estado } }],
           });
         } catch (e) {
-          logError("rama_estado_error", e, { rama: rama.id });
+          logFailure("rama_estado_error", e, { rama: rama.id });
           return empty({ respuesta: "No he podido consultar el pedido ahora mismo.", error: e instanceof Error ? e.message : String(e) });
         }
       }
@@ -1190,7 +1190,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
         const access = deps.acceso;
         if (!access?.hay) {
           log("acceso_sin_api", { rama: rama.id });
-          return empty({ respuesta: TEXT_SIN_ACCESS, acciones: [{ tipo: "acceso_sin_api" }] });
+          return empty({ respuesta: TEXT_WITHOUT_ACCESS, acciones: [{ tipo: "acceso_sin_api" }] });
         }
         try {
           const enlace = await access.pedirEnlace({ telefono: phone, iapp: ctx.app?.iapp ?? null });
@@ -1206,9 +1206,9 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
             }],
           });
         } catch (e) {
-          logError("acceso_enlace_error", e, { rama: rama.id });
+          logFailure("acceso_enlace_error", e, { rama: rama.id });
           return empty({
-            respuesta: TEXT_SIN_ACCESS,
+            respuesta: TEXT_WITHOUT_ACCESS,
             acciones: [{ tipo: "acceso_fallido" }],
             error: e instanceof Error ? e.message : String(e),
           });
@@ -1257,7 +1257,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
           );
           return empty({ respuesta: text, acciones: [{ tipo: "subagente" }] });
         } catch (e) {
-          logError("rama_generica_error", e, { rama: rama.id });
+          logFailure("rama_generica_error", e, { rama: rama.id });
           return empty({ respuesta: "Ahora mismo no puedo ayudarte con eso.", error: e instanceof Error ? e.message : String(e) });
         }
       }
@@ -1313,7 +1313,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
       }
       return null;
     } catch (e) {
-      logError("clasificacion_error", e);
+      logFailure("clasificacion_error", e);
       return null;
     }
   };
@@ -1362,11 +1362,11 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
           error: "sin token",
         };
       }
-      await clientes.guardar({ iapp: p.iapp ?? "", telefono: phone, token });
+      await clients.guardar({ iapp: p.iapp ?? "", telefono: phone, token });
       await pending.borrar(ctx.iconversacion);
       // Con la sesión lista se rehace el pedido con los datos que ya teníamos.
       const data = p.datos as Record<string, any>;
-      const pedido = await crm.crearPedido({
+      const order = await crm.crearPedido({
         items: (data.items ?? []).map((i: any) => ({ iitem: String(i.iitem), cantidad: Number(i.cantidad ?? 1) })),
         entrega: data.entrega === "recoger" ? "recoger" : "domicilio",
         direccion: data.direccion ? { direccion: String(data.direccion) } : undefined,
@@ -1383,19 +1383,19 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
         modelo: rama.modelo,
         perfil: rama.perfil,
         error: null,
-        ...(await pedidoCreated(pedido, ctx, p.iapp ?? "")),
+        ...(await orderCreated(order, ctx, p.iapp ?? "")),
       };
     }
     if (p.paso === "direccion") {
       const address = String(ctx.texto ?? "").trim();
       if (!address || address.length < 6) return null;
       const data = p.datos as Record<string, any>;
-      const token = ctx.telefono ? await clientes.token(p.iapp ?? "", ctx.telefono) : null;
+      const token = ctx.telefono ? await clients.token(p.iapp ?? "", ctx.telefono) : null;
       if (!token) {
         await pending.borrar(ctx.iconversacion);
         return null;
       }
-      const pedido = await crm.crearPedido({
+      const order = await crm.crearPedido({
         items: (data.items ?? []).map((i: any) => ({ iitem: String(i.iitem), cantidad: Number(i.cantidad ?? 1) })),
         entrega: "domicilio",
         direccion: { direccion: address },
@@ -1413,7 +1413,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
         modelo: rama.modelo,
         perfil: rama.perfil,
         error: null,
-        ...(await pedidoCreated(pedido, ctx, p.iapp ?? "")),
+        ...(await orderCreated(order, ctx, p.iapp ?? "")),
       };
     }
     return null;
@@ -1431,7 +1431,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
       if (v && v.veredicto === "injection") {
         log("intento_injection", { canal: ctx.canal, app: ctx.app?.slug ?? null, fuente: v.fuente, confianza: v.confianza });
         await deps.intentos.registrar({ canal: ctx.canal, app: ctx.app?.slug ?? null, telefono: ctx.telefono, motivos: ["injection"], extracto: ctx.texto })
-          .catch((e) => logError("intento_registro", e));
+          .catch((e) => logFailure("intento_registro", e));
         return {
           rama: null,
           motivo: "bloqueo",
@@ -1450,13 +1450,13 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
       if (v && v.veredicto === "manipulacion") {
         const state = deps.riesgo
           ? await deps.riesgo.sumar(ctx.app?.slug ?? null, ctx.telefono, `${v.fuente}: ${ctx.texto.slice(0, 80)}`).catch((e) => {
-            logError("riesgo_registro", e);
+            logFailure("riesgo_registro", e);
             return null;
           })
           : null;
         const cierre = (state?.intentos ?? 1) >= 2;
         await deps.intentos.registrar({ canal: ctx.canal, app: ctx.app?.slug ?? null, telefono: ctx.telefono, motivos: ["manipulacion_negocio"], extracto: ctx.texto })
-          .catch((e) => logError("intento_registro", e));
+          .catch((e) => logFailure("intento_registro", e));
         if (cierre && ctx.iconversacion) {
           await pending.borrar(ctx.iconversacion).catch(() => {});
           cotizaciones.borrar(ctx.iconversacion);
@@ -1486,8 +1486,8 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
       //      mensaje es la respuesta del bot: no se filtra. Y lo que va de la cuenta de la propia persona
       //      (su nombre, su acceso) tampoco se filtra: es de la app aunque no hable del negocio.
       if (deps.tema && !ctx.esDueno && ctx.rol !== "root" && !ctx.app?.generica && !esActionOfIdentidad(porIntencion, ctx.canal)) {
-        const conPending = ctx.iconversacion ? await pending.leer(ctx.iconversacion).catch(() => null) : null;
-        if (!conPending) {
+        const withPending = ctx.iconversacion ? await pending.leer(ctx.iconversacion).catch(() => null) : null;
+        if (!withPending) {
           const d = await deps.tema.evaluar({
             texto: ctx.texto,
             telefono: ctx.telefono,
@@ -1495,7 +1495,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
               ? { slug: ctx.app.slug, nombre: ctx.app.nombre, ejemplos: ctx.app.tema?.ejemplos ?? null }
               : null,
           }).catch((e) => {
-            logError("filtro_tema_error", e, { app: ctx.app?.slug });
+            logFailure("filtro_tema_error", e, { app: ctx.app?.slug });
             return null;
           });
           if (d?.silencio) {

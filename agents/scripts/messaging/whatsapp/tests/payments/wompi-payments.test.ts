@@ -17,16 +17,16 @@ import { createWhatsapp } from "../../plugin/whatsapp/server.ts";
 import { createQueue } from "../../src/core/queue.ts";
 import { createGateway } from "../../src/gateway/gateway.ts";
 import { createEnrutador } from "../../src/agent/router.ts";
-import { createStorageClientes } from "../../src/clients/clients.ts";
+import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createQueueErrors } from "../../src/core/errors.ts";
 import { createStorageOtp } from "../../src/clients/otp.ts";
 import { createPending } from "../../src/core/pending.ts";
-import { createRegistroAttempts } from "../../src/core/attempts.ts";
+import { createAttemptsRegistry } from "../../src/core/attempts.ts";
 import { createTracking } from "../../src/payments/tracking.ts";
 import { reviewTracking } from "../../src/payments/tracking.ts";
 import { esPaymentFinal, mismoPayment, normalizaState } from "../../src/payments/payment-states.ts";
-import { loadRegistro } from "../../src/gateway/branches.ts";
-import { clienteCrmFalse } from "../gateway/_helpers.ts";
+import { loadRegistry } from "../../src/gateway/branches.ts";
+import { crmClientFalse } from "../gateway/_helpers.ts";
 import { acortadorFalse } from "../gateway/_helpers.ts";
 import { classifierFalse } from "../gateway/_helpers.ts";
 import { configOfTest } from "../gateway/_helpers.ts";
@@ -38,7 +38,7 @@ import type { Dispatch } from "../../src/core/schemas.ts";
 import type { NoticeOptions } from "../../src/core/schemas.ts";
 import type { Tracking } from "../../src/payments/tracking.ts";
 
-const REGISTRO = fromFileUrl(new URL("../../config/branches.yml", import.meta.url));
+const REGISTRY = fromFileUrl(new URL("../../config/branches.yml", import.meta.url));
 
 /** El número de la empresa (demo) y el de OTRA empresa: los dos están vinculados en el bot. */
 const PH_COMPANY = "111111111111111";
@@ -101,7 +101,7 @@ async function montarGateway() {
     cortesia: () => Promise.resolve({ ok: true, wamid: null, error: null, codigo: null, intentos: 1, reintentable: false }),
     bot: () => Promise.resolve("hola"),
   });
-  const abrirWindow = async (phone: string, iphone: string): Promise<void> => {
+  const openWindow = async (phone: string, iphone: string): Promise<void> => {
     const c = wa.controllers["contactos"]!;
     const contact = { id: `c-${phone}`, waid: phone, nombre: null, fhcre: new Date().toISOString(), fhult: null };
     await c.post(c.pojo(contact));
@@ -117,15 +117,15 @@ async function montarGateway() {
     );
     return res.status;
   };
-  return { gw, wa, db, cfg, enviados: sent, abrirVentana: abrirWindow, post };
+  return { gw, wa, db, cfg, enviados: sent, abrirVentana: openWindow, post };
 }
 
 /** El enrutador con el registro del repo y un api-crm simulado (para la rama de pagos). */
 async function montarEnrutador() {
   const dir = await Deno.makeTempDir();
   const cfg = configOfTest(dir);
-  const registry = loadRegistro(REGISTRO);
-  const crm = clienteCrmFalse();
+  const registry = loadRegistry(REGISTRY);
+  const crm = crmClientFalse();
   const tracking = createTracking(cfg.archivoSeguimiento);
   const enrutador = createEnrutador({
     cfg,
@@ -136,9 +136,9 @@ async function montarEnrutador() {
     errores: createQueueErrors(cfg.archivoErrores),
     otp: createStorageOtp(cfg.archivoOtp),
     pendientes: createPending(cfg.archivoPendientes),
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
-    intentos: createRegistroAttempts(cfg.archivoIntentos),
+    intentos: createAttemptsRegistry(cfg.archivoIntentos),
     seguimiento: tracking,
     // El bot manda siempre enlaces cortos: sin acortador no saldría ningún link de pago.
     acortador: acortadorFalse(),
@@ -191,8 +191,8 @@ Deno.test("W-4: un iapp desconocido NO manda por el número de otra empresa", as
 });
 
 Deno.test("W-4: el aviso sale por el número de SU empresa", async () => {
-  const { gw, enviados: sent, abrirVentana: abrirWindow, db } = await montarGateway();
-  await abrirWindow(PHONE, PH_COMPANY);
+  const { gw, enviados: sent, abrirVentana: openWindow, db } = await montarGateway();
+  await openWindow(PHONE, PH_COMPANY);
   const ok = await gw.avisar(PHONE, "demo", "Tu pago está aprobado");
   assertEquals(ok, true);
   assertEquals(sent.length, 1);
@@ -226,8 +226,8 @@ Deno.test("W-4: /enviar con un phoneId que no es de la app indicada se rechaza",
 });
 
 Deno.test("W-4: /enviar con phoneId sale por ESE número", async () => {
-  const { enviados: sent, post, abrirVentana: abrirWindow, db } = await montarGateway();
-  await abrirWindow(PHONE, PH_COMPANY);
+  const { enviados: sent, post, abrirVentana: openWindow, db } = await montarGateway();
+  await openWindow(PHONE, PH_COMPANY);
   const status = await post({ para: PHONE, texto: "hola", phoneId: PH_COMPANY });
   assertEquals(status, 200);
   assertEquals(sent.length, 1);
@@ -284,7 +284,7 @@ Deno.test("W-1: el cobro con pedido NO se sigue aquí (el API avisa: un solo men
 Deno.test("W-1: el cobro aprobado avisa al pagador con el texto del API (el comprobante)", async () => {
   const tracking = await montarTracking();
   const text = "Comprobante de pago COM-2026-0001\nTotal: $56.000\nEstado: APROBADO";
-  const crm = clienteCrmFalse({ estadoPago: "APPROVED", comprobante: { texto: text } });
+  const crm = crmClientFalse({ estadoPago: "APPROVED", comprobante: { texto: text } });
   await seguirCharge(tracking);
   const avisos: { texto: string; opciones?: NoticeOptions }[] = [];
   await reviewTracking(tracking, crm, async (_t, txt, options) => {
@@ -301,7 +301,7 @@ Deno.test("W-1: el cobro aprobado avisa al pagador con el texto del API (el comp
 
 Deno.test("W-2: el comprobante en PDF sale como documento del aviso", async () => {
   const tracking = await montarTracking();
-  const crm = clienteCrmFalse({ estadoPago: "APPROVED", comprobante: { texto: "Comprobante COM-1", pdf_base64: "JVBERi0xLjQK" } });
+  const crm = crmClientFalse({ estadoPago: "APPROVED", comprobante: { texto: "Comprobante COM-1", pdf_base64: "JVBERi0xLjQK" } });
   await seguirCharge(tracking);
   const avisos: { texto: string; opciones?: NoticeOptions }[] = [];
   await reviewTracking(tracking, crm, async (_t, txt, options) => {
@@ -314,7 +314,7 @@ Deno.test("W-2: el comprobante en PDF sale como documento del aviso", async () =
 
 Deno.test("W-1: el cobro rechazado avisa con el texto del API", async () => {
   const tracking = await montarTracking();
-  const crm = clienteCrmFalse({ estadoPago: "DECLINED", comprobante: { texto: "Comprobante COM-2\nEstado: RECHAZADO" } });
+  const crm = crmClientFalse({ estadoPago: "DECLINED", comprobante: { texto: "Comprobante COM-2\nEstado: RECHAZADO" } });
   await seguirCharge(tracking);
   const avisos: string[] = [];
   await reviewTracking(tracking, crm, async (_t, txt) => {
@@ -328,7 +328,7 @@ Deno.test("W-1: el cobro rechazado avisa con el texto del API", async () => {
 
 Deno.test("W-2: sin comprobante, el aviso sale del mensaje de la API (el bot no inventa la factura)", async () => {
   const tracking = await montarTracking();
-  const crm = clienteCrmFalse({ estadoPago: "APPROVED", mensajePago: "¡Gracias! Tu pago de $56.000 fue aprobado." });
+  const crm = crmClientFalse({ estadoPago: "APPROVED", mensajePago: "¡Gracias! Tu pago de $56.000 fue aprobado." });
   await seguirCharge(tracking);
   const avisos: string[] = [];
   await reviewTracking(tracking, crm, async (_t, txt) => {
@@ -341,7 +341,7 @@ Deno.test("W-2: sin comprobante, el aviso sale del mensaje de la API (el bot no 
 
 Deno.test("W-2: sin comprobante ni mensaje, el aviso dice solo el resultado (nada de factura inventada)", async () => {
   const tracking = await montarTracking();
-  const crm = clienteCrmFalse({ estadoPago: "APPROVED", montoPago: 56000 });
+  const crm = crmClientFalse({ estadoPago: "APPROVED", montoPago: 56000 });
   await seguirCharge(tracking);
   const avisos: string[] = [];
   await reviewTracking(tracking, crm, async (_t, txt) => {
@@ -356,21 +356,21 @@ Deno.test("W-2: sin comprobante ni mensaje, el aviso dice solo el resultado (nad
 
 Deno.test("W-3: el aviso que no se pudo entregar QUEDA EN COLA y se reintenta", async () => {
   const tracking = await montarTracking();
-  const crm = clienteCrmFalse({ estadoPago: "APPROVED", comprobante: { texto: "Comprobante COM-3" } });
+  const crm = crmClientFalse({ estadoPago: "APPROVED", comprobante: { texto: "Comprobante COM-3" } });
   await seguirCharge(tracking);
   let attempts = 0;
-  const sinWindow = async (): Promise<boolean> => {
+  const withoutWindow = async (): Promise<boolean> => {
     attempts++;
     return false; // fuera de la ventana de 24 h y sin plantilla: no se entrega
   };
-  await reviewTracking(tracking, crm, sinWindow);
+  await reviewTracking(tracking, crm, withoutWindow);
   assertEquals(attempts, 1);
   const seguidos = await tracking.abiertos();
   assertEquals(seguidos.length, 1, "el cobro sigue seguido: el pago está cobrado");
   assertEquals(seguidos[0]?.aviso, "Comprobante COM-3", "el aviso queda en cola (no se pierde)");
   assertEquals(seguidos[0]?.notificado, null);
   // El ciclo siguiente lo reintenta (y no vuelve a componerlo).
-  await reviewTracking(tracking, crm, sinWindow);
+  await reviewTracking(tracking, crm, withoutWindow);
   assertEquals(attempts, 2, "el aviso en cola se reintenta");
   // Cuando se entrega, el cobro se cierra.
   await reviewTracking(tracking, crm, async () => true);
@@ -388,7 +388,7 @@ Deno.test("W-1: el estado del pago se compara sin distinguir mayúsculas (no se 
     estado: "recibido",
     pago: "aprobado",
   });
-  const crm = clienteCrmFalse({ pedido: { estado: "recibido", pago: { estado: "APPROVED" } } });
+  const crm = crmClientFalse({ pedido: { estado: "recibido", pago: { estado: "APPROVED" } } });
   const avisos: string[] = [];
   await reviewTracking(tracking, crm, async (_t, txt) => {
     avisos.push(txt);
@@ -409,7 +409,7 @@ Deno.test("W-1: el cobro con el estado en español tampoco se vuelve a avisar", 
     pago: null,
     tipo: "cobro",
   });
-  const crm = clienteCrmFalse({ estadoPago: "APPROVED" });
+  const crm = crmClientFalse({ estadoPago: "APPROVED" });
   const avisos: string[] = [];
   await reviewTracking(tracking, crm, async (_t, txt) => {
     avisos.push(txt);

@@ -12,7 +12,7 @@
  *
  * Si el modelo no sabe (o falla), no se dice nada: el redactor decide con su regla, como antes.
  */
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 import type { Launcher } from "./launcher.ts";
 
 /** El prompt del modelo que dice en qué idioma escribió el cliente. */
@@ -63,7 +63,7 @@ export function createDetectorLanguage(
       });
       return normalizaLanguage(r.texto);
     } catch (e) {
-      logError("idioma_error", e);
+      logFailure("idioma_error", e);
       return null;
     }
   };

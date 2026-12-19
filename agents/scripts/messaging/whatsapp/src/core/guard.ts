@@ -17,7 +17,7 @@
  *      corre aislado y sin secretos, y el perfil trae las mismas reglas.
  */
 import { log } from "./log.ts";
-import { logError } from "./log.ts";
+import { logFailure } from "./log.ts";
 import type { Classifier } from "../agent/classifier.ts";
 import type { Launcher } from "../agent/launcher.ts";
 
@@ -93,7 +93,7 @@ export function createGuardian(op: {
       if (v) return { veredicto: v, fuente: "juez", confianza: null };
       log("guardian_juez_ilegible", { extracto: r.texto.slice(0, 80) });
     } catch (e) {
-      logError("guardian_juez_error", e);
+      logFailure("guardian_juez_error", e);
     }
     return { veredicto: "normal", fuente: "ninguna", confianza: null };
   };

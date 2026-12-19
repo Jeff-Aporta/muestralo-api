@@ -9,20 +9,20 @@ import { assertEquals } from "@std/assert";
 import { assemblePrompt, ESTILO_RESPONSE, WINDOW_HISTORY } from "../../src/agent/dsh-bot.ts";
 import { parsearDsh } from "../../src/agent/dsh.ts";
 import { aliasOfStderr, proveedorOfAlias } from "../../src/agent/launcher.ts";
-import { readRegistro } from "../../src/gateway/branches.ts";
+import { readRegistry } from "../../src/gateway/branches.ts";
 
 Deno.test("asistente: la pila es MiniMax M3 primero y Qwen de OpenRouter de respaldo", () => {
-  const registry = readRegistro("");
+  const registry = readRegistry("");
   assertEquals(registry.charla.modelo, "minimax-m3");
   assertEquals(registry.charla.pila, "minimax-m3,nemo,nemo2,qwen");
   assertEquals(registry.clasificacion.pila, "minimax-m3,nemo,nemo2,qwen");
   // Las ramas heredan la pila de la charla: también caen a Qwen si no hay cuota.
-  const conRama = readRegistro(
+  const withBranch = readRegistry(
     "charla:\n  modelo: minimax-m3\n  pila: minimax-m3,qwen\nramas:\n  - id: pago\n    titulo: Pago\n    descripcion: x\n    accion: crear_pago\n",
   );
-  assertEquals(conRama.ramas[0].pila, "minimax-m3,qwen");
+  assertEquals(withBranch.ramas[0].pila, "minimax-m3,qwen");
   // Una rama con pila propia manda.
-  const propia = readRegistro(
+  const propia = readRegistry(
     "charla:\n  modelo: minimax-m3\n  pila: minimax-m3,qwen\nramas:\n  - id: codigo\n    titulo: Codigo\n    descripcion: x\n    modelo: minimax\n    pila: minimax\n    accion: rechazar_codigo\n",
   );
   assertEquals(propia.ramas[0].pila, "minimax");
@@ -43,10 +43,10 @@ Deno.test("asistente: el prompt lleva el estilo al principio (prefijo estable) y
     role: (i % 2 === 0 ? "user" : "assistant") as "user" | "assistant",
     content: `mensaje viejo ${i}`,
   }));
-  const conWindow = assemblePrompt("# Contrato X", [...long, { role: "user", content: "el ultimo" }]);
-  assert(conWindow.includes("el ultimo"));
-  assert(!conWindow.includes("mensaje viejo 0"));
-  assert(conWindow.includes(`los ultimos ${WINDOW_HISTORY} turnos`));
+  const withWindow = assemblePrompt("# Contrato X", [...long, { role: "user", content: "el ultimo" }]);
+  assert(withWindow.includes("el ultimo"));
+  assert(!withWindow.includes("mensaje viejo 0"));
+  assert(withWindow.includes(`los ultimos ${WINDOW_HISTORY} turnos`));
 });
 
 Deno.test("asistente: del turno se leen los tokens (entrada, salida y caché)", () => {

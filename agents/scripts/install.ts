@@ -137,7 +137,7 @@ const RULES_PUERTO = /^[0-9]{1,5}$/;
  * ========================================================================= */
 
 /** Error de uso o de datos: se sale con el código 2. */
-class ErrorData extends Error {
+class DataFailure extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ErrorDatos";
@@ -145,7 +145,7 @@ class ErrorData extends Error {
 }
 
 /** Error de ejecución (el sistema, el disco, systemd): se sale con el código 1. */
-class ErrorEjecucion extends Error {
+class ExecutionFailure extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ErrorEjecucion";
@@ -184,7 +184,7 @@ function generarUnit(
     .replaceAll("{{PUERTO}}", puerto);
   const leftover = unit.match(/\{\{[A-Za-z0-9_]+\}\}/);
   if (leftover) {
-    throw new ErrorEjecucion(`queda un marcador sin sustituir en la unidad: ${leftover[0]}`);
+    throw new ExecutionFailure(`queda un marcador sin sustituir en la unidad: ${leftover[0]}`);
   }
   return unit;
 }
@@ -204,7 +204,7 @@ async function ejecutarComando(programa: string, args: string[]): Promise<string
   const decodificador = new TextDecoder();
   if (!output.success) {
     const detail = decodificador.decode(output.stderr).trim() || decodificador.decode(output.stdout).trim();
-    throw new ErrorEjecucion(`${programa} ${args.join(" ")} falló: ${detail}`);
+    throw new ExecutionFailure(`${programa} ${args.join(" ")} falló: ${detail}`);
   }
   return decodificador.decode(output.stdout).trim();
 }
@@ -214,9 +214,9 @@ async function esDirectory(route: string): Promise<boolean> {
   try {
     const info = await Deno.stat(route);
     return info.isDirectory;
-  } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return false;
-    throw error;
+  } catch (failure) {
+    if (failure instanceof Deno.errors.NotFound) return false;
+    throw failure;
   }
 }
 
@@ -236,13 +236,13 @@ function parseArgs(argv: string[]): Record<string, string | boolean> {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] as string;
     if (!arg.startsWith("--")) {
-      throw new ErrorData(`argumento que no es una opción: "${arg}" (usa --ayuda)`);
+      throw new DataFailure(`argumento que no es una opción: "${arg}" (usa --ayuda)`);
     }
     const body = arg.slice(2);
     const same = body.indexOf("=");
     const key = same === -1 ? body : body.slice(0, same);
     if (!OPTIONS.has(key)) {
-      throw new ErrorData(`opción desconocida: "--${key}" (usa --ayuda)`);
+      throw new DataFailure(`opción desconocida: "--${key}" (usa --ayuda)`);
     }
     if (same !== -1) {
       flags[key] = body.slice(same + 1);
@@ -254,7 +254,7 @@ function parseArgs(argv: string[]): Record<string, string | boolean> {
     }
     const next = argv[i + 1];
     if (next === undefined || next.startsWith("--")) {
-      throw new ErrorData(`falta el valor de --${body}`);
+      throw new DataFailure(`falta el valor de --${body}`);
     }
     flags[body] = next;
     i += 1;
@@ -349,28 +349,28 @@ export async function ejecutar(
     // --- validación de los datos (código 2) ---
     const app = String(flags.app ?? "").trim();
     if (app.length === 0) {
-      throw new ErrorData("falta --app <prefijo de la app>");
+      throw new DataFailure("falta --app <prefijo de la app>");
     }
     if (!RULES_PREFIX.test(app)) {
-      throw new ErrorData(
+      throw new DataFailure(
         `prefijo inválido: "${app}" (solo minúsculas, dígitos y guiones; empieza y acaba en letra o dígito)`,
       );
     }
     const puerto = String(flags.puerto ?? PUERTO_POR_DEFECTO).trim();
     if (!RULES_PUERTO.test(puerto) || Number(puerto) < 1 || Number(puerto) > 65535) {
-      throw new ErrorData(`puerto inválido: "${puerto}" (un número del 1 al 65535)`);
+      throw new DataFailure(`puerto inválido: "${puerto}" (un número del 1 al 65535)`);
     }
     const user = String(flags.usuario ?? USER_POR_DEFECTO).trim();
     if (user.length === 0 || /\s/.test(user)) {
-      throw new ErrorData(`usuario inválido: "${user}" (sin espacios)`);
+      throw new DataFailure(`usuario inválido: "${user}" (sin espacios)`);
     }
     const base = String(flags.base ?? BASE_POR_DEFECTO).trim();
     if (!base.startsWith("/")) {
-      throw new ErrorData(`la base debe ser una ruta absoluta: "${base}"`);
+      throw new DataFailure(`la base debe ser una ruta absoluta: "${base}"`);
     }
     const appDir = String(flags["app-dir"] ?? `/opt/muestralo/muestralo-${app}-api`).trim();
     if (!appDir.startsWith("/")) {
-      throw new ErrorData(`el directorio de la app debe ser una ruta absoluta: "${appDir}"`);
+      throw new DataFailure(`el directorio de la app debe ser una ruta absoluta: "${appDir}"`);
     }
 
     const install = flags.instalar === true;
@@ -408,23 +408,23 @@ export async function ejecutar(
 
     // --- instalar ---
     if (Deno.uid() !== 0) {
-      throw new ErrorEjecucion("hace falta root para instalar la unidad");
+      throw new ExecutionFailure("hace falta root para instalar la unidad");
     }
     if (!(await esDirectory(base))) {
-      throw new ErrorEjecucion(`no existe la base: ${base}`);
+      throw new ExecutionFailure(`no existe la base: ${base}`);
     }
     if (!(await esDirectory(appDir))) {
-      throw new ErrorEjecucion(`no existe el directorio de la app: ${appDir}`);
+      throw new ExecutionFailure(`no existe el directorio de la app: ${appDir}`);
     }
 
     await installUnit(data, write);
     return 0;
-  } catch (error) {
-    if (error instanceof ErrorData) {
-      writeError(`error: ${error.message}`);
+  } catch (failure) {
+    if (failure instanceof DataFailure) {
+      writeError(`error: ${failure.message}`);
       return 2;
     }
-    const message = error instanceof Error ? error.message : String(error);
+    const message = failure instanceof Error ? failure.message : String(failure);
     writeError(`error: ${message}`);
     return 1;
   }

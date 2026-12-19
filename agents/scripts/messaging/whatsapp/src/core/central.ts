@@ -23,7 +23,7 @@ import { homedir } from "node:os";
 import { join } from "@std/path";
 import { pathToFileURL } from "node:url";
 import { log } from "./log.ts";
-import { logError } from "./log.ts";
+import { logFailure } from "./log.ts";
 
 /** El canal del bus: aquí solo hay WhatsApp (`wpp`). */
 const CANAL = "wpp";
@@ -105,7 +105,7 @@ type PrimitivasBus = {
     id: number,
     state: string,
     idExternal?: string | null,
-    error?: string | null,
+    failure?: string | null,
   ) => void;
   porHash: (db: unknown, canal: string, hash: string) => { companion: unknown; mensaje: unknown } | null;
   hashMensaje: (o: {
@@ -150,7 +150,7 @@ async function primitivas(): Promise<PrimitivasBus | null> {
     } as unknown as PrimitivasBus;
     return primitivasCache;
   } catch (e) {
-    logError("bus_no_disponible", e, { perfil: dirProfile() });
+    logFailure("bus_no_disponible", e, { perfil: dirProfile() });
     return null;
   }
 }
@@ -179,13 +179,13 @@ export function appidCentral(
   destino: string,
   op: { appGenerica: string; roots: string[] },
 ): string {
-  const numero = String(destino ?? "").replace(/\D/g, "");
-  if (numero && op.roots.some((r) => r.replace(/\D/g, "") === numero)) return "inbox";
+  const phone = String(destino ?? "").replace(/\D/g, "");
+  if (phone && op.roots.some((r) => r.replace(/\D/g, "") === phone)) return "inbox";
   return String(app ?? "").trim() || op.appGenerica;
 }
 
 /** Crea el registro central. Con `activo: false`, no hace nada (el bot sigue igual que antes). */
-export function createRegistroCentral(op: { activo: boolean; raiz: string }): RegistroCentral {
+export function createCentralRegistry(op: { activo: boolean; raiz: string }): RegistroCentral {
   const baseOf = (appid: string): string | null => {
     const id = String(appid ?? "").trim();
     if (!id) return null;
@@ -247,7 +247,7 @@ export function createRegistroCentral(op: { activo: boolean; raiz: string }): Re
       } catch {
         /* ya cerrada */
       }
-      logError("registro_central_error", err, { appid: e.appid, base });
+      logFailure("registro_central_error", err, { appid: e.appid, base });
       return { ok: false, appid: e.appid, base, hash, repetido: false, error: String(err) };
     }
   };

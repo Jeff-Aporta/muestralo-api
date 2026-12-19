@@ -124,10 +124,10 @@ export function interpret(
 
   // 5. LAS ÓRDENES DEL BOT: las ejecuta el bot, no el modelo.
   if (/^\/[a-z][\w-]*/i.test(text)) {
-    const sinBarra = text.slice(1);
-    const corte = sinBarra.search(/\s/);
-    const comando = (corte === -1 ? sinBarra : sinBarra.slice(0, corte)).toLowerCase();
-    const argumentos = (corte === -1 ? "" : sinBarra.slice(corte + 1)).trim();
+    const withoutSlash = text.slice(1);
+    const corte = withoutSlash.search(/\s/);
+    const comando = (corte === -1 ? withoutSlash : withoutSlash.slice(0, corte)).toLowerCase();
+    const argumentos = (corte === -1 ? "" : withoutSlash.slice(corte + 1)).trim();
     return { tipo: "comando", comando, argumentos };
   }
 

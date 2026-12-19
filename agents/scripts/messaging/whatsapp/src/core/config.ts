@@ -45,7 +45,7 @@ export function loadSecrets(route = secretsPath()): Secrets {
 }
 
 /** Token para un número: el del entorno, el nombrado por el número, o el primero. */
-export function tokenPara(sec: Secrets, iphone: string): string {
+export function tokenFor(sec: Secrets, iphone: string): string {
   const env = Deno.env.get("WA_TOKEN");
   if (env) return env;
   const name = sec.numeros?.find((n) => n.phone_number_id === iphone)?.token;

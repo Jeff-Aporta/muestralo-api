@@ -12,23 +12,23 @@
 import { assert } from "@std/assert";
 import { assertEquals } from "@std/assert";
 import { createEnrutador } from "../../src/agent/router.ts";
-import { createRegistroAttempts } from "../../src/core/attempts.ts";
+import { createAttemptsRegistry } from "../../src/core/attempts.ts";
 import { createStorageOtp } from "../../src/clients/otp.ts";
 import { createPending } from "../../src/core/pending.ts";
-import { createStorageClientes } from "../../src/clients/clients.ts";
+import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createQueueErrors } from "../../src/core/errors.ts";
-import { readRegistro } from "../../src/gateway/branches.ts";
-import { loadRegistro } from "../../src/gateway/branches.ts";
+import { readRegistry } from "../../src/gateway/branches.ts";
+import { loadRegistry } from "../../src/gateway/branches.ts";
 import { fromFileUrl } from "@std/path";
 import { createTracking } from "../../src/payments/tracking.ts";
-import { createClienteAccess } from "../../src/clients/access.ts";
-import { clienteCrmFalse } from "../gateway/_helpers.ts";
+import { createClientAccess } from "../../src/clients/access.ts";
+import { crmClientFalse } from "../gateway/_helpers.ts";
 import { configOfTest } from "../gateway/_helpers.ts";
 import { launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
 
 /** Un registro mínimo con la rama de acceso (la que mina el enlace). */
-const REGISTRO_ACCESS = [
+const ACCESS_REGISTRY = [
   "charla:",
   "  modelo: nemo",
   "  perfil: dsh-whatsapp-publico",
@@ -49,12 +49,12 @@ const REGISTRO_ACCESS = [
 ].join("\n");
 
 /** Monta el enrutador con el acceso por enlace. */
-async function montar(options: Parameters<typeof clienteCrmFalse>[0] = {}) {
+async function montar(options: Parameters<typeof crmClientFalse>[0] = {}) {
   const dir = await Deno.makeTempDir();
   const cfg = configOfTest(dir);
-  const registry = readRegistro(REGISTRO_ACCESS);
+  const registry = readRegistry(ACCESS_REGISTRY);
   const launcher = launcherFalse();
-  const crm = clienteCrmFalse(options);
+  const crm = crmClientFalse(options);
   const enrutador = createEnrutador({
     cfg,
     registro: registry,
@@ -63,11 +63,11 @@ async function montar(options: Parameters<typeof clienteCrmFalse>[0] = {}) {
     errores: createQueueErrors(cfg.archivoErrores),
     otp: createStorageOtp(cfg.archivoOtp),
     pendientes: createPending(cfg.archivoPendientes),
-    clientes: createStorageClientes(cfg.archivoClientes),
+    clientes: createClientsStorage(cfg.archivoClientes),
     roles: async () => "usuario",
-    intentos: createRegistroAttempts(cfg.archivoIntentos),
+    intentos: createAttemptsRegistry(cfg.archivoIntentos),
     seguimiento: createTracking(cfg.archivoSeguimiento),
-    acceso: createClienteAccess(crm),
+    acceso: createClientAccess(crm),
   });
   const ctx = (text: string): CtxRama => ({
     canal: "whatsapp",
@@ -81,7 +81,7 @@ async function montar(options: Parameters<typeof clienteCrmFalse>[0] = {}) {
 }
 
 Deno.test("acceso: el registro real tiene la rama de acceso (la detecta el clasificador, sin patrones)", () => {
-  const registry = loadRegistro(fromFileUrl(new URL("../../config/branches.yml", import.meta.url)));
+  const registry = loadRegistry(fromFileUrl(new URL("../../config/branches.yml", import.meta.url)));
   const rama = registry.ramas.find((r) => r.id === "acceso");
   assertEquals(rama?.accion, "acceso_enlace");
 });

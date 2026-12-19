@@ -14,8 +14,8 @@
 const RE_BSUID = /^[A-Z]{2}(\.ENT)?\.[A-Za-z0-9]{1,128}$/;
 
 /** ¿Es un BSUID? (un teléfono nunca lo es: no lleva punto). */
-export function esBsuid(valor: string | null | undefined): boolean {
-  return typeof valor === "string" && RE_BSUID.test(valor);
+export function esBsuid(value: string | null | undefined): boolean {
+  return typeof value === "string" && RE_BSUID.test(value);
 }
 
 /** El BSUID de un mensaje entrante: `from_user_id`, o el `user_id` del contacto del mismo evento. */
@@ -38,10 +38,10 @@ export function normalizePayload(payload: unknown): { payload: unknown; bsuid: n
   const entry = raiz.entry.map((e) => {
     const cambios = Array.isArray((e as { changes?: unknown[] })?.changes) ? (e as { changes: unknown[] }).changes : [];
     const newCambios = cambios.map((c) => {
-      const valor = ((c as { value?: Record<string, unknown> })?.value ?? {}) as Record<string, unknown>;
-      const messages = Array.isArray(valor["messages"]) ? (valor["messages"] as Record<string, unknown>[]) : [];
+      const value = ((c as { value?: Record<string, unknown> })?.value ?? {}) as Record<string, unknown>;
+      const messages = Array.isArray(value["messages"]) ? (value["messages"] as Record<string, unknown>[]) : [];
       if (!messages.length) return c;
-      const contacts = Array.isArray(valor["contacts"]) ? (valor["contacts"] as Record<string, unknown>[]) : [];
+      const contacts = Array.isArray(value["contacts"]) ? (value["contacts"] as Record<string, unknown>[]) : [];
       let hubo = false;
       const nuevos = messages.map((m) => {
         if (!m || typeof m !== "object") return m;
@@ -53,8 +53,8 @@ export function normalizePayload(payload: unknown): { payload: unknown; bsuid: n
         return { ...m, from: bsuid };
       });
       if (!hubo) return c;
-      const contactsConWaId = contacts.map((ct) => (ct?.["wa_id"] ? ct : { ...ct, wa_id: ct?.["user_id"] }));
-      return { ...(c as Record<string, unknown>), value: { ...valor, contacts: contactsConWaId, messages: nuevos } };
+      const contactsWithWaId = contacts.map((ct) => (ct?.["wa_id"] ? ct : { ...ct, wa_id: ct?.["user_id"] }));
+      return { ...(c as Record<string, unknown>), value: { ...value, contacts: contactsWithWaId, messages: nuevos } };
     });
     return { ...(e as Record<string, unknown>), changes: newCambios };
   });
@@ -62,8 +62,8 @@ export function normalizePayload(payload: unknown): { payload: unknown; bsuid: n
 }
 
 /** El destinatario de un envío: un BSUID tal cual, un teléfono solo con dígitos. */
-export function destinatario(valor: unknown): string {
-  const text = String(valor ?? "").trim();
+export function destinatario(value: unknown): string {
+  const text = String(value ?? "").trim();
   if (esBsuid(text)) return text;
   return text.replace(/\D/g, "");
 }

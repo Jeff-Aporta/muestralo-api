@@ -4,7 +4,7 @@
  * conversación, solo responde el último (el historial ya incluye los anteriores): `vigente()` lo dice.
  * Un trabajo que falla no frena a los demás ni tumba el proceso.
  */
-import { logError } from "./log.ts";
+import { logFailure } from "./log.ts";
 import type { Queue } from "./schemas.ts";
 import type { StateQueue } from "./schemas.ts";
 import type { Work } from "./schemas.ts";
@@ -42,7 +42,7 @@ export function createQueue(concurrencia: number): Queue {
         try {
           await t.ejecutar();
         } catch (e) {
-          logError("cola_trabajo", e, { iconversacion: t.iconversacion, idMensaje: t.idMensaje });
+          logFailure("cola_trabajo", e, { iconversacion: t.iconversacion, idMensaje: t.idMensaje });
         } finally {
           liberar();
           pending--;

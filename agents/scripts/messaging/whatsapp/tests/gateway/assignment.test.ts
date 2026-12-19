@@ -104,7 +104,7 @@ async function montar() {
   await wa.seed();
   const asignacion = createAssignment({ wa, apps: APPS, appGenerica: "chat-assistant" });
   const sent: { iphone: string; cuerpo: Record<string, unknown> }[] = [];
-  const pedidosBot: { perfil: string; prompt: string }[] = [];
+  const botOrders: { perfil: string; prompt: string }[] = [];
   const queue = createQueue(2);
   const gw = createGateway({
     ...EXTRAS,
@@ -119,7 +119,7 @@ async function montar() {
     },
     cortesia: () => Promise.resolve({ ok: true, wamid: null, error: null, codigo: null, intentos: 1, reintentable: false }),
     bot: (profile, prompt) => {
-      pedidosBot.push({ perfil: profile, prompt });
+      botOrders.push({ perfil: profile, prompt });
       return Promise.resolve("Hola, soy el bot.");
     },
   });
@@ -137,7 +137,7 @@ async function montar() {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }));
   const drenar = () => queue.drenar(2000);
-  return { db, wa, gw, post, admin, drenar, enviados: sent, pedidosBot, asignacion };
+  return { db, wa, gw, post, admin, drenar, enviados: sent, pedidosBot: botOrders, asignacion };
 }
 
 /** Lo que el bot respondió (la primera línea de texto que salió). */
@@ -147,14 +147,14 @@ function responseOf(sent: { cuerpo: Record<string, unknown> }[]): string {
 }
 
 /** Los logs que se escribieron mientras se hacía la prueba. */
-async function conLogs<T>(f: () => Promise<T>): Promise<{ resultado: T; logs: Record<string, any>[] }> {
+async function withLogs<T>(f: () => Promise<T>): Promise<{ resultado: T; logs: Record<string, any>[] }> {
   const original = console.log;
   const lines: string[] = [];
   console.log = (...args: unknown[]) => {
     lines.push(args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" "));
   };
   try {
-    const resultado = await f();
+    const result = await f();
     const logs = lines.flatMap((l) => {
       try {
         const j = JSON.parse(l);
@@ -163,20 +163,20 @@ async function conLogs<T>(f: () => Promise<T>): Promise<{ resultado: T; logs: Re
         return [];
       }
     });
-    return { resultado, logs };
+    return { resultado: result, logs };
   } finally {
     console.log = original;
   }
 }
 
 Deno.test("asignacion: un número SIN appid lo atiende el asistente genérico (no se queda mudo)", async () => {
-  const { post, drenar, pedidosBot, enviados: sent, db } = await montar();
+  const { post, drenar, pedidosBot: botOrders, enviados: sent, db } = await montar();
   // Un número que no está en la tabla: no tiene appid propia.
   await post(payload("9999", "wamid.SIN", "hola"));
   await drenar();
-  assertEquals(pedidosBot.length, 1, "el número sin appid también recibe respuesta");
-  assertEquals(pedidosBot[0]?.perfil, "perfil-chat-assistant", "lo atiende el asistente genérico");
-  assert(pedidosBot[0]?.prompt.startsWith("# Contrato: Chat Assistant"), "con el contrato del genérico");
+  assertEquals(botOrders.length, 1, "el número sin appid también recibe respuesta");
+  assertEquals(botOrders[0]?.perfil, "perfil-chat-assistant", "lo atiende el asistente genérico");
+  assert(botOrders[0]?.prompt.startsWith("# Contrato: Chat Assistant"), "con el contrato del genérico");
   assertEquals(responseOf(sent), "Hola, soy el bot.");
   await db.destroy();
 });
@@ -191,17 +191,17 @@ Deno.test("asignacion: un número nuevo se registra y se le puede asignar appid 
   // Y se le puede asignar una app en caliente, sin esperar a ningún arranque.
   const cambio = await admin("/asignaciones", "POST", { iphone: "9999", app: "peon" });
   assertEquals(cambio.status, 200);
-  const despues = (await asignacion.listar()).find((f) => f.iphone === "9999");
-  assertEquals(despues?.app, "peon", "el número nuevo ya tiene su appid");
-  assertEquals(despues?.appEfectiva, "peon");
+  const afterwards = (await asignacion.listar()).find((f) => f.iphone === "9999");
+  assertEquals(afterwards?.app, "peon", "el número nuevo ya tiene su appid");
+  assertEquals(afterwards?.appEfectiva, "peon");
   await db.destroy();
 });
 
 Deno.test("asignacion: cambiar la app de un número se nota en el SIGUIENTE mensaje (sin reiniciar)", async () => {
-  const { post, admin, drenar, pedidosBot, db } = await montar();
+  const { post, admin, drenar, pedidosBot: botOrders, db } = await montar();
   await post(payload(PH2, "wamid.1", "hola"));
   await drenar();
-  assertEquals(pedidosBot[0]?.perfil, "perfil-demo", "el número de producción lo atendía la app de ejemplo");
+  assertEquals(botOrders[0]?.perfil, "perfil-demo", "el número de producción lo atendía la app de ejemplo");
 
   // EL CAMBIO EN CALIENTE: se pide por la ruta de administración, con su token.
   const cambio = await admin("/asignaciones", "POST", { iphone: PH2, app: "peon" });
@@ -209,19 +209,19 @@ Deno.test("asignacion: cambiar la app de un número se nota en el SIGUIENTE mens
 
   await post(payload(PH2, "wamid.2", "hola otra vez"));
   await drenar();
-  assertEquals(pedidosBot.length, 2);
-  assertEquals(pedidosBot[1]?.perfil, "perfil-peon", "el siguiente mensaje lo atiende la app nueva");
-  assert(pedidosBot[1]?.prompt.startsWith("# Contrato: Peon"), "con el contrato de la app nueva");
+  assertEquals(botOrders.length, 2);
+  assertEquals(botOrders[1]?.perfil, "perfil-peon", "el siguiente mensaje lo atiende la app nueva");
+  assert(botOrders[1]?.prompt.startsWith("# Contrato: Peon"), "con el contrato de la app nueva");
   await db.destroy();
 });
 
 Deno.test("asignacion: quitar la app devuelve el número al asistente genérico", async () => {
-  const { post, admin, drenar, pedidosBot, db } = await montar();
+  const { post, admin, drenar, pedidosBot: botOrders, db } = await montar();
   const cambio = await admin("/asignaciones", "POST", { iphone: PH2, app: null });
   assertEquals(cambio.status, 200);
   await post(payload(PH2, "wamid.3", "hola"));
   await drenar();
-  assertEquals(pedidosBot[0]?.perfil, "perfil-chat-assistant", "sin appid propia lo atiende el genérico");
+  assertEquals(botOrders[0]?.perfil, "perfil-chat-assistant", "sin appid propia lo atiende el genérico");
   await db.destroy();
 });
 
@@ -243,22 +243,22 @@ Deno.test("asignacion: una app puede atender varios números y un número solo u
 });
 
 Deno.test("asignacion: la app asignada que no existe se rechaza; la que está desactivada, cae al genérico y queda en el log", async () => {
-  const { admin, post, drenar, pedidosBot, asignacion, wa, db } = await montar();
+  const { admin, post, drenar, pedidosBot: botOrders, asignacion, wa, db } = await montar();
   const mala = await admin("/asignaciones", "POST", { iphone: PH2, app: "no-existe" });
   assertEquals(mala.status, 400, "no se puede asignar una app que no existe");
 
   // La app existe pero está desactivada: el número cae al genérico (no se queda mudo) y queda en el log.
   await wa.vincularApp({ slug: "demo", bactivo: false });
-  const { resultado, logs } = await conLogs(async () => {
+  const { resultado: result, logs } = await withLogs(async () => {
     await post(payload(PH2, "wamid.4", "hola"));
     await drenar();
     return await asignacion.resolver(PH2);
   });
-  assertEquals(resultado.slug, "chat-assistant", "el número cae al asistente genérico");
-  assertEquals(resultado.motivo, 'la app "demo" esta desactivada', "y se dice por qué");
+  assertEquals(result.slug, "chat-assistant", "el número cae al asistente genérico");
+  assertEquals(result.motivo, 'la app "demo" esta desactivada', "y se dice por qué");
   assert(logs.some((l) => l["evento"] === "asignacion_caida"), "queda registrado en el log");
-  assertEquals(pedidosBot.length, 1, "el número sigue recibiendo respuesta");
-  assertEquals(pedidosBot[0]?.perfil, "perfil-chat-assistant");
+  assertEquals(botOrders.length, 1, "el número sigue recibiendo respuesta");
+  assertEquals(botOrders[0]?.perfil, "perfil-chat-assistant");
   await db.destroy();
 });
 
@@ -287,17 +287,17 @@ Deno.test("asignacion: el estado se ve al instante (qué números hay, con qué 
   const apps = await (await admin("/apps")).json() as { slug: string; numeros: { iphone: string }[] }[];
   assertEquals(apps.find((a) => a.slug === "demo")?.numeros.map((n) => n.iphone), [PH2], "la app sale con su número");
   await admin("/asignaciones", "POST", { iphone: PH2, app: "peon" });
-  const despues = await (await admin("/apps")).json() as { slug: string; numeros: { iphone: string }[] }[];
-  assertEquals(despues.find((a) => a.slug === "demo")?.numeros, [], "el número ya no está en la app de ejemplo");
-  assertEquals(despues.find((a) => a.slug === "peon")?.numeros.map((n) => n.iphone), [PH2], "y ya está en la app nueva");
+  const afterwards = await (await admin("/apps")).json() as { slug: string; numeros: { iphone: string }[] }[];
+  assertEquals(afterwards.find((a) => a.slug === "demo")?.numeros, [], "el número ya no está en la app de ejemplo");
+  assertEquals(afterwards.find((a) => a.slug === "peon")?.numeros.map((n) => n.iphone), [PH2], "y ya está en la app nueva");
   await db.destroy();
 });
 
 Deno.test("asignacion: el cambio de app pide el token de administración", async () => {
   const { gw, db } = await montar();
-  const sinToken = await gw.fetch(new Request("http://t/asignaciones", { method: "POST", body: JSON.stringify({ iphone: PH2, app: "peon" }) }));
-  assertEquals(sinToken.status, 401, "sin token no se cambia nada");
-  const sinTokenListing = await gw.fetch(new Request("http://t/asignaciones"));
-  assertEquals(sinTokenListing.status, 401, "ni se ve el estado");
+  const withoutToken = await gw.fetch(new Request("http://t/asignaciones", { method: "POST", body: JSON.stringify({ iphone: PH2, app: "peon" }) }));
+  assertEquals(withoutToken.status, 401, "sin token no se cambia nada");
+  const withoutTokenListing = await gw.fetch(new Request("http://t/asignaciones"));
+  assertEquals(withoutTokenListing.status, 401, "ni se ve el estado");
   await db.destroy();
 });

@@ -10,20 +10,20 @@ import { createMotor } from "../../src/agent/bot.ts";
 import type { ClienteTelegram, Destino } from "../../src/channel/telegram-api.ts";
 
 // El estado (los temas) va a una carpeta temporal: las pruebas no tocan el estado de verdad.
-const carpeta = await Deno.makeTempDir({ prefix: "bot-test-" });
-Deno.env.set("TELEGRAM_ESTADO_DIR", carpeta);
+const folder = await Deno.makeTempDir({ prefix: "bot-test-" });
+Deno.env.set("TELEGRAM_ESTADO_DIR", folder);
 globalThis.addEventListener("unload", () => {
   try {
-    Deno.removeSync(carpeta, { recursive: true });
+    Deno.removeSync(folder, { recursive: true });
   } catch {
     // nada
   }
 });
 
 /** Un cliente de Telegram falso: guarda lo que se le manda. */
-function clienteFalse(): { cliente: ClienteTelegram; enviados: { destino: Destino; texto: string }[] } {
+function clientFalse(): { cliente: ClienteTelegram; enviados: { destino: Destino; texto: string }[] } {
   const sent: { destino: Destino; texto: string }[] = [];
-  const cliente = {
+  const client = {
     base: "https://api.telegram.org",
     listo: true,
     getMe: () => Promise.resolve({}),
@@ -38,7 +38,7 @@ function clienteFalse(): { cliente: ClienteTelegram; enviados: { destino: Destin
     answerCallbackQuery: () => Promise.resolve(true),
     sendFichero: () => Promise.resolve({}),
   } as unknown as ClienteTelegram;
-  return { cliente, enviados: sent };
+  return { cliente: client, enviados: sent };
 }
 
 /** Un update de Telegram con texto. */
@@ -57,9 +57,9 @@ function update(text: string, chatId = 100, threadId = 0, messageId = 1): unknow
 }
 
 Deno.test("una cortesía se contesta al instante, en su hilo", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
+  const { cliente: client, enviados: sent } = clientFalse();
   const motor = createMotor({
-    cliente,
+    cliente: client,
     atajo: (t) => (t.trim() === "hola" ? { id: "saludo", response: "Hola." } : null),
   });
   const r = await motor.atender(update("hola", 100, 7));
@@ -71,10 +71,10 @@ Deno.test("una cortesía se contesta al instante, en su hilo", async () => {
 });
 
 Deno.test("un mensaje que NO es cortesía va al modelo (inyectado)", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
+  const { cliente: client, enviados: sent } = clientFalse();
   let llegoAlModelo = "";
   const motor = createMotor({
-    cliente,
+    cliente: client,
     atajo: () => null,
     contestar: (m) => {
       llegoAlModelo = m.texto;
@@ -88,10 +88,10 @@ Deno.test("un mensaje que NO es cortesía va al modelo (inyectado)", async () =>
 });
 
 Deno.test("una regla que lo prohíbe se NIEGA: la negativa la redacta el agente (nunca un texto fijo)", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
+  const { cliente: client, enviados: sent } = clientFalse();
   let decisionRecibida = "";
   const motor = createMotor({
-    cliente,
+    cliente: client,
     atajo: () => null,
     reglas: () => ({ prohibe: ["^borra\\b"] }),
     contestar: (_m, d) => {
@@ -108,9 +108,9 @@ Deno.test("una regla que lo prohíbe se NIEGA: la negativa la redacta el agente 
 });
 
 Deno.test("con agente, una cortesía TAMBIÉN la contesta el agente (no el atajo enlatado)", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
+  const { cliente: client, enviados: sent } = clientFalse();
   const motor = createMotor({
-    cliente,
+    cliente: client,
     atajo: (t) => (t.trim() === "hola" ? { id: "saludo", response: "Hola." } : null),
     contestar: (m, d) => `agente(${d.tipo}): ${m.texto}`,
   });
@@ -120,9 +120,9 @@ Deno.test("con agente, una cortesía TAMBIÉN la contesta el agente (no el atajo
 });
 
 Deno.test("con agente, una orden que el despliegue no atiende la contesta el agente", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
+  const { cliente: client, enviados: sent } = clientFalse();
   const motor = createMotor({
-    cliente,
+    cliente: client,
     atajo: () => null,
     comando: () => null,
     contestar: (m, d) => `agente(${d.tipo}): ${m.texto}`,
@@ -133,8 +133,8 @@ Deno.test("con agente, una orden que el despliegue no atiende la contesta el age
 });
 
 Deno.test("el mismo mensaje NO se atiende dos veces", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
-  const motor = createMotor({ cliente, atajo: () => ({ id: "x", response: "ok" }) });
+  const { cliente: client, enviados: sent } = clientFalse();
+  const motor = createMotor({ cliente: client, atajo: () => ({ id: "x", response: "ok" }) });
   await motor.atender(update("hola", 100, 0, 42));
   const segundo = await motor.atender(update("hola", 100, 0, 42));
   assertEquals(segundo.tipo, "duplicado");
@@ -142,8 +142,8 @@ Deno.test("el mismo mensaje NO se atiende dos veces", async () => {
 });
 
 Deno.test("el mismo message_id en DOS temas son dos mensajes", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
-  const motor = createMotor({ cliente, atajo: () => ({ id: "x", response: "ok" }) });
+  const { cliente: client, enviados: sent } = clientFalse();
+  const motor = createMotor({ cliente: client, atajo: () => ({ id: "x", response: "ok" }) });
   await motor.atender(update("hola", 100, 5, 42));
   const other = await motor.atender(update("hola", 100, 6, 42));
   assertEquals(other.tipo, "atendido");
@@ -152,10 +152,10 @@ Deno.test("el mismo message_id en DOS temas son dos mensajes", async () => {
 });
 
 Deno.test("una orden del bot la ejecuta el bot (sin modelo)", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
+  const { cliente: client, enviados: sent } = clientFalse();
   let llamoAlModelo = false;
   const motor = createMotor({
-    cliente,
+    cliente: client,
     atajo: () => null,
     comando: (name, argumentos) => `orden ${name} ${argumentos}`.trim(),
     contestar: () => {
@@ -170,8 +170,8 @@ Deno.test("una orden del bot la ejecuta el bot (sin modelo)", async () => {
 });
 
 Deno.test("un tema nuevo se registra y no se contesta", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
-  const motor = createMotor({ cliente, atajo: () => null });
+  const { cliente: client, enviados: sent } = clientFalse();
+  const motor = createMotor({ cliente: client, atajo: () => null });
   const r = await motor.atender({
     update_id: 9,
     message: {
@@ -187,8 +187,8 @@ Deno.test("un tema nuevo se registra y no se contesta", async () => {
 });
 
 Deno.test("un mensaje con medio y sin texto no se contesta (lo atiende el camino de los medios)", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
-  const motor = createMotor({ cliente, atajo: () => null });
+  const { cliente: client, enviados: sent } = clientFalse();
+  const motor = createMotor({ cliente: client, atajo: () => null });
   const r = await motor.atender({
     update_id: 11,
     message: {
@@ -204,8 +204,8 @@ Deno.test("un mensaje con medio y sin texto no se contesta (lo atiende el camino
 });
 
 Deno.test("un update que no es un mensaje se ignora", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
-  const motor = createMotor({ cliente });
+  const { cliente: client, enviados: sent } = clientFalse();
+  const motor = createMotor({ cliente: client });
   const r = await motor.atender({ update_id: 12, poll_answer: { poll_id: "1" } });
   assertEquals(r.tipo, "ignorado");
   assertEquals(sent.length, 0);

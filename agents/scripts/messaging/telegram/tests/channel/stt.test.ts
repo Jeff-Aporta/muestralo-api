@@ -16,11 +16,11 @@ import { createTranscriptor } from "../../src/channel/stt.ts";
 import type { ClienteTelegram, Destino } from "../../src/channel/telegram-api.ts";
 
 // El estado (los temas) va a una carpeta temporal: las pruebas no tocan el estado de verdad.
-const carpeta = await Deno.makeTempDir({ prefix: "stt-test-" });
-Deno.env.set("TELEGRAM_ESTADO_DIR", carpeta);
+const folder = await Deno.makeTempDir({ prefix: "stt-test-" });
+Deno.env.set("TELEGRAM_ESTADO_DIR", folder);
 globalThis.addEventListener("unload", () => {
   try {
-    Deno.removeSync(carpeta, { recursive: true });
+    Deno.removeSync(folder, { recursive: true });
   } catch {
     // nada
   }
@@ -58,16 +58,16 @@ function fetchFalse(response: (call: number) => Response) {
 }
 
 /** La respuesta buena de Groq (la transcripción). */
-const CON_TEXT = (text: string): Response => Response.json({ text: text });
+const WITH_TEXT = (text: string): Response => Response.json({ text: text });
 
 /** La respuesta mala (cuota agotada). */
-const SIN_QUOTA = (): Response => Response.json({ error: { message: "rate limit" } }, { status: 429 });
+const WITHOUT_QUOTA = (): Response => Response.json({ error: { message: "rate limit" } }, { status: 429 });
 
 /** Un cliente de Telegram falso: guarda lo que se le manda y devuelve un audio. */
-function clienteFalse(): { cliente: ClienteTelegram; enviados: { destino: Destino; texto: string }[]; bajados: string[] } {
+function clientFalse(): { cliente: ClienteTelegram; enviados: { destino: Destino; texto: string }[]; bajados: string[] } {
   const sent: { destino: Destino; texto: string }[] = [];
   const bajados: string[] = [];
-  const cliente = {
+  const client = {
     base: "https://api.telegram.org",
     listo: true,
     getMe: () => Promise.resolve({}),
@@ -86,7 +86,7 @@ function clienteFalse(): { cliente: ClienteTelegram; enviados: { destino: Destin
       return Promise.resolve({ nombre: "nota.ogg", tipo: "audio/ogg", datos: AUDIO });
     },
   } as unknown as ClienteTelegram;
-  return { cliente, enviados: sent, bajados };
+  return { cliente: client, enviados: sent, bajados };
 }
 
 /** Un update de Telegram con una nota de voz. */
@@ -105,7 +105,7 @@ function updateVoice(chatId = 100, threadId = 0, messageId = 7): unknown {
 }
 
 Deno.test("stt: la nota de voz se transcribe con el módulo compartido (Groq, el modelo de Whisper)", async () => {
-  const f = fetchFalse(() => CON_TEXT("quiero dos pizzas margarita"));
+  const f = fetchFalse(() => WITH_TEXT("quiero dos pizzas margarita"));
   const stt = createTranscriptor({ llaves: { groq: ["gsk_una", "gsk_dos", "gsk_tres"] }, fetch: f.pedir });
   const r = await stt(AUDIO, { nombre: "nota.ogg", tipo: "audio/ogg" });
   assertEquals([r.ok, r.texto], [true, "quiero dos pizzas margarita"]);
@@ -117,7 +117,7 @@ Deno.test("stt: la nota de voz se transcribe con el módulo compartido (Groq, el
 });
 
 Deno.test("stt: si una llave falla (sin cuota), prueba con la siguiente y sale con el texto", async () => {
-  const f = fetchFalse((n) => (n === 0 ? SIN_QUOTA() : CON_TEXT("hola")));
+  const f = fetchFalse((n) => (n === 0 ? WITHOUT_QUOTA() : WITH_TEXT("hola")));
   const stt = createTranscriptor({ llaves: { groq: ["gsk_falla1", "gsk_falla2"] }, fetch: f.pedir });
   const r = await stt(AUDIO, { tipo: "audio/ogg" });
   assertEquals([r.ok, r.texto], [true, "hola"]);
@@ -126,18 +126,18 @@ Deno.test("stt: si una llave falla (sin cuota), prueba con la siguiente y sale c
 });
 
 Deno.test("stt: sin llaves no hay transcripción (y el bot lo sabe: no se calla)", async () => {
-  const stt = createTranscriptor({ llaves: { groq: [] }, fetch: fetchFalse(() => CON_TEXT("x")).pedir });
+  const stt = createTranscriptor({ llaves: { groq: [] }, fetch: fetchFalse(() => WITH_TEXT("x")).pedir });
   const r = await stt(AUDIO, { tipo: "audio/ogg" });
   assertEquals(r.ok, false);
   assert(r.error, "dice por qué falló");
 });
 
 Deno.test("stt: la nota de voz se baja de Telegram, se transcribe y el modelo contesta con el texto", async () => {
-  const { cliente, enviados: sent, bajados } = clienteFalse();
-  const f = fetchFalse(() => CON_TEXT("quiero dos pizzas margarita"));
+  const { cliente: client, enviados: sent, bajados } = clientFalse();
+  const f = fetchFalse(() => WITH_TEXT("quiero dos pizzas margarita"));
   let llegoAlModelo = "";
   const motor = createMotor({
-    cliente,
+    cliente: client,
     atajo: () => null,
     transcribir: createTranscriptor({ llaves: { groq: ["gsk_flujo1"] }, fetch: f.pedir }),
     contestar: (m) => {
@@ -154,11 +154,11 @@ Deno.test("stt: la nota de voz se baja de Telegram, se transcribe y el modelo co
 });
 
 Deno.test("stt: si el STT falla y hay agente, el AGENTE contesta sabiendo que no se pudo transcribir (nunca un texto fijo)", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
-  const f = fetchFalse(() => SIN_QUOTA());
+  const { cliente: client, enviados: sent } = clientFalse();
+  const f = fetchFalse(() => WITHOUT_QUOTA());
   let reason = "";
   const motor = createMotor({
-    cliente,
+    cliente: client,
     atajo: () => null,
     transcribir: createTranscriptor({ llaves: { groq: ["gsk_flujo2"] }, fetch: f.pedir, esperaMs: 1 }),
     contestar: (_m, d) => {
@@ -174,10 +174,10 @@ Deno.test("stt: si el STT falla y hay agente, el AGENTE contesta sabiendo que no
 });
 
 Deno.test("stt: si el STT falla y NO hay agente, el motor pide el mensaje por texto (no se queda mudo)", async () => {
-  const { cliente, enviados: sent } = clienteFalse();
-  const f = fetchFalse(() => SIN_QUOTA());
+  const { cliente: client, enviados: sent } = clientFalse();
+  const f = fetchFalse(() => WITHOUT_QUOTA());
   const motor = createMotor({
-    cliente,
+    cliente: client,
     atajo: () => null,
     transcribir: createTranscriptor({ llaves: { groq: ["gsk_flujo2"] }, fetch: f.pedir, esperaMs: 1 }),
   });
@@ -191,7 +191,7 @@ Deno.test("stt: el audio real (una nota de voz) se manda a Groq entero, con su n
   // El audio de verdad (una nota de voz de 4 s, ogg/opus): el que se usa en la prueba real.
   const audio = await Deno.readFile(new URL("../test-note.ogg", import.meta.url));
   assertEquals(new TextDecoder().decode(audio.slice(0, 4)), "OggS", "el audio de prueba es un Ogg de verdad");
-  const f = fetchFalse(() => CON_TEXT("hola, quiero dos pizzas margarita"));
+  const f = fetchFalse(() => WITH_TEXT("hola, quiero dos pizzas margarita"));
   const stt = createTranscriptor({ llaves: { groq: ["gsk_real"] }, fetch: f.pedir });
   const r = await stt(audio, { nombre: "test-note.ogg", tipo: "audio/ogg" });
   assertEquals(r.ok, true);

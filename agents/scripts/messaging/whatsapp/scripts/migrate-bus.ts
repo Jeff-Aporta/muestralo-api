@@ -29,7 +29,7 @@ import { pathToFileURL } from "node:url";
 import { existsSync } from "node:fs";
 import { routeBaseOfApp } from "../src/core/central.ts";
 import { loadConfig, loadSecrets } from "../src/core/config.ts";
-import { log, logError } from "../src/core/log.ts";
+import { log, logFailure } from "../src/core/log.ts";
 
 /** El canal del bus: aquí solo hay WhatsApp. */
 const CANAL = "wpp";
@@ -61,7 +61,7 @@ type PrimitivasBus = {
     id: number,
     state: string,
     idExternal?: string | null,
-    error?: string | null,
+    failure?: string | null,
   ) => void;
   porHash: (db: unknown, canal: string, hash: string) => { companion: unknown; mensaje: unknown } | null;
   hashMensaje: (o: {
@@ -143,7 +143,7 @@ async function primitivas(): Promise<PrimitivasBus | null> {
       evento: db.evento,
     } as unknown as PrimitivasBus;
   } catch (e) {
-    logError("bus_no_disponible", e, { perfil: dirProfile() });
+    logFailure("bus_no_disponible", e, { perfil: dirProfile() });
     return null;
   }
 }
@@ -161,10 +161,10 @@ function tieneTable(db: DatabaseSync, table: string): boolean {
  * LA COPIA DE SEGURIDAD (consistente: `VACUUM INTO` incluye lo que está en el WAL).
  * Va a una carpeta FECHA antes de tocar nada. Devuelve la ruta del fichero copiado.
  */
-export function copyOfSecurity(origin: string, carpeta: string): string | null {
+export function copyOfSecurity(origin: string, folder: string): string | null {
   try {
-    Deno.mkdirSync(carpeta, { recursive: true });
-    const destino = join(carpeta, "whatsapp.sqlite");
+    Deno.mkdirSync(folder, { recursive: true });
+    const destino = join(folder, "whatsapp.sqlite");
     if (existsSync(destino)) return destino;
     const db = new DatabaseSync(origin, { readOnly: true });
     try {
@@ -174,7 +174,7 @@ export function copyOfSecurity(origin: string, carpeta: string): string | null {
     }
     return destino;
   } catch (e) {
-    logError("respaldo_fallo", e, { origen: origin, carpeta });
+    logFailure("respaldo_fallo", e, { origen: origin, carpeta: folder });
     return null;
   }
 }
@@ -238,8 +238,8 @@ export async function migrarBases(op: {
   if (!p) throw new Error("el bus no está instalado: no se puede migrar con su esquema");
 
   // 1) LA COPIA DE SEGURIDAD, ANTES de tocar nada.
-  const carpeta = op.carpetaRespaldo ?? join(dirname(origin), `respaldo-${brand()}`);
-  const respaldo = copyOfSecurity(origin, carpeta);
+  const folder = op.carpetaRespaldo ?? join(dirname(origin), `respaldo-${brand()}`);
+  const respaldo = copyOfSecurity(origin, folder);
 
   // 2) EL ORIGEN (solo lectura).
   const src = new DatabaseSync(origin, { readOnly: true });
@@ -272,8 +272,8 @@ export async function migrarBases(op: {
   /** El appid de una conversación: la app que atiende el número; la del autor, `inbox`. */
   const appidOf = (conv: RowConversacion): string => {
     const contact = contacts.get(conv.icontacto);
-    const numero = String(contact?.waid ?? "").replace(/\D/g, "");
-    if (numero && op.roots.some((r) => r.replace(/\D/g, "") === numero)) return "inbox";
+    const phone = String(contact?.waid ?? "").replace(/\D/g, "");
+    if (phone && op.roots.some((r) => r.replace(/\D/g, "") === phone)) return "inbox";
     return conv.app.trim() || op.appGenerica;
   };
 
@@ -301,14 +301,14 @@ export async function migrarBases(op: {
   }
 
   // 4) ESCRIBIR (con las primitivas del bus: el esquema y el hash son los suyos).
-  const resultados: AppResult[] = [];
+  const results: AppResult[] = [];
   for (const [appid, group] of [...porApp.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     const base = routeBaseOfApp(appid, op.raiz);
     const abierta = p.abrirBase(base);
     const db = abierta.db;
     let nuevos = 0;
     let threads = 0;
-    let despues = 0;
+    let after = 0;
     try {
       // Los hilos (uno por conversación).
       for (const conv of group.convs) {
@@ -334,7 +334,7 @@ export async function migrarBases(op: {
         });
         const previo = p.porHash(db, CANAL, hash);
         if (previo?.mensaje) {
-          despues++;
+          after++;
           continue;
         }
         const key = p.abrirHilo(db, { appid, canal: CANAL, destino, hilo: null, nombre: contacts.get(conv.icontacto)?.nombre ?? "" });
@@ -351,7 +351,7 @@ export async function migrarBases(op: {
         // La fecha ORIGINAL (el bus pone la de ahora): el hilo queda en su orden real.
         dateOriginal(db, registry.id, key, registry.imensaje, isoOf(m.fhcre), m.texto ?? "");
         nuevos++;
-        despues++;
+        after++;
       }
       // Los eventos crudos (la trazabilidad): la marca en `meta_json` los hace idempotentes.
       let eventsMigrados = 0;
@@ -369,11 +369,11 @@ export async function migrarBases(op: {
           eventsMigrados++;
         }
       }
-      resultados.push({
+      results.push({
         appid,
         base,
         antes: group.mensajes.length,
-        despues,
+        despues: after,
         nuevos,
         filas: rowsOfApp(db, appid),
         hilos: threads,
@@ -383,8 +383,8 @@ export async function migrarBases(op: {
       (db as { close?: () => void }).close?.();
     }
   }
-  const cuadra = resultados.every((r) => r.antes === r.despues);
-  return { origen: origin, respaldo, apps: resultados, cuadra, origenIntacto: existsSync(origin) };
+  const cuadra = results.every((r) => r.antes === r.despues);
+  return { origen: origin, respaldo, apps: results, cuadra, origenIntacto: existsSync(origin) };
 }
 
 /** El texto del resumen (la tabla de conteos). */
@@ -400,9 +400,9 @@ export function summaryMigracion(r: MigrationResult): string {
     );
   }
   const before = r.apps.reduce((n, a) => n + a.antes, 0);
-  const despues = r.apps.reduce((n, a) => n + a.despues, 0);
+  const after = r.apps.reduce((n, a) => n + a.despues, 0);
   lines.push("");
-  lines.push(`TOTAL: ${before} mensajes en el origen, ${despues} en las bases de las apps.`);
+  lines.push(`TOTAL: ${before} mensajes en el origen, ${after} en las bases de las apps.`);
   lines.push(`CUADRA: ${r.cuadra ? "sí" : "NO (no se archiva nada: revisa los conteos)"}`);
   lines.push(`LA BASE ORIGINAL SIGUE INTACTA: ${r.origenIntacto ? "sí" : "NO"}`);
   return lines.join("\n");
@@ -412,8 +412,8 @@ if (import.meta.main) {
   const flag = (k: string, def = ""): string => {
     const i = Deno.args.indexOf(k);
     if (i >= 0) return Deno.args[i + 1] ?? def;
-    const con = Deno.args.find((a) => a.startsWith(`${k}=`));
-    return con ? con.slice(k.length + 1) : def;
+    const arg = Deno.args.find((a) => a.startsWith(`${k}=`));
+    return arg ? arg.slice(k.length + 1) : def;
   };
   const cfg = loadConfig(loadSecrets());
   const raizRepo = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");

@@ -21,9 +21,9 @@ export function readEnvironment(route: string): Record<string, string> {
     return {};
   }
   const output: Record<string, string> = {};
-  for (const [key, valor] of Object.entries(parsearEnv(crudo))) {
-    if (valor === "") continue; // la regla del bot: sin valor, no cuenta
-    output[key] = valor;
+  for (const [key, value] of Object.entries(parsearEnv(crudo))) {
+    if (value === "") continue; // la regla del bot: sin valor, no cuenta
+    output[key] = value;
   }
   return output;
 }

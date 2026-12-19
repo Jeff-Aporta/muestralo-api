@@ -8,7 +8,7 @@
  * Se guarda en un fichero JSON (uno por fila, en orden) para que sobreviva a un reinicio y se pueda volcar
  * a mano: `deno task errores`.
  */
-import { logError } from "./log.ts";
+import { logFailure } from "./log.ts";
 
 /** Estados de un error (los de DER: `recibiendo`, `pendiente`, `en_proceso`, `atendido`). */
 export type StateError = "pendiente" | "en_proceso" | "atendido";
@@ -60,8 +60,8 @@ async function read(route: string): Promise<ErrorEnQueue[]> {
 
 /** Escribe el fichero de la cola. */
 async function write(route: string, rows: ErrorEnQueue[]): Promise<void> {
-  const carpeta = route.replace(/[\\/][^\\/]*$/, "");
-  if (carpeta) await Deno.mkdir(carpeta, { recursive: true }).catch(() => {});
+  const folder = route.replace(/[\\/][^\\/]*$/, "");
+  if (folder) await Deno.mkdir(folder, { recursive: true }).catch(() => {});
   await Deno.writeTextFile(route, JSON.stringify(rows, null, 2));
 }
 
@@ -71,7 +71,7 @@ export function createQueueErrors(route: string): QueueErrors {
     try {
       await write(route, rows);
     } catch (e) {
-      logError("errores_guardar", e, { ruta: route });
+      logFailure("errores_guardar", e, { ruta: route });
     }
   };
 

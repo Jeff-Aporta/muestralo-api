@@ -9,7 +9,7 @@
  * si el error es verídico. El veredicto de la API se cachea 10 minutos.
  */
 import type { ClienteCrm } from "../payments/crm-api.ts";
-import { logError } from "../core/log.ts";
+import { logFailure } from "../core/log.ts";
 
 /** Los roles que entiende el bot. */
 export type Role = "root" | "admin" | "usuario";
@@ -38,7 +38,7 @@ export function createResolvedorRoles(roots: string[], crm: ClienteCrm, ms = 600
       const dado = String(r?.rol ?? "").toLowerCase();
       if (dado === "root" || dado === "admin") rol = dado;
     } catch (e) {
-      logError("rol_consulta", e);
+      logFailure("rol_consulta", e);
     }
     cache.set(key, { hasta: Date.now() + ms, rol });
     return rol;

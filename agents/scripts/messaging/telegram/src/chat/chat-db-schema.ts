@@ -65,7 +65,7 @@ export const MessageTelegramEntity = defineEntity({
 });
 
 /** La tabla que usaba el bot antes del plugin (sólo lectura: se migra al plugin). */
-export const MessageViejoSchema = defineSchema({
+export const OldMessageSchema = defineSchema({
   columns: {
     id: { type: "int", pk: true, autoincrement: true },
     ts: { type: "datetime", nullable: false },
@@ -88,8 +88,8 @@ export const MessageViejoSchema = defineSchema({
   },
 });
 
-export const MessageViejoEntity = defineEntity({
-  schema: MessageViejoSchema,
+export const OldMessageEntity = defineEntity({
+  schema: OldMessageSchema,
   singular: "mensajeViejo",
   plural: "mensajesViejos",
   table: "mensajes",

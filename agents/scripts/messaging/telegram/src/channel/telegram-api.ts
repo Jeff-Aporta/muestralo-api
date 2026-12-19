@@ -32,7 +32,7 @@ export type ResponseApi<T = unknown> = { ok: true; result: T } | {
 };
 
 /** Un fallo de la API, con el código de Telegram (para poder decidir). */
-export class ErrorTelegram extends Error {
+export class TelegramFailure extends Error {
   /** El código que devolvió Telegram (429, 400, 403…). */
   readonly codigo: number;
   /** Lo que dijo Telegram (`description`). */
@@ -106,7 +106,7 @@ function esperaOf(code: number, attempt: number): number {
  * `token` es un secreto: si falta, la cliente queda "no lista" y cada llamada falla con un error claro
  * (para que el bot lo diga y no se quede mudo en silencio).
  */
-export function createCliente(
+export function createClient(
   opt: { token: string; base?: string; timeoutMs?: number; intentos?: number },
 ): ClienteTelegram {
   const token = String(opt.token ?? "").trim();
@@ -116,9 +116,9 @@ export function createCliente(
 
   /** Hace una llamada a la API (con reintentos) y devuelve el `result`. */
   async function llamar<T>(call: CallApi): Promise<T> {
-    if (!token) throw new ErrorTelegram(401, "falta TELEGRAM_TOKEN: el bot no puede hablar con Telegram");
+    if (!token) throw new TelegramFailure(401, "falta TELEGRAM_TOKEN: el bot no puede hablar con Telegram");
     const url = `${base}/bot${token}/${call.metodo}`;
-    let last: ErrorTelegram | null = null;
+    let last: TelegramFailure | null = null;
     for (let attempt = 0; attempt < attempts; attempt++) {
       try {
         const ctrl = new AbortController();
@@ -150,27 +150,27 @@ export function createCliente(
         try {
           json = JSON.parse(text);
         } catch {
-          throw new ErrorTelegram(res.status, `respuesta no JSON (${redactarUrl(url)})`);
+          throw new TelegramFailure(res.status, `respuesta no JSON (${redactarUrl(url)})`);
         }
         const r = json as ResponseApi<T>;
         if (r.ok) return r.result;
-        last = new ErrorTelegram(r.ok ? 500 : r.error_code, r.ok ? "error" : r.description);
+        last = new TelegramFailure(r.ok ? 500 : r.error_code, r.ok ? "error" : r.description);
         const espera = esperaOf(last.codigo, attempt);
         if (!espera) throw last;
         await new Promise((res2) => setTimeout(res2, espera));
       } catch (e) {
-        if (e instanceof ErrorTelegram) {
+        if (e instanceof TelegramFailure) {
           last = e;
           const espera = esperaOf(e.codigo, attempt);
           if (!espera) throw e;
           await new Promise((res2) => setTimeout(res2, espera));
           continue;
         }
-        last = new ErrorTelegram(0, e instanceof Error ? e.message : String(e));
+        last = new TelegramFailure(0, e instanceof Error ? e.message : String(e));
         await new Promise((res2) => setTimeout(res2, Math.min(1000 * 2 ** attempt, 15000)));
       }
     }
-    throw last ?? new ErrorTelegram(0, "la llamada a Telegram falló");
+    throw last ?? new TelegramFailure(0, "la llamada a Telegram falló");
   }
 
   return {
@@ -205,7 +205,7 @@ export function createCliente(
         await llamar<boolean>({ metodo: "deleteMessage", cuerpo: { chat_id: chatId, message_id: messageId } });
         return true;
       } catch (e) {
-        if (e instanceof ErrorTelegram && e.codigo === 400) return false;
+        if (e instanceof TelegramFailure && e.codigo === 400) return false;
         throw e;
       }
     },
@@ -221,7 +221,7 @@ export function createCliente(
         });
         return true;
       } catch (e) {
-        if (e instanceof ErrorTelegram && (e.codigo === 400 || e.codigo === 403)) return false;
+        if (e instanceof TelegramFailure && (e.codigo === 400 || e.codigo === 403)) return false;
         throw e;
       }
     },
@@ -234,14 +234,14 @@ export function createCliente(
     },
     async descargarArchivo(fileId: string) {
       const id = String(fileId ?? "").trim();
-      if (!id) throw new ErrorTelegram(400, "falta el file_id");
+      if (!id) throw new TelegramFailure(400, "falta el file_id");
       const info = await llamar<{ file_path?: string; file_size?: number }>({ metodo: "getFile", cuerpo: { file_id: id } });
       const route = String(info?.file_path ?? "");
-      if (!route) throw new ErrorTelegram(404, "Telegram no dio la ruta del fichero");
+      if (!route) throw new TelegramFailure(404, "Telegram no dio la ruta del fichero");
       // La URL del fichero lleva el token dentro (no es un método de la API): se redacta al avisar.
       const url = `${base}/file/bot${token}/${route}`;
       const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-      if (!res.ok) throw new ErrorTelegram(res.status, `no se pudo descargar el fichero (${redactarUrl(url)})`);
+      if (!res.ok) throw new TelegramFailure(res.status, `no se pudo descargar el fichero (${redactarUrl(url)})`);
       const data = new Uint8Array(await res.arrayBuffer());
       const name = route.split("/").pop() ?? "fichero";
       return { nombre: name, tipo: typePorName(name), datos: data };
@@ -284,6 +284,6 @@ export function typePorName(name: string): string {
 export const reloj = (): number => Date.now();
 
 /** Cuánto tiempo lleva esperando el bot (para el diagnóstico). */
-export function msDesde(t0: number, now: () => number = reloj): number {
+export function msSince(t0: number, now: () => number = reloj): number {
   return Math.max(0, now() - t0);
 }
