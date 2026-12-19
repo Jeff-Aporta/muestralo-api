@@ -13,16 +13,18 @@ kit ISWC (chequeos periódicos de salud de un sistema ya en funcionamiento). Aqu
 
 ## Cómo se corre
 
-El runner es el del kit, por CDN con el SHA pineado (nunca `@main`):
+El runner es el del kit. Para el bot se usa la **copia vendorizada** (`agents/scripts/salud.ts` +
+`agents/plugins/iswc-salud/`, con la cabecera `// @vendor`), porque el CLI del kit **no manda `apporigin`** en el
+reporte: sin el nombre de la app, el error entra en el sistema de errores sin destino y no despierta a nadie. La
+copia del bot lo manda (es el `app` de la cabecera de la suite):
 
 ```bash
-# la API de este repo
+# el bot de WhatsApp (su admin es admin-whatsapp-bot)
+deno task salud correr --suite agents/health/whatsapp-bot.json --sqlite agents/health/logs-whatsapp-bot.sqlite --reportar http://127.0.0.1:8787
+
+# la API de este repo (el runner del kit por CDN con el SHA pineado, nunca `@main`)
 deno run -A --no-check "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/agents/scripts/salud.ts" \
   correr --suite agents/health/suite.json --sqlite agents/health/logs.sqlite --reportar http://127.0.0.1:8432
-
-# el bot de WhatsApp (su admin es admin-whatsapp-bot)
-deno run -A --no-check "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/agents/scripts/salud.ts" \
-  correr --suite agents/health/whatsapp-bot.json --sqlite agents/health/logs-whatsapp-bot.sqlite --reportar http://127.0.0.1:8787
 ```
 
 - `estado` — el último estado por contexto.

@@ -19,10 +19,10 @@ import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlit
 import { createWhatsapp } from "../../plugin/whatsapp/server.ts";
 import { CASES, caseByName, checkCase } from "../../scripts/invariantes.ts";
 import type { TContext } from "../../scripts/invariantes.ts";
-import { correrConsistencia } from "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/agents/plugins/iswc-salud/fns/consistencia.ts";
-import { abrirAlmacen } from "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/agents/plugins/iswc-salud/fns/almacen.ts";
-import { ZSuiteConsistencia } from "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/agents/plugins/iswc-salud/schemas.ts";
-import type { TFallaConfirmada } from "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/agents/plugins/iswc-salud/schemas.ts";
+import { correrConsistencia } from "../../../../../plugins/iswc-salud/fns/consistencia.ts";
+import { abrirAlmacen } from "../../../../../plugins/iswc-salud/fns/almacen.ts";
+import { ZSuiteConsistencia } from "../../../../../plugins/iswc-salud/schemas.ts";
+import type { TFallaConfirmada } from "../../../../../plugins/iswc-salud/schemas.ts";
 
 // El motor SQLite lo pone el consumidor (lo usa el plugin de salud del kit).
 globalThis.__iswcAbrirSqlite = (rutaSqlite: string) => new DatabaseSync(rutaSqlite) as never;
