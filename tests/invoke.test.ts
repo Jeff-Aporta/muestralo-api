@@ -9,7 +9,7 @@ import {
   type InputInvocacion,
   invoke_tg,
   invoke_wpp,
-  MESSAGE_SIN_PERMISSIONS,
+  MESSAGE_WITHOUT_PERMISSIONS,
   profileOf,
   resolveSession,
   vigenciaSession,
@@ -72,7 +72,7 @@ Deno.test("Telegram solo responde al administrador autorizado", async () => {
     { ejecutar: output() },
   );
   assert(!ajeno.ok);
-  assertEquals(ajeno.respuesta, MESSAGE_SIN_PERMISSIONS);
+  assertEquals(ajeno.respuesta, MESSAGE_WITHOUT_PERMISSIONS);
   const admin = await invoke_tg(
     { ...base, sesion: { atencion: "administrador" }, telegramId: "1", administradoresTelegram: ["1"] },
     { ejecutar: output() },
@@ -84,11 +84,11 @@ Deno.test("WhatsApp: no administra, y reinicia el contexto pasadas 48 h", async 
   const adm = await invoke_wpp({ ...base, sesion: { atencion: "administrador" } }, { ejecutar: output() });
   assert(!adm.ok);
   const now = new Date("2026-12-06T12:00:00Z");
-  const vieja = await invoke_wpp(
+  const old = await invoke_wpp(
     { ...base, sesion: { atencion: "cliente", id: "c9" }, ultimaActividad: new Date("2026-12-01T00:00:00Z") },
     { ejecutar: output(), ahora: now },
   );
-  assert(vieja.ok && vieja.reiniciada);
+  assert(old.ok && old.reiniciada);
   const reciente = await invoke_wpp(
     { ...base, sesion: { atencion: "cliente", id: "c9" }, ultimaActividad: new Date("2026-12-06T10:00:00Z") },
     { ejecutar: output(), ahora: now },

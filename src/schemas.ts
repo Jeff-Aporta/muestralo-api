@@ -542,7 +542,7 @@ export type SdNotice = "READY" | "WATCHDOG" | "STATUS" | "STOPPING";
 /** El que escribe los avisos a systemd: se queda con la conexión abierta. */
 export type Notifier = {
   /** Manda un aviso (`WATCHDOG=1`, `READY=1`, `STATUS=lo que sea`...). */
-  avisar(aviso: SdNotice, valor?: string): void;
+  avisar(aviso: SdNotice, value?: string): void;
   /** Cierra el socket. */
   cerrar(): void;
   /** Si el watchdog está activo de verdad. */
@@ -614,7 +614,7 @@ export type VerifierToken = (token: string) => Promise<{ id?: string } | null>;
 export const ZVerifierToken = z.custom<VerifierToken>((v) => typeof v === "function");
 
 /** Zod del plugin de identidad con su verificador de tokens. */
-export const ZPluginConVerify = z.object({ verify: ZVerifierToken });
+export const ZPluginWithVerify = z.object({ verify: ZVerifierToken });
 
 /** Zod de una tarea programada tal como la expone un plugin ya armado (se valida en la frontera). */
 export const ZTask = z.looseObject({
@@ -630,7 +630,7 @@ export const ZTasks = z.array(ZTask);
 export const ZTasksOfPlugin = z.custom<() => unknown>((v) => typeof v === "function");
 
 /** Zod del plugin de errores con su función de tareas. */
-export const ZPluginConTasks = z.object({ tareas: ZTasksOfPlugin });
+export const ZPluginWithTasks = z.object({ tareas: ZTasksOfPlugin });
 
 /** Lo que registra un fallo a mano en la tabla (`plugins.errores.registrarFallo`). */
 export type FailureRegistrar = (failure: FalloRegistrable) => Promise<unknown>;
@@ -780,9 +780,9 @@ export type Result<T> = ({ ok: true } & T) | { ok: false; motivo: string; detall
  * `{ ok: false, motivo }` (nunca lanza por un rechazo).
  */
 export type Tools = {
-  get(pedido: unknown): Promise<Result<{ filas: unknown[]; total: number }>>;
-  insert(pedido: unknown): Promise<Result<{ fila: unknown }>>;
-  update(pedido: unknown): Promise<Result<{ fila: unknown }>>;
+  get(order: unknown): Promise<Result<{ filas: unknown[]; total: number }>>;
+  insert(order: unknown): Promise<Result<{ fila: unknown }>>;
+  update(order: unknown): Promise<Result<{ fila: unknown }>>;
 };
 
 /** Lo que las herramientas necesitan de la definición de un sistema: qué entidades admiten escritura. */

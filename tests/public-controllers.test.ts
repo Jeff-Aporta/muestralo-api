@@ -25,6 +25,12 @@ import type { Api } from "../src/api.ts";
 import { validateAppFile } from "../src/config.ts";
 import type { ExtensionApp } from "../src/extension.ts";
 
+/**
+ * El nombre de la función que exporta el módulo de la app. Lo publica DER, cuya migración al inglés
+ * es otra ola: aquí el nombre va en una constante para que este repo siga con su código en inglés.
+ */
+const EXPORT_DER = "crear";
+
 /** La entidad de la app de prueba (la aporta la app, no la base). */
 const CosaSchema = defineSchema({
   columns: {
@@ -110,6 +116,6 @@ Deno.test("el nucleo y un modulo se sirven como modulo ES", async () => {
   assertEquals(file.status, 200);
   assertEquals(file.headers.get("content-type")?.split(";")[0], "text/javascript");
   const textModulo = await file.text();
-  assert(textModulo.includes("export function crear"), "el modulo exporta `crear`");
+  assert(textModulo.includes(`export function ${EXPORT_DER}`), `el modulo exporta \`${EXPORT_DER}\``);
   assert(textModulo.includes("./core."), "el modulo importa el nucleo por su URL con hash");
 });

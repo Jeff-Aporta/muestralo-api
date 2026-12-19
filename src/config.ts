@@ -118,24 +118,24 @@ export const PUERTO_POR_DEFECTO = 8431;
 export const DEFAULT_ROLES_CATALOG: AppRolesCatalog = { globales: ["root"], app: ["admn_main", "usr_cli"] };
 
 /** Una lista de nombres de rol del archivo de app (o la de por defecto si no viene). */
-function listOfRoles(valor: unknown, porDefecto: string[], field: string): string[] {
-  if (valor === undefined) return [...porDefecto];
-  if (!Array.isArray(valor) || !valor.every((r) => typeof r === "string" && /^[a-z0-9][a-z0-9_.:-]{0,79}$/.test(r))) {
+function listOfRoles(value: unknown, porDefecto: string[], field: string): string[] {
+  if (value === undefined) return [...porDefecto];
+  if (!Array.isArray(value) || !value.every((r) => typeof r === "string" && /^[a-z0-9][a-z0-9_.:-]{0,79}$/.test(r))) {
     throw new ErrorConfigApp(`«roles.${field}» debe ser una lista de nombres de rol (a-z, 0-9, _ . : -).`);
   }
-  return valor.map((r) => String(r));
+  return value.map((r) => String(r));
 }
 
 /** El catálogo de roles del archivo de app. */
-function catalogoOfRoles(valor: unknown): AppRolesCatalog {
-  if (valor === undefined) {
+function catalogoOfRoles(value: unknown): AppRolesCatalog {
+  if (value === undefined) {
     return { globales: [...DEFAULT_ROLES_CATALOG.globales], app: [...DEFAULT_ROLES_CATALOG.app] };
   }
-  if (typeof valor !== "object" || valor === null || Array.isArray(valor)) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new ErrorConfigApp("«roles» debe ser un objeto { globales, app }.");
   }
-  const globales = "globales" in valor ? valor.globales : undefined;
-  const app = "app" in valor ? valor.app : undefined;
+  const globales = "globales" in value ? value.globales : undefined;
+  const app = "app" in value ? value.app : undefined;
   return {
     globales: listOfRoles(globales, DEFAULT_ROLES_CATALOG.globales, "globales"),
     app: listOfRoles(app, DEFAULT_ROLES_CATALOG.app, "app"),
@@ -143,13 +143,13 @@ function catalogoOfRoles(valor: unknown): AppRolesCatalog {
 }
 
 /** Las apps visibles en la vista admin-agentes (id → nombre). */
-function appsAdminOf(valor: unknown): Record<string, string> | undefined {
-  if (valor === undefined) return undefined;
-  if (typeof valor !== "object" || valor === null || Array.isArray(valor)) {
+function appsAdminOf(value: unknown): Record<string, string> | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new ErrorConfigApp("«appsAdmin» debe ser un objeto { id: nombre }.");
   }
   const output: Record<string, string> = {};
-  for (const [id, name] of Object.entries(valor)) {
+  for (const [id, name] of Object.entries(value)) {
     if (typeof name !== "string" || !name.trim()) throw new ErrorConfigApp(`«appsAdmin.${id}» debe ser un nombre.`);
     output[id] = name.trim();
   }
@@ -261,9 +261,9 @@ export async function readSecrets(route: string): Promise<Secrets> {
     const read = ZRawObject.safeParse(data);
     if (!read.success) return {};
     const output: Secrets = {};
-    for (const [key, valor] of Object.entries(read.data)) {
-      if (typeof valor === "string") output[key] = valor;
-      else if (typeof valor === "number" || typeof valor === "boolean") output[key] = String(valor);
+    for (const [key, value] of Object.entries(read.data)) {
+      if (typeof value === "string") output[key] = value;
+      else if (typeof value === "number" || typeof value === "boolean") output[key] = String(value);
     }
     return output;
   } catch {

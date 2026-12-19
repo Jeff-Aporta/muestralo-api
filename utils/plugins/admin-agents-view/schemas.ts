@@ -54,7 +54,7 @@ export const ZAdminState = z.object({ ultimo: z.number(), enReposo: z.boolean(),
 export type AdminState = z.infer<typeof ZAdminState>;
 
 /** Un error sin atender de la app. */
-export const ZErrorSinServe = z.object({
+export const ZErrorWithoutServe = z.object({
   id: z.union([z.string(), z.number()]).nullable(),
   app: z.string(),
   tipo: z.string(),
@@ -62,7 +62,7 @@ export const ZErrorSinServe = z.object({
   desde: z.number(),
   estado: z.string(),
 });
-export type ErrorSinServe = z.infer<typeof ZErrorSinServe>;
+export type ServeFailure = z.infer<typeof ZErrorWithoutServe>;
 
 /** Lo que llega de la fuente (el monitor): acepta `apps` (la lista de TODOS los admins) para descartarla. */
 export const ZAdminJsonFuente = z.object({
@@ -76,7 +76,7 @@ export const ZAdminJsonFuente = z.object({
   items: z.array(ZAdminItem),
   vigilante: ZVigilante,
   admin: ZAdminState,
-  errores: z.array(ZErrorSinServe),
+  errores: z.array(ZErrorWithoutServe),
   nota: z.string().nullable(),
   apps: z.array(z.unknown()).optional(),
 });
@@ -150,3 +150,14 @@ export type MontarAdminAgents = { vistas: ServerPlugin; ruta: ExtraRoute; politi
 
 /** Resultado de leer la fuente: o los datos de la app, o el motivo (status HTTP) por el que no hay. */
 export type ReadingAdmin = { ok: true; datos: AdminJson } | { ok: false; status: 502 | 503; error: string };
+
+// ------------------------------------------------------------------------------------- los alias @deprecated (migración de idioma, 18-dic-2026)
+//
+// Los nombres en español que tenía la superficie pública siguen funcionando: el 18-dic-2026 los nombres
+// pasaron a inglés y estos alias dejan los nombres viejos. Se retiran en la Ola 6 (limpieza de alias), con
+// aviso al autor. En código nuevo, usa los nombres en inglés.
+
+/** @deprecated Renombrado a `ZErrorWithoutServe` (migración de idioma, 18-dic-2026). Se retira en la Ola 6. */
+export { ZErrorWithoutServe as ZErrorSinServe };
+/** @deprecated Renombrado a `ServeFailure` (migración de idioma, 18-dic-2026). Se retira en la Ola 6. */
+export type { ServeFailure as ErrorSinServe };

@@ -137,8 +137,8 @@ Deno.test("vista admin-agentes: token y cookie HttpOnly de 48 h; la cookie sirve
   assertStringIncludes(cookie, "der_sesion=");
   assertStringIncludes(cookie, "HttpOnly");
   assertStringIncludes(cookie, "Max-Age=172800");
-  const horas = (Date.parse(expira) - Date.now()) / 3_600_000;
-  assert(horas > 47.9 && horas <= 48, `expira en 48 h (${horas.toFixed(2)})`);
+  const hours = (Date.parse(expira) - Date.now()) / 3_600_000;
+  assert(hours > 47.9 && hours <= 48, `expira en 48 h (${hours.toFixed(2)})`);
   const v = await pedir("/views/admin-agentes?app=crm", { cookie: cookie.split(";")[0] ?? "" });
   assertEquals(v.status, 200);
   await v.body?.cancel();

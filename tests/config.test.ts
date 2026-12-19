@@ -26,12 +26,12 @@ Deno.test("el prefijo tiene que ser válido", () => {
 });
 
 Deno.test("el archivo de app dice QUÉ falta", () => {
-  const sinName = assertThrows(() => validateAppFile({ prefijo: "x", root: "./root" }), ErrorConfigApp);
-  assert(sinName.message.includes("nombre"));
-  const sinPrefix = assertThrows(() => validateAppFile({ nombre: "x", root: "./root" }), ErrorConfigApp);
-  assert(sinPrefix.message.includes("prefijo"));
-  const sinRoot = assertThrows(() => validateAppFile({ nombre: "x", prefijo: "x" }), ErrorConfigApp);
-  assert(sinRoot.message.includes("root"));
+  const withoutName = assertThrows(() => validateAppFile({ prefijo: "x", root: "./root" }), ErrorConfigApp);
+  assert(withoutName.message.includes("nombre"));
+  const withoutPrefix = assertThrows(() => validateAppFile({ nombre: "x", root: "./root" }), ErrorConfigApp);
+  assert(withoutPrefix.message.includes("prefijo"));
+  const withoutRoot = assertThrows(() => validateAppFile({ nombre: "x", prefijo: "x" }), ErrorConfigApp);
+  assert(withoutRoot.message.includes("root"));
   const puertoMalo = assertThrows(
     () => validateAppFile({ nombre: "x", prefijo: "x", root: "./root", puerto: 0 }),
     ErrorConfigApp,
@@ -58,9 +58,9 @@ Deno.test("el archivo de app se carga de la carpeta de la app", async () => {
 Deno.test("si no hay archivo de app, el error dice dónde se buscó", async () => {
   const dir = await Deno.makeTempDir({ prefix: "muestralo-api-config-" });
   try {
-    const error = await assertRejects(() => loadAppFile(dir), ErrorConfigApp);
-    assert(error.message.includes("app.json"));
-    assert(error.message.includes(dir));
+    const failure = await assertRejects(() => loadAppFile(dir), ErrorConfigApp);
+    assert(failure.message.includes("app.json"));
+    assert(failure.message.includes(dir));
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
@@ -70,8 +70,8 @@ Deno.test("un archivo de app que no es JSON se explica", async () => {
   const dir = await Deno.makeTempDir({ prefix: "muestralo-api-config-" });
   try {
     await Deno.writeTextFile(`${dir}/app.json`, "{ esto no es json");
-    const error = await assertRejects(() => loadAppFile(dir), ErrorConfigApp);
-    assert(error.message.includes("JSON"));
+    const failure = await assertRejects(() => loadAppFile(dir), ErrorConfigApp);
+    assert(failure.message.includes("JSON"));
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

@@ -166,7 +166,7 @@ function numbersAll(plugin: ServerPlugin): Promise<WaNumber[]> {
 }
 
 /** La fila de un número (su asignación), esté activa o no. */
-function numero(plugin: ServerPlugin, iphone: string): Promise<WaNumber | null> {
+function phone(plugin: ServerPlugin, iphone: string): Promise<WaNumber | null> {
   return rowPorPk(plugin, "numeros", { iphone }, ZWaNumberRow);
 }
 
@@ -204,7 +204,7 @@ async function contactOf(
 }
 
 /** Reusa la conversación abierta (ventana vigente, o sin ventana aún) o cierra la vencida y abre otra. */
-async function abrirConversacion(
+async function openConversation(
   plugin: ServerPlugin,
   icontacto: string,
   iphone: string,
@@ -233,19 +233,19 @@ async function abrirConversacion(
     return cambio;
   }
   if (current) await c.put(c.pojo({ ...current, estado: "cerrada" }));
-  const numero = await rowPorPk(plugin, "numeros", { iphone }, ZWaNumberRow);
-  const nueva: WaConversation = {
+  const phone = await rowPorPk(plugin, "numeros", { iphone }, ZWaNumberRow);
+  const createdConv: WaConversation = {
     id: idNuevo(),
     icontacto,
     iphone,
-    app: numero?.app || null,
+    app: phone?.app || null,
     estado: "abierta",
     fhventana: incoming ? new Date(nowMs + window).toISOString() : null,
     fhabierta: new Date(nowMs).toISOString(),
     fhult: new Date(nowMs).toISOString(),
   };
-  await c.post(c.pojo(nueva));
-  return nueva;
+  await c.post(c.pojo(createdConv));
+  return createdConv;
 }
 
 /** Un mensaje por su `wamid` (o null). */
@@ -311,7 +311,7 @@ async function registrarIncoming(plugin: ServerPlugin, input: WaIncomingInput): 
   if (previo) return repetido(plugin, previo);
   const contact = await contactOf(plugin, d.waid, d.nombre, fh);
   await anotarDisplay(plugin, d.iphone, d.display);
-  const conversacion = await abrirConversacion(plugin, contact.id, d.iphone, true, fh);
+  const conversacion = await openConversation(plugin, contact.id, d.iphone, true, fh);
   const message: WaMessage = {
     id: idNuevo(),
     wamid: d.wamid,
@@ -389,7 +389,7 @@ async function anotarTranscripcion(plugin: ServerPlugin, id: string, text: strin
 }
 
 /** Traduce el estado de Meta y lo aplica sin retroceder; null si el `wamid` no es nuestro. */
-async function actualizarState(plugin: ServerPlugin, input: WaStateInput): Promise<WaMessage | null> {
+async function updateState(plugin: ServerPlugin, input: WaStateInput): Promise<WaMessage | null> {
   const d = validado(ZWaState, input);
   const m = await porWamid(plugin, d.wamid);
   if (!m) return null;
@@ -463,12 +463,12 @@ async function procesarWebhook(plugin: ServerPlugin, payload: unknown): Promise<
   const r: WaWebhook = { nuevos: [], entrantes: 0, estados: 0, eventos: 0 };
   for (const entry of webhook.data.entry ?? []) {
     for (const change of entry.changes ?? []) {
-      const valor: MetaValue = change.value ?? {};
-      const iphone = valor.metadata?.phone_number_id ? String(valor.metadata.phone_number_id) : null;
-      await registrarEvent(plugin, String(change.field ?? "desconocido"), valor, iphone);
+      const value: MetaValue = change.value ?? {};
+      const iphone = value.metadata?.phone_number_id ? String(value.metadata.phone_number_id) : null;
+      await registrarEvent(plugin, String(change.field ?? "desconocido"), value, iphone);
       r.eventos++;
-      const contacts = valor.contacts ?? [];
-      for (const m of valor.messages ?? []) {
+      const contacts = value.contacts ?? [];
+      for (const m of value.messages ?? []) {
         if (!iphone || !m.from || !m.id) continue;
         const contact = contacts.find((x) => x.wa_id === m.from) ?? contacts[0];
         const e = await registrarIncoming(plugin, {
@@ -480,16 +480,16 @@ async function procesarWebhook(plugin: ServerPlugin, payload: unknown): Promise<
           texto: textOf(m),
           payload: m,
           fh: fhOf(m.timestamp),
-          display: valor.metadata?.display_phone_number ?? null,
+          display: value.metadata?.display_phone_number ?? null,
         });
         r.entrantes++;
         if (e.nuevo) r.nuevos.push(e);
       }
-      for (const s of valor.statuses ?? []) {
+      for (const s of value.statuses ?? []) {
         if (!s.id || !s.status) continue;
         const err = s.errors?.[0];
-        const error = err ? `${err.code ?? ""} ${err.title ?? err.message ?? ""}`.trim() : null;
-        await actualizarState(plugin, { wamid: s.id, status: s.status, error, fh: fhOf(s.timestamp) });
+        const failure = err ? `${err.code ?? ""} ${err.title ?? err.message ?? ""}`.trim() : null;
+        await updateState(plugin, { wamid: s.id, status: s.status, error: failure, fh: fhOf(s.timestamp) });
         r.estados++;
       }
     }
@@ -513,15 +513,15 @@ function verbosOf(plugin: ServerPlugin): WhatsappVerbs {
     vincularNumero: (input) => vincularNumber(plugin, input),
     numeros: () => numbers(plugin),
     numerosTodos: () => numbersAll(plugin),
-    numero: (iphone) => numero(plugin, iphone),
+    numero: (iphone) => phone(plugin, iphone),
     app: (slug) => app(plugin, slug),
     asignarNumero: (input) => asignarNumber(plugin, input),
     appDeNumero: (iphone) => appOfNumber(plugin, iphone),
     registrarEntrante: (input) => registrarIncoming(plugin, input),
-    abrirConversacion: (icontacto, iphone, incoming, fh) => abrirConversacion(plugin, icontacto, iphone, incoming, fh),
+    abrirConversacion: (icontacto, iphone, incoming, fh) => openConversation(plugin, icontacto, iphone, incoming, fh),
     guardarSaliente: (input) => saveOutgoing(plugin, input),
     anotarTranscripcion: (id, text) => anotarTranscripcion(plugin, id, text),
-    actualizarEstado: (input) => actualizarState(plugin, input),
+    actualizarEstado: (input) => updateState(plugin, input),
     historial: (iconversacion, max) => history(plugin, iconversacion, max),
     ventanaAbierta: (iconversacion, fh) => windowOpen(plugin, iconversacion, fh),
     registrarEvento: (field, payload, iphone) => registrarEvent(plugin, field, payload, iphone),

@@ -50,13 +50,13 @@ async function porContact(
   plugin: ServerPlugin,
   iapp: string,
   canal: ClientChannel,
-  valor: string,
+  value: string,
 ): Promise<Client | null> {
-  const query: QuerySpec<CustomerContact> = { where: { canal, valor }, pageSize: 50 };
+  const query: QuerySpec<CustomerContact> = { where: { canal, valor: value }, pageSize: 50 };
   const contacts = await rowsOf(plugin, "contactos", query, ZClientContactRow);
   for (const c of contacts) {
-    const cliente = await rowPorPk(plugin, "clientes", { icliente: c.icliente }, ZClientRow);
-    if (cliente && cliente.iapp === iapp) return cliente;
+    const client = await rowPorPk(plugin, "clientes", { icliente: c.icliente }, ZClientRow);
+    if (client && client.iapp === iapp) return client;
   }
   return null;
 }
@@ -77,7 +77,7 @@ async function register(plugin: ServerPlugin, input: ClientInput): Promise<Clien
   if (d.documento !== undefined) data["documento"] = d.documento;
   if (d.jperfil !== undefined) data["jperfil"] = d.jperfil;
   if (d.jmapa !== undefined) data["jmapa"] = d.jmapa;
-  const cliente = await saveRow(plugin, "clientes", { icliente }, data, ZClientRow);
+  const client = await saveRow(plugin, "clientes", { icliente }, data, ZClientRow);
   if (d.contacto && !previo) {
     await saveRow(plugin, "contactos", { icontacto: idNuevo() }, {
       icliente,
@@ -88,18 +88,18 @@ async function register(plugin: ServerPlugin, input: ClientInput): Promise<Clien
       fhcre: ahora(),
     }, ZClientContactRow);
   }
-  return cliente;
+  return client;
 }
 
 /** El cliente con sus contactos y contextos. */
 async function ficha(plugin: ServerPlugin, icliente: string): Promise<ClientRecord | null> {
-  const cliente = await rowPorPk(plugin, "clientes", { icliente }, ZClientRow);
-  if (!cliente) return null;
+  const client = await rowPorPk(plugin, "clientes", { icliente }, ZClientRow);
+  if (!client) return null;
   const queryContacts: QuerySpec<CustomerContact> = { where: { icliente }, pageSize: 200 };
   const contacts = await rowsOf(plugin, "contactos", queryContacts, ZClientContactRow);
   const queryContexts: QuerySpec<CustomerContext> = { where: { icliente }, orderBy: ["-fhcre"], pageSize: 200 };
   const contexts = await rowsOf(plugin, "contextos", queryContexts, ZClientContextRow);
-  return { cliente, contactos: contacts, contextos: contexts };
+  return { cliente: client, contactos: contacts, contextos: contexts };
 }
 
 /** Anota un contexto (resumen, embedding, mapa o nota) de un cliente que existe. */
@@ -122,7 +122,7 @@ async function anotarContext(plugin: ServerPlugin, input: ContextInput): Promise
 function verbosOf(plugin: ServerPlugin): ClientVerbs {
   return {
     registrar: (input) => register(plugin, input),
-    porContacto: (iapp, canal, valor) => porContact(plugin, iapp, canal, valor),
+    porContacto: (iapp, canal, value) => porContact(plugin, iapp, canal, value),
     ficha: (icliente) => ficha(plugin, icliente),
     anotarContexto: (input) => anotarContext(plugin, input),
   };
@@ -139,9 +139,9 @@ export const clientsServer: ServerPluginDef = Obj.insert(clientsPlugin, {
       handler(this: ServerPlugin, i: ExtraRouteInput): Promise<Client | null> {
         const iapp = i.query.get("iapp");
         const canal = i.query.get("canal");
-        const valor = i.query.get("valor");
-        if (!iapp || !canal || !valor) throw new ValidationError("Faltan `iapp`, `canal` o `valor`");
-        return porContact(this, iapp, validado(ZClientChannel, canal), valor);
+        const value = i.query.get("valor");
+        if (!iapp || !canal || !value) throw new ValidationError("Faltan `iapp`, `canal` o `valor`");
+        return porContact(this, iapp, validado(ZClientChannel, canal), value);
       },
     },
     ficha: {

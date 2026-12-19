@@ -55,8 +55,8 @@ async function main(): Promise<void> {
     );
   });
   globalThis.addEventListener("error", (e: ErrorEvent) => {
-    const error: unknown = e.error;
-    const message = error instanceof Error ? error.message : String(error);
+    const failure: unknown = e.error;
+    const message = failure instanceof Error ? failure.message : String(failure);
     console.error(JSON.stringify({
       evento: "excepcion_sin_capturar",
       app: app.config.prefijo,

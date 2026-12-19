@@ -78,11 +78,11 @@ async function montar(o: { conPolitica?: boolean; conContexto?: boolean } = {}) 
     },
   });
   // Los verbos de los plugins de DER llegan como `any` (`Record<string, any>`): aquí se les pone su firma.
-  const conRoles: EnriquecerSessionAdmin = (s: SessionInfo) => roles["conRoles"](s);
+  const withRoles: EnriquecerSessionAdmin = (s: SessionInfo) => roles["conRoles"](s);
   const asignarEnApp: (iusuario: string, iapp: string, rol: string) => Promise<unknown> = roles["asignarEnApp"];
   const admin = mountAdminAgents({
     db,
-    enriquecer: conRoles,
+    enriquecer: withRoles,
     fuente: (app: string) => Promise.resolve(app === "rara" ? dataOf("otra") : dataOf(app)),
     nombreDeApp: (app: string) => `App ${app}`,
     fetchTemplate: () => Promise.resolve(new Response(TEMPLATE)),
@@ -124,12 +124,12 @@ async function montar(o: { conPolitica?: boolean; conContexto?: boolean } = {}) 
 Deno.test("vista admin-agentes: 401 / 403 / 200 según rol global o rol en la app", async () => {
   const { pedir, login, cerrar: close } = await montar();
   try {
-    const sin = await pedir("/views/admin-agentes?app=crm");
-    assertEquals(sin.status, 401);
-    assertStringIncludes(await sin.text(), "/api/usuarios/login");
-    const sinEp = await pedir("/api/admin.json?app=crm");
-    assertEquals(sinEp.status, 401);
-    await sinEp.body?.cancel();
+    const without = await pedir("/views/admin-agentes?app=crm");
+    assertEquals(without.status, 401);
+    assertStringIncludes(await without.text(), "/api/usuarios/login");
+    const withoutEndpoint = await pedir("/api/admin.json?app=crm");
+    assertEquals(withoutEndpoint.status, 401);
+    await withoutEndpoint.body?.cancel();
 
     const casos = [["root-prueba", 200], ["ana", 200], ["beto", 403], ["nadie", 403]] as const;
     for (const [user, esperado] of casos) {
@@ -185,8 +185,8 @@ Deno.test("leerAdmin: sin fuente 503, fuente caída 502, otra app 502, forma rot
   assert(!another.ok && another.error.includes("otra app"));
   const rota = await readAdmin(() => Promise.resolve({ app: "crm" }), "crm");
   assert(!rota.ok && rota.status === 502);
-  const sinFuente = await readAdmin(null, "crm");
-  assert(!sinFuente.ok && sinFuente.status === 503);
+  const withoutSource = await readAdmin(null, "crm");
+  assert(!withoutSource.ok && withoutSource.status === 503);
 });
 
 Deno.test("la plantilla está fijada por SHA de 40 hex", () => {

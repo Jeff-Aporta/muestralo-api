@@ -149,12 +149,12 @@ Deno.test("el mismo fallo se cuenta, no se multiplica", async () => {
   await pedir("/api/cosas", token);
 
   const rows = await esperarInbox((f) => (rowOf(f, "/api/cosas")?.repeticiones ?? 0) > (before?.repeticiones ?? 0));
-  const despues = rowOf(rows, "/api/cosas");
-  assert(despues, "el fallo desapareció de la tabla");
-  assertEquals(despues.huella, before?.huella, "el mismo fallo cambió de huella");
+  const after = rowOf(rows, "/api/cosas");
+  assert(after, "el fallo desapareció de la tabla");
+  assertEquals(after.huella, before?.huella, "el mismo fallo cambió de huella");
   assert(
-    (despues.repeticiones ?? 0) > (before?.repeticiones ?? 0),
-    `las repeticiones no subieron: ${before?.repeticiones} -> ${despues.repeticiones}`,
+    (after.repeticiones ?? 0) > (before?.repeticiones ?? 0),
+    `las repeticiones no subieron: ${before?.repeticiones} -> ${after.repeticiones}`,
   );
 });
 

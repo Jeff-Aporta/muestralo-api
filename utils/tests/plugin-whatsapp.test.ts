@@ -99,13 +99,13 @@ Deno.test("plugin whatsapp: el entrante abre la conversación con la ventana de 
 Deno.test("plugin whatsapp: vencida la ventana, el siguiente entrante abre otra conversación", async () => {
   const { db, wa } = await montar();
   const first = await wa.registrarEntrante({ iphone: PH, waid: WAID, wamid: "wamid.3", texto: "hola" });
-  const despues = new Date(Date.now() + 25 * 3600_000).toISOString();
+  const after = new Date(Date.now() + 25 * 3600_000).toISOString();
   const segundo = await wa.registrarEntrante({
     iphone: PH,
     waid: WAID,
     wamid: "wamid.4",
     texto: "sigo aquí",
-    fh: despues,
+    fh: after,
   });
   assert(first.conversacion.id !== segundo.conversacion.id, "es otra conversación");
   const closed = await rows(wa, "conversaciones");

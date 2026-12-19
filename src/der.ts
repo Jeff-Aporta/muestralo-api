@@ -115,8 +115,8 @@ export const systemPlugin: PluginDef = {
 };
 
 /** Valida que algo es un catálogo (el contrato de `sistemaPlugin`): lanza si la forma no es la del Zod. */
-export function validateCatalog(valor: unknown): CatalogDer {
-  return ZCatalogDer.parse(valor);
+export function validateCatalog(value: unknown): CatalogDer {
+  return ZCatalogDer.parse(value);
 }
 
 /** La base de datos de la app (SQLite, en la ruta que le pasan). */

@@ -108,8 +108,8 @@ export function toolsOf(
       : { ok: false, motivo: e instanceof Error ? e.message : String(e) };
 
   /** El `include` del pedido, validado con el Zod de DER (lo que no es un include, no se pide). */
-  const includeOf = (pedido: { include?: Record<string, unknown> | undefined }): Include | undefined =>
-    pedido.include === undefined ? undefined : ZInclude.parse(pedido.include);
+  const includeOf = (order: { include?: Record<string, unknown> | undefined }): Include | undefined =>
+    order.include === undefined ? undefined : ZInclude.parse(order.include);
 
   return {
     async get(input: unknown) {

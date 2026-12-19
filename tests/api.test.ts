@@ -156,8 +156,8 @@ Deno.test("la siembra deja el catalogo de acciones y los roles base (y no los du
   assertEquals(String(delAdmin[0]?.["irol"]), "admin", "el administrador lleva el rol admin");
   // la semilla es idempotente: sembrar otra vez no duplica nada
   await api.seed();
-  const despues = await cAcc.query({ pageSize: 1000 });
-  assertEquals(despues.length, actions.length, "sembrar dos veces no duplica el catalogo");
+  const after = await cAcc.query({ pageSize: 1000 });
+  assertEquals(after.length, actions.length, "sembrar dos veces no duplica el catalogo");
   const asignaciones2 = await cAsig.query({ pageSize: 100 });
   assertEquals(asignaciones2.length, asignaciones.length, "sembrar dos veces no duplica asignaciones");
 });
@@ -191,14 +191,14 @@ Deno.test("la extensión de la app registra su ruta, su regla y su entidad", asy
   assertEquals(body.reglas[0]?.nombre, "cosas.todas");
 
   // las reglas: sin sesión, la puerta responde 401
-  const sinSession = await pedir("/api/reglas");
-  assertEquals(sinSession.status, 401);
+  const withoutSession = await pedir("/api/reglas");
+  assertEquals(withoutSession.status, 401);
 });
 
 Deno.test("el catálogo dice qué sistemas hay, qué tablas y qué acciones expone", async () => {
   // sin sesión, la puerta responde 401 (el catálogo describe la app: pide sesión)
-  const sinSession = await pedir("/api/catalogo");
-  assertEquals(sinSession.status, 401);
+  const withoutSession = await pedir("/api/catalogo");
+  assertEquals(withoutSession.status, 401);
 
   const login = await api.router.fetch(
     new Request("http://127.0.0.1/api/usuarios/login", {

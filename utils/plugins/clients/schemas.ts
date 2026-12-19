@@ -124,7 +124,7 @@ export type RecordQuery = { icliente: string };
 /** Verbos de servidor de clientes (sin HTTP). */
 export type ClientVerbs = {
   registrar(input: ClientInput): Promise<Client>;
-  porContacto(iapp: string, canal: ClientChannel, valor: string): Promise<Client | null>;
+  porContacto(iapp: string, canal: ClientChannel, value: string): Promise<Client | null>;
   ficha(icliente: string): Promise<ClientRecord | null>;
   anotarContexto(input: ContextInput): Promise<CustomerContext>;
 };

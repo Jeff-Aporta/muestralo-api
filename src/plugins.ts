@@ -90,14 +90,14 @@ const TRANSVERSALES: Record<string, ServerPluginDef> = {
  * su entidad interna no pisa la de otro plugin. Como las entidades de los transversales son privadas (el plugin
  * las sirve por sus rutas, no por el CRUD), esto no cambia su contrato.
  */
-function sinChoque(def: ServerPluginDef, sufijo: string): ServerPluginDef {
+function withoutCollision(def: ServerPluginDef, sufijo: string): ServerPluginDef {
   const entities = def.entities ?? {};
   const ajustadas: Record<string, (typeof entities)[string]> = {};
   for (const [key, entity] of Object.entries(entities)) {
     const pluralSuffix = entity.pluralSuffix ?? (entity.singular === entity.plural ? "s" : undefined);
-    const keyRegistro = [entity.plural, pluralSuffix].filter(Boolean).join("/");
+    const registryKey = [entity.plural, pluralSuffix].filter(Boolean).join("/");
     const name = entity.name ?? `${def.name}.${key}`;
-    if (!registry.has(keyRegistro) || registry.entity(keyRegistro).name === name) continue;
+    if (!registry.has(registryKey) || registry.entity(registryKey).name === name) continue;
     ajustadas[key] = { ...entity, pluralSuffix: entity.pluralSuffix ?? sufijo };
   }
   if (Object.keys(ajustadas).length === 0) return def;
@@ -257,7 +257,7 @@ export function assemblePlugins(o: OptionsPlugins): PluginsMontados {
       console.warn(`[muestralo-api] AVISO: el plugin transversal «${key}» no lo conoce la base: se ignora.`);
       continue;
     }
-    plugins[key] = createServer(sinChoque(def, key), { db: o.db, cfg: {}, env });
+    plugins[key] = createServer(withoutCollision(def, key), { db: o.db, cfg: {}, env });
   }
 
   // El de la PROPIA APP: los plugins que registró en su extensión.
@@ -291,13 +291,13 @@ export function assembleAdminAgents(o: OptionsPlugins, roles: ServerPlugin): Adm
   const token = searchSecret("ADMIN_AGENTES_TOKEN", o.env, o.secretos, "admin_agentes_token");
   const names = o.config.appsAdmin ?? {};
   // Frontera: `conRoles` es una función del plugin de roles (se valida con Zod, no con un `as`).
-  const conRoles = ZSessionEnricher.parse(roles["conRoles"]);
+  const withRoles = ZSessionEnricher.parse(roles["conRoles"]);
   return mountAdminAgents({
     db: o.db,
     apiBase: "/api",
     rolesGlobales: ["root"],
     rolesApp: ["admn_main"],
-    enriquecer: (s: SessionInfo): Promise<SessionInfo> => conRoles.call(roles, s),
+    enriquecer: (s: SessionInfo): Promise<SessionInfo> => withRoles.call(roles, s),
     fuente: url ? fuenteHttp(url, { token }) : null,
     nombreDeApp: (app: string): string => names[app] ?? app,
   });

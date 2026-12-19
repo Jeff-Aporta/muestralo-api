@@ -37,10 +37,10 @@ export type { SdNotice, StateHealth, StateTask, Notifier, OptionsSupervisor, Tas
  * Si un timer es de los que se pueden soltar del bucle de eventos (`unref`): en Deno el timer es un número y no
  * lo tiene; en Node es un objeto y sí. Sin `as`: se estrecha por su forma.
  */
-function esTimerSoltable(valor: unknown): valor is TimerSoltable {
-  if (typeof valor !== "object" || valor === null) return false;
-  if (!("unref" in valor)) return false;
-  return typeof valor.unref === "function";
+function esTimerSoltable(value: unknown): value is TimerSoltable {
+  if (typeof value !== "object" || value === null) return false;
+  if (!("unref" in value)) return false;
+  return typeof value.unref === "function";
 }
 
 /** Suelta un timer del bucle de eventos (si el runtime lo permite): no mantiene vivo el proceso. */
@@ -106,8 +106,8 @@ export class Supervisor {
   readonly #corriendo = new Set<string>();
   readonly #now: () => number;
   readonly #intervalMs: number;
-  readonly #alFinish?: (task: Task, ok: boolean, error: string | null) => void;
-  readonly #alFail?: (error: unknown) => void;
+  readonly #alFinish?: (task: Task, ok: boolean, failure: string | null) => void;
+  readonly #alFail?: (failure: unknown) => void;
   #timer: ReturnType<typeof setInterval> | null = null;
   #minute: string | null = null;
 
@@ -258,9 +258,9 @@ export function createNotifier(): Notifier {
       get activo() {
         return open;
       },
-      avisar(aviso: SdNotice, valor?: string) {
+      avisar(aviso: SdNotice, value?: string) {
         if (!open) return;
-        const line = valor === undefined ? `${aviso}=1` : `${aviso}=${valor}`;
+        const line = value === undefined ? `${aviso}=1` : `${aviso}=${value}`;
         try {
           socket.write(`${line}\n`);
         } catch {
@@ -288,7 +288,7 @@ export function createNotifier(): Notifier {
  * @param periodoSeg Cada cuánto late. systemd exige latigar al menos cada `WatchdogSec / 2`.
  * @param avisar Se llama al empezar (para el `READY=1`).
  */
-export function startHeartbeat(periodoSeg: number, avisar: (n: SdNotice, valor?: string) => void): () => void {
+export function startHeartbeat(periodoSeg: number, avisar: (n: SdNotice, value?: string) => void): () => void {
   const timer = setInterval(() => avisar("WATCHDOG"), Math.max(1, periodoSeg) * 1000);
   soltarTimer(timer);
   return () => clearInterval(timer);

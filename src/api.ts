@@ -36,7 +36,7 @@ import { assemblePlugins, routeAdminOf, seedInitialRoot } from "./plugins.ts";
 import { createPluginPublicControllers } from "./public-controllers.ts";
 import { Monitor, Supervisor } from "./service.ts";
 import type { Api, CatalogDer, OptionsApi, RouteOptions, RootPaths, Task } from "./schemas.ts";
-import { ZPluginConTasks, ZPluginConVerify, ZTasks } from "./schemas.ts";
+import { ZPluginWithTasks, ZPluginWithVerify, ZTasks } from "./schemas.ts";
 
 export type { Api, OptionsApi, RouteOptions } from "./schemas.ts";
 
@@ -65,7 +65,7 @@ export async function buildApi(o: OptionsApi): Promise<Api> {
     if (!header.toLowerCase().startsWith("bearer ")) return "";
     try {
       // El verificador es del plugin de identidad: se valida en la frontera (es una función o no hay verificador).
-      const read = ZPluginConVerify.safeParse(plugins.auth);
+      const read = ZPluginWithVerify.safeParse(plugins.auth);
       if (!read.success) return "";
       const info = await read.data.verify.call(plugins.auth, header.slice(7).trim());
       return info?.id ? String(info.id) : "";
@@ -99,7 +99,7 @@ export async function buildApi(o: OptionsApi): Promise<Api> {
   /** Los plugins del plugin de errores traen sus propias tareas (la purga de lo atendido). */
   const tasksErrors = ((): Task[] => {
     // Frontera: lo que el plugin expone se valida con Zod (la función y las tareas que devuelve).
-    const read = ZPluginConTasks.safeParse(plugins.errores);
+    const read = ZPluginWithTasks.safeParse(plugins.errores);
     if (!read.success) return [];
     try {
       const tasks = ZTasks.safeParse(read.data.tareas.call(plugins.errores));
@@ -135,15 +135,15 @@ export async function buildApi(o: OptionsApi): Promise<Api> {
      * Una tarea que falla NO tumba el API (eso lo aísla el supervisor), pero el fallo tampoco se pierde en silencio:
      * queda en la tabla de errores (la bandeja). Y la bandeja no invoca a nadie.
      */
-    alTerminar(task, ok, error) {
-      if (ok || !error) return;
-      void registrarFailure(plugins, failureOfSystem("tarea", error, o.config.prefijo, { ruta: task.nombre }));
+    alTerminar(task, ok, failure) {
+      if (ok || !failure) return;
+      void registrarFailure(plugins, failureOfSystem("tarea", failure, o.config.prefijo, { ruta: task.nombre }));
     },
     /**
      * El RELOJ del supervisor falló (no es una tarea: es que las tareas ya no corren). También queda en la tabla.
      */
-    alFallar(error) {
-      const message = error instanceof Error ? error.message : String(error);
+    alFallar(failure) {
+      const message = failure instanceof Error ? failure.message : String(failure);
       void registrarFailure(
         plugins,
         failureOfSystem("supervisor", message, o.config.prefijo, { ruta: "supervisor:revisar" }),
@@ -168,7 +168,7 @@ export async function buildApi(o: OptionsApi): Promise<Api> {
    * Cada fallo ≥ 500 deja su fila en la tabla `ops_errores` (con `tipo: "sistema"`, su `huella` y su contador de
    * `repeticiones`). La tabla se llena SOLA y NO invoca a nadie: la consulta quien vigila.
    */
-  const registrarError = onErrorDelPlugin(plugins.errores, o.config.prefijo);
+  const registerFailure = onErrorDelPlugin(plugins.errores, o.config.prefijo);
 
   // EL ENDPOINT ÚNICO DE LOS CONTROLLERS DE CLIENTE (`GET /api/public-controllers`): lo monta la base siempre, para
   // que un front pueda consumir los controllers de DER desde el API (sin traerse su copia). Ver `src/public-controllers.ts`.
@@ -206,13 +206,13 @@ export async function buildApi(o: OptionsApi): Promise<Api> {
      * El log se queda (el log ayuda a quien mira el servicio); la tabla, además, ACUMULA: lo que se repite se cuenta.
      * Los 4xx no se registran (son del que llama, no del servidor) y la tabla NO invoca a nadie: es un buzón.
      */
-    onError(error, req, info, ctx) {
+    onError(failure, req, info, ctx) {
       console.error(JSON.stringify({
         evento: "error_peticion",
         app: o.config.prefijo,
-        mensaje: error instanceof Error ? error.message : String(error),
+        mensaje: failure instanceof Error ? failure.message : String(failure),
       }));
-      registrarError(error, req, info, ctx);
+      registerFailure(failure, req, info, ctx);
     },
   });
 

@@ -334,7 +334,7 @@ export const ZMetaContact = z.looseObject({
 });
 
 /** Un error que Meta adjunta a un estado (código, título y mensaje). */
-export const ZMetaError = z.looseObject({
+export const ZMetaFailure = z.looseObject({
   code: z.union([z.string(), z.number()]).nullish(),
   title: z.string().nullish(),
   message: z.string().nullish(),
@@ -345,7 +345,7 @@ export const ZMetaStatus = z.looseObject({
   id: z.string().nullish(),
   status: z.string().nullish(),
   timestamp: z.union([z.string(), z.number()]).nullish(),
-  errors: z.array(ZMetaError).nullish(),
+  errors: z.array(ZMetaFailure).nullish(),
 });
 
 /** Los datos del número por el que llegó el webhook. */
@@ -421,3 +421,12 @@ export type WhatsappVerbs = {
   procesarWebhook(payload: unknown): Promise<WaWebhook>;
   conversaciones(iphone?: string, limite?: number): Promise<WaConversation[]>;
 };
+
+// ------------------------------------------------------------------------------------- los alias @deprecated (migración de idioma, 18-dic-2026)
+//
+// Los nombres en español que tenía la superficie pública siguen funcionando: el 18-dic-2026 el nombre
+// pasó a inglés y este alias deja el nombre viejo. Se retira en la Ola 6 (limpieza de alias), con aviso al
+// autor. En código nuevo, usa el nombre en inglés.
+
+/** @deprecated Renombrado a `ZMetaFailure` (migración de idioma, 18-dic-2026). Se retira en la Ola 6. */
+export { ZMetaFailure as ZMetaError };

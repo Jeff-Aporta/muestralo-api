@@ -122,8 +122,8 @@ Deno.test("la política del canal rechaza lo que no permite, y lo no administrab
     update: ["tienda.cita"],
   });
   assert((await wpp.get({ sistema: "tienda", entidad: "pedido" })).ok);
-  const sinPermission = await wpp.get({ sistema: "tienda", entidad: "cita" });
-  assertEquals(sinPermission.ok, false);
+  const withoutPermission = await wpp.get({ sistema: "tienda", entidad: "cita" });
+  assertEquals(withoutPermission.ok, false);
   const catalogo = await wpp.insert({ sistema: "tienda", entidad: "catalogo", datos: { nombre: "X" } });
   assertEquals(catalogo.ok, false, "una entidad que no es administrable no admite escrituras");
   const noExiste = await wpp.get({ sistema: "tienda", entidad: "nada" });
@@ -155,9 +155,9 @@ Deno.test("el alcance: el canal de cara al cliente solo ve y toca las filas de S
     update: ["tienda.pedido"],
     alcance: { "tienda.pedido": "cliente" },
   };
-  const sinSession = toolsOf(defs.controllers, defs.defs, policy);
+  const withoutSession = toolsOf(defs.controllers, defs.defs, policy);
   assertEquals(
-    (await sinSession.get({ sistema: "tienda", entidad: "pedido" })).ok,
+    (await withoutSession.get({ sistema: "tienda", entidad: "pedido" })).ok,
     false,
     "con alcance se exige sesión",
   );
