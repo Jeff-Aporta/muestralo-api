@@ -8,6 +8,7 @@
     "migrate-bus": "deno run -A scripts/migrate-bus.ts",
     "secrets": "deno run -A src/core/config.ts",
     "check": "deno check src/ tests/ scripts/ plugin/",
+    "invariantes": "deno run -A scripts/invariantes.ts --todos",
     "test": "deno test -A tests/",
     "send": "deno run -A scripts/send.ts",
     "errors": "deno run -A scripts/errors.ts",

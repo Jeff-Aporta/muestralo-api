@@ -17,7 +17,7 @@ export type RegistroAttempts = {
 type Fichero = { ultimo: number; intentos: Attempt[] };
 
 /** Cuántos intentos se guardan como mucho (los más viejos se descartan). */
-const TOPE = 2000;
+export const TOPE = 2000;
 
 /** Crea el registro de intentos sobre un fichero JSON. */
 export function createAttemptsRegistry(route: string): RegistroAttempts {

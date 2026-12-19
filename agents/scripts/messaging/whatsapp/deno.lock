@@ -7,7 +7,8 @@
     "jsr:@std/path@1": "1.1.6",
     "jsr:@std/yaml@1": "1.3.0",
     "npm:kysely@0.28.17": "0.28.17",
-    "npm:zod@4.6.7": "4.6.7"
+    "npm:zod@4.6.7": "4.6.7",
+    "npm:zod@^4.4.3": "4.6.7"
   },
   "jsr": {
     "@std/assert@1.0.19": {
@@ -106,6 +107,12 @@
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@d1f8990f204f9f07b6c705803dfac17bf5dbc17c/ia-gratis/mod.mjs": "a6d6472d911d3ec9447f2ec9921bfd9576a53f7a9dee27fca2fbf597b4294d93",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@d1f8990f204f9f07b6c705803dfac17bf5dbc17c/reintentos/reintentar.mjs": "965479b38350afe5267dc5b907094d50a1dc90a78c70b2f866304298583194c6",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@d1f8990f204f9f07b6c705803dfac17bf5dbc17c/retry.mjs": "fa9c82b1d579bd1b249590236660e90262f188f0202e59865fc8cb8ae823f1f7",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/agents/plugins/iswc-salud/fns/almacen.ts": "2eaff06592c37e1aabeb1984d706d50708c0324b9778628b8650a140e60730f2",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/agents/plugins/iswc-salud/fns/consistencia.ts": "cffc22de68ea1ca903a7ddc7b52a03a7d6490237eebdd5591416557e63250a11",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/agents/plugins/iswc-salud/fns/cooldown.ts": "2567494f4c0b66148a954af8a430c4c6e9563aa8e27ca344256bbd62f63dd5de",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/agents/plugins/iswc-salud/schemas.ts": "58f61b70b4d0abc8230de61fa129efb6cd4c4e5cdd7ce483eb7660c5a6e61189",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/src/vendor-distributions/shared/schemas.ts": "e28192a5c39ddeb1fe763425277df601730f61624f108f05473c3d7b4c907818",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/is-webcomponents@5467beb57c/src/vendor-distributions/shared/testing/salud-sqlite.ts": "1d3c1dffccadb9943fd93ebc89afbb6a239c41af9f37e5634afc725808d6d45d",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/components/diagrams/schemas/diagram-types.schemas.ts": "38e21f341f0e856b27c1ed9696fef072753ffd2b110963ce3cbb37be7ba25229",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/lib/obj.ts": "78066151a12c053c7419d085c1cda22333b5534d8c6e3a423361c040b6d549e9",
     "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/schemas.ts": "d2537fe6089c7eec5af83af6f31efa0d4559287b5ed93e43fe21fde6f40f6f2c"

@@ -1,0 +1,88 @@
+{
+  "app": "whatsapp-bot",
+  "api": "whatsapp-bot",
+  "admin": "admin-whatsapp-bot",
+  "intervaloMin": 30,
+  "checks": [
+    {
+      "caso": "intento-registrado",
+      "descripcion": "Todo mensaje bloqueado por el filtro de inyeccion tiene fila en el registro de intentos (motivos + extracto de 200)",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/messaging/whatsapp/scripts/invariantes.ts --caso intento-registrado",
+      "criterio": "todo intento del registro tiene motivos, un extracto de 200 caracteres como maximo, numero y fecha; y el log cuenta los mismos bloqueos que el registro",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": { "cadaMin": 1, "holguraMin": 2 }
+    },
+    {
+      "caso": "intentos-bounded",
+      "descripcion": "El registro de intentos no pasa de 2000 filas y su numero es monotonico",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/messaging/whatsapp/scripts/invariantes.ts --caso intentos-bounded",
+      "criterio": "intentos.length <= 2000, los iintento avanzan y el contador (ultimo) no esta por detras del mayor intento",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": { "cadaMin": 1, "holguraMin": 2 }
+    },
+    {
+      "caso": "mensaje-estado-valido",
+      "descripcion": "El estado de cada mensaje es uno del plugin y un 'fallido' dice por que",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/messaging/whatsapp/scripts/invariantes.ts --caso mensaje-estado-valido",
+      "criterio": "ningun whatsapp_mensajes.estado fuera de {recibido, pendiente, enviado, entregado, leido, fallido}, y ningun 'fallido' sin error",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": { "cadaMin": 1, "holguraMin": 2 }
+    },
+    {
+      "caso": "envio-con-error",
+      "descripcion": "Lo enviado lleva wamid y lo pendiente no",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/messaging/whatsapp/scripts/invariantes.ts --caso envio-con-error",
+      "criterio": "ningun mensaje en estado enviado, entregado o leido sin wamid, y ningun 'pendiente' con wamid (un 'fallido' puede tenerlo: Meta lo acepto y luego lo rechazo)",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": { "cadaMin": 1, "holguraMin": 2 }
+    },
+    {
+      "caso": "cola-sin-duplicado",
+      "descripcion": "Por conversacion, como mucho un trabajo activo en la cola",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/messaging/whatsapp/scripts/invariantes.ts --caso cola-sin-duplicado",
+      "criterio": "GET /salud: cola.activos <= cola.conversaciones (si no, hay dos trabajos del mismo chat a la vez)",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": { "cadaMin": 1, "holguraMin": 2 }
+    },
+    {
+      "caso": "pago-estado-real",
+      "descripcion": "El estado de un cobro mostrado al cliente se verifico contra la pasarela",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/messaging/whatsapp/scripts/invariantes.ts --caso pago-estado-real",
+      "criterio": "POST /pagos/asistente/sincronizar responde (no 401, 403 ni 404) para cada cobro vigilado: si lo deniega, el bot avisaria con el estado guardado, sin verificar",
+      "intervaloMin": 30,
+      "timeoutMs": 120000,
+      "reconfirmacion": { "cadaMin": 1, "holguraMin": 2 }
+    },
+    {
+      "caso": "aviso-unico-pagador",
+      "descripcion": "Un pago no genera dos avisos",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/messaging/whatsapp/scripts/invariantes.ts --caso aviso-unico-pagador",
+      "criterio": "ninguna referencia repetida en el seguimiento y ningun aviso en cola de un estado ya notificado",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": { "cadaMin": 1, "holguraMin": 2 }
+    },
+    {
+      "caso": "plantilla-fuera-ventana",
+      "descripcion": "Lo que sale fuera de la ventana de 24 h usa plantilla o queda fallido con motivo",
+      "tipo": "comando",
+      "comando": "deno run -A agents/scripts/messaging/whatsapp/scripts/invariantes.ts --caso plantilla-fuera-ventana",
+      "criterio": "ningun mensaje saliente de tipo text enviado mas de 24 h despues del ultimo entrante de su conversacion que no quede 'fallido' con motivo",
+      "intervaloMin": 30,
+      "timeoutMs": 60000,
+      "reconfirmacion": { "cadaMin": 1, "holguraMin": 2 }
+    }
+  ]
+}
