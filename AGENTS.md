@@ -175,6 +175,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [bots-anchored-to-agents](agents/specs/bots-anchored-to-agents.md) — Los bots de WhatsApp y Telegram anclados a agents/: la personalidad en assistant-cli, los intermediarios en agents/scripts/messaging y lo que NO vive en el repo.
 - [extension](agents/specs/extension.md) — El contrato que cumple la extension.ts de una API privada de una app para registrar su extensión sobre esta base.
 - [limits](agents/specs/limits.md) — Qué NO trae la base muestralo-api y de dónde sale lo que sí trae: la lógica de la app, sus datos y su raíz.
+- [invariantes-whatsapp-bot](agents/specs/invariantes-whatsapp-bot.md) — Invariantes del bot de WhatsApp: el catálogo de casos base (ocho), el protocolo de reconfirmación y a quién se avisa.
 - [root](agents/specs/root.md) — La convención root/: dónde vive cada cosa de una app (datos, contexto, scripts, runbooks y agentes) y qué se monta en el bot.
 - [worker](agents/specs/worker.md) — El worker de la base: salud, tareas y reinicio automático, y cómo garantiza que el servicio no se caiga.
 
