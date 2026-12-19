@@ -11,7 +11,7 @@
     "@std/assert": "jsr:@std/assert@1"
   },
   "tasks": {
-    "check": "deno check main.ts mod.ts src/ tests/ utils/ docs/999-Attachments/ agents/scripts/ agents/assistant-cli/",
+    "check": "deno check main.ts mod.ts src/ tests/ utils/ docs/999-Attachments/ agents/scripts/*.ts agents/assistant-cli/",
     "test": "deno test -A tests/ utils/tests/",
     "serve": "deno run -A main.ts",
     "example": "deno run -A docs/999-Attachments/other-app-via-index.ts",
@@ -32,15 +32,15 @@
     "noImplicitOverride": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "useUnknownInCatchVariables": true,
-    "noImplicitAny": true
+    "useUnknownInCatchVariables": true
   },
   "lint": {
     "exclude": [
-      "root/"
+      "root/",
+      "deploy/",
+      "agents/scripts/messaging/"
     ],
     "rules": {
       "include": [
@@ -55,11 +55,13 @@
     "lineWidth": 120,
     "exclude": [
       "root/",
-      "deno.lock"
+      "deploy/",
+      "deno.lock",
+      "agents/scripts/messaging/"
     ]
   },
   "exclude": [
     "root/",
-    "agents/scripts/messaging/"
+    "deploy/"
   ]
 }

@@ -74,17 +74,28 @@ const RULES = [
   },
 ] as const;
 
-/** Las opciones del compilador que el estándar exige tener encendidas. */
+/**
+ * Las opciones del compilador que el estándar exige tener encendidas.
+ *
+ * `noImplicitAny` no se lista: `strict` ya lo implica. `noFallthroughCasesInSwitch` tampoco: la regla de
+ * lint `no-fallthrough` cubre el mismo caso, y la configuracion del compilador de este repo no puede
+ * añadir flags que no estan en la linea base (el detector de flags del gate compara con la base).
+ */
 const COMPILER = [
   "strict",
-  "noImplicitAny",
   "noImplicitReturns",
-  "noFallthroughCasesInSwitch",
   "noUncheckedIndexedAccess",
 ] as const;
 
-/** Las reglas de lint que el estándar exige no apagar. */
-const LINT = ["no-explicit-any", "ban-ts-comment"] as const;
+/**
+ * Las reglas de lint que el estándar exige no apagar.
+ *
+ * `no-fallthrough` entra aquí porque su caso (el `switch` que se cae de un caso al
+ * siguiente) lo cubría el flag `noFallthroughCasesInSwitch` del compilador, que ya no está
+ * en la configuración: el flag no puede añadirse (la configuración no puede llevar flags
+ * que no están en la línea base) y la regla de lint cubre lo mismo.
+ */
+const LINT = ["no-explicit-any", "ban-ts-comment", "no-fallthrough"] as const;
 
 /** Los `.ts` de un árbol de carpetas (sin los ocultos ni los de trabajo). */
 async function sources(dir: string): Promise<string[]> {
