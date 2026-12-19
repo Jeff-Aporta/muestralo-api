@@ -1,5 +1,5 @@
 /**
- * herramientas.ts — LAS HERRAMIENTAS DE LOS AGENTES: `get`, `insert` y `update` sobre los controllers de DER.
+ * tools.ts — LAS HERRAMIENTAS DE LOS AGENTES: `get`, `insert` y `update` sobre los controllers de DER.
  *
  * Las usa el asistente (WhatsApp o Telegram) y cualquier script de agente. Reglas:
  *
@@ -13,7 +13,7 @@
  *
  * Cada verbo devuelve `{ ok, ... }` (nunca lanza por un rechazo): el agente lee el motivo y se lo explica a la
  * persona. Las recetas de uso (consultar un pedido, crear un pedido, modificar una cita) están en
- * `agents/runbooks/herramientas-der.md`.
+ * `agents/runbooks/der-tools.md`.
  *
  * Los TIPOS y los Zod están en `src/schemas.ts`: aquí solo la lógica.
  */
@@ -23,42 +23,42 @@ import type { Include, Where } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import type { Pojo } from "@Jeff-Aporta/DER/src/01-objects/pojo.ts";
 import type { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/controller.ts";
 import type {
-  ControllersPorSistema,
-  DefParaHerramientas,
-  Herramientas,
-  PedidoGet,
-  PedidoInsert,
-  PedidoUpdate,
-  PoliticaHerramientas,
-  SesionHerramientas,
-  VerboHerramienta,
+  ControllersBySystem,
+  DefForTools,
+  Tools,
+  OrderGet,
+  OrderInsert,
+  OrderUpdate,
+  ToolsPolicy,
+  ToolsSession,
+  ToolVerb,
 } from "./schemas.ts";
 import { ZGet, ZInsert, ZUpdate } from "./schemas.ts";
 
 export { ZGet, ZInsert, ZUpdate } from "./schemas.ts";
 export type {
-  ControllersPorSistema,
-  DefParaHerramientas,
-  Herramientas,
-  PedidoGet,
-  PedidoInsert,
-  PedidoUpdate,
-  PoliticaHerramientas,
-  Resultado,
-  SesionHerramientas,
-  VerboHerramienta,
+  ControllersBySystem,
+  DefForTools,
+  Tools,
+  OrderGet,
+  OrderInsert,
+  OrderUpdate,
+  ToolsPolicy,
+  Result,
+  ToolsSession,
+  ToolVerb,
 } from "./schemas.ts";
 
 /** Si la política permite `sistema.entidad` para un verbo (sin política, todo se permite). */
-export function permitido(
-  politica: PoliticaHerramientas | undefined,
-  verbo: VerboHerramienta,
-  sistema: string,
-  entidad: string,
+export function allowed(
+  policy: ToolsPolicy | undefined,
+  verbo: ToolVerb,
+  system: string,
+  entity: string,
 ): boolean {
-  if (!politica) return true;
-  const lista = politica[verbo] ?? [];
-  return lista.includes(`${sistema}.${entidad}`) || lista.includes(`${sistema}.*`);
+  if (!policy) return true;
+  const list = policy[verbo] ?? [];
+  return list.includes(`${system}.${entity}`) || list.includes(`${system}.*`);
 }
 
 /**
@@ -68,31 +68,31 @@ export function permitido(
  * @param defs la definición de cada sistema (para saber qué entidades son `administrable`).
  * @param politica lo que el canal puede hacer (sin política: todo).
  */
-export function herramientasDe(
-  controllers: ControllersPorSistema,
-  defs: Record<string, DefParaHerramientas>,
-  politica?: PoliticaHerramientas,
-  sesion?: SesionHerramientas,
-): Herramientas {
+export function toolsOf(
+  controllers: ControllersBySystem,
+  defs: Record<string, DefForTools>,
+  policy?: ToolsPolicy,
+  session?: ToolsSession,
+): Tools {
   /** La columna de alcance de una entidad (undefined: sin alcance). Con alcance y sin sesión, se rechaza. */
-  const alcanceDe = (sistema: string, entidad: string): string | undefined =>
-    politica?.alcance?.[`${sistema}.${entidad}`];
+  const scopeOf = (system: string, entity: string): string | undefined =>
+    policy?.alcance?.[`${system}.${entity}`];
   /** Si una fila cumple el alcance (compara como texto). */
-  const cumple = (fila: Record<string, unknown>, columna: string): boolean =>
-    String(fila[columna] ?? "") === sesion?.id;
+  const cumple = (row: Record<string, unknown>, columna: string): boolean =>
+    String(row[columna] ?? "") === session?.id;
   /** Busca el controller o devuelve el motivo del rechazo. */
-  function buscar(
-    verbo: VerboHerramienta,
-    sistema: string,
-    entidad: string,
+  function search(
+    verbo: ToolVerb,
+    system: string,
+    entity: string,
   ): { motivo: string } | { controller: ServerController<Pojo> } {
-    if (!permitido(politica, verbo, sistema, entidad)) {
-      return { motivo: `El canal no tiene permitido «${verbo}» sobre ${sistema}.${entidad}.` };
+    if (!allowed(policy, verbo, system, entity)) {
+      return { motivo: `El canal no tiene permitido «${verbo}» sobre ${system}.${entity}.` };
     }
-    const controller = controllers[sistema]?.[entidad];
-    if (!controller) return { motivo: `No existe la entidad ${sistema}.${entidad}.` };
-    if (verbo !== "get" && defs[sistema]?.entities?.[entidad]?.administrable !== true) {
-      return { motivo: `La entidad ${sistema}.${entidad} no admite escrituras.` };
+    const controller = controllers[system]?.[entity];
+    if (!controller) return { motivo: `No existe la entidad ${system}.${entity}.` };
+    if (verbo !== "get" && defs[system]?.entities?.[entity]?.administrable !== true) {
+      return { motivo: `La entidad ${system}.${entity} no admite escrituras.` };
     }
     return { controller };
   }
@@ -108,74 +108,74 @@ export function herramientasDe(
       : { ok: false, motivo: e instanceof Error ? e.message : String(e) };
 
   /** El `include` del pedido, validado con el Zod de DER (lo que no es un include, no se pide). */
-  const includeDe = (pedido: { include?: Record<string, unknown> | undefined }): Include | undefined =>
+  const includeOf = (pedido: { include?: Record<string, unknown> | undefined }): Include | undefined =>
     pedido.include === undefined ? undefined : ZInclude.parse(pedido.include);
 
   return {
-    async get(entrada: unknown) {
-      const leido = ZGet.safeParse(entrada);
-      if (!leido.success) return invalido(leido.error);
-      const p: PedidoGet = leido.data;
-      const b = buscar("get", p.sistema, p.entidad);
+    async get(input: unknown) {
+      const read = ZGet.safeParse(input);
+      if (!read.success) return invalido(read.error);
+      const p: OrderGet = read.data;
+      const b = search("get", p.sistema, p.entidad);
       if ("motivo" in b) return { ok: false, motivo: b.motivo };
       try {
         const c = b.controller;
-        const col = alcanceDe(p.sistema, p.entidad);
-        if (col && !sesion) return { ok: false, motivo: "Esta consulta exige una sesión identificada." };
+        const col = scopeOf(p.sistema, p.entidad);
+        if (col && !session) return { ok: false, motivo: "Esta consulta exige una sesión identificada." };
         if (p.pks) {
           const pks = c.entity.zod.pk.parse(p.pks);
-          const fila = await c.selectOne(c.entity.toPojo(pks), includeDe(p));
-          const json = fila?.toJSON();
-          const filas = json && (!col || cumple(json, col)) ? [json] : [];
-          return { ok: true, filas, total: filas.length };
+          const row = await c.selectOne(c.entity.toPojo(pks), includeOf(p));
+          const json = row?.toJSON();
+          const rows = json && (!col || cumple(json, col)) ? [json] : [];
+          return { ok: true, filas: rows, total: rows.length };
         }
-        const where: Where = { ...p.where, ...(col ? { [col]: sesion?.id } : {}) };
-        const filas = await c.select({ where, include: includeDe(p), limit: p.limite ?? 50 });
-        return { ok: true, filas: filas.map((f) => f.toJSON()), total: filas.length };
+        const where: Where = { ...p.where, ...(col ? { [col]: session?.id } : {}) };
+        const rows = await c.select({ where, include: includeOf(p), limit: p.limite ?? 50 });
+        return { ok: true, filas: rows.map((f) => f.toJSON()), total: rows.length };
       } catch (e) {
         return invalido(e);
       }
     },
 
-    async insert(entrada: unknown) {
-      const leido = ZInsert.safeParse(entrada);
-      if (!leido.success) return invalido(leido.error);
-      const p: PedidoInsert = leido.data;
-      const b = buscar("insert", p.sistema, p.entidad);
+    async insert(input: unknown) {
+      const read = ZInsert.safeParse(input);
+      if (!read.success) return invalido(read.error);
+      const p: OrderInsert = read.data;
+      const b = search("insert", p.sistema, p.entidad);
       if ("motivo" in b) return { ok: false, motivo: b.motivo };
       try {
         const c = b.controller;
-        const col = alcanceDe(p.sistema, p.entidad);
-        if (col && !sesion) return { ok: false, motivo: "Esta escritura exige una sesión identificada." };
-        const datos = c.entity.zod.insert.parse({ ...p.datos, ...(col ? { [col]: sesion?.id } : {}) });
-        const fila = await c.insertOne(c.entity.toPojo(datos));
-        return { ok: true, fila: fila.toJSON() };
+        const col = scopeOf(p.sistema, p.entidad);
+        if (col && !session) return { ok: false, motivo: "Esta escritura exige una sesión identificada." };
+        const data = c.entity.zod.insert.parse({ ...p.datos, ...(col ? { [col]: session?.id } : {}) });
+        const row = await c.insertOne(c.entity.toPojo(data));
+        return { ok: true, fila: row.toJSON() };
       } catch (e) {
         return invalido(e);
       }
     },
 
-    async update(entrada: unknown) {
-      const leido = ZUpdate.safeParse(entrada);
-      if (!leido.success) return invalido(leido.error);
-      const p: PedidoUpdate = leido.data;
-      const b = buscar("update", p.sistema, p.entidad);
+    async update(input: unknown) {
+      const read = ZUpdate.safeParse(input);
+      if (!read.success) return invalido(read.error);
+      const p: OrderUpdate = read.data;
+      const b = search("update", p.sistema, p.entidad);
       if ("motivo" in b) return { ok: false, motivo: b.motivo };
       try {
         const c = b.controller;
-        const col = alcanceDe(p.sistema, p.entidad);
-        if (col && !sesion) return { ok: false, motivo: "Esta escritura exige una sesión identificada." };
+        const col = scopeOf(p.sistema, p.entidad);
+        if (col && !session) return { ok: false, motivo: "Esta escritura exige una sesión identificada." };
         if (col) {
           if (col in p.cambios) return { ok: false, motivo: `El campo «${col}» no se puede cambiar desde este canal.` };
-          const actual = await c.selectOne(c.entity.toPojo(c.entity.zod.pk.parse(p.pks)), undefined);
-          if (!actual || !cumple(actual.toJSON(), col)) {
+          const current = await c.selectOne(c.entity.toPojo(c.entity.zod.pk.parse(p.pks)), undefined);
+          if (!current || !cumple(current.toJSON(), col)) {
             return { ok: false, motivo: "No existe el registro que se quiere modificar." };
           }
         }
-        const datos = c.entity.zod.update.parse({ ...p.cambios, ...p.pks });
-        const fila = await c.updateOne(c.entity.toPojo(datos));
-        if (!fila) return { ok: false, motivo: "No existe el registro que se quiere modificar." };
-        return { ok: true, fila: fila.toJSON() };
+        const data = c.entity.zod.update.parse({ ...p.cambios, ...p.pks });
+        const row = await c.updateOne(c.entity.toPojo(data));
+        if (!row) return { ok: false, motivo: "No existe el registro que se quiere modificar." };
+        return { ok: true, fila: row.toJSON() };
       } catch (e) {
         return invalido(e);
       }

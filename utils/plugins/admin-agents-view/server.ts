@@ -30,55 +30,55 @@ import type {
   VistaDef,
 } from "@Jeff-Aporta/DER/src/03-plugins/01-sistema/sis-vistas/schemas.ts";
 import {
-  type AdminAgentesConfig,
-  type AdminAgentesOpciones,
+  type AdminAgentsConfig,
+  type AdminAgentsOptions,
   type AdminJson,
   type FetchFuente,
-  type FuenteAdminAgentes,
-  type LecturaAdmin,
-  type MontarAdminAgentes,
-  type MontarAdminAgentesOpciones,
-  type OpcionesFuenteHttp,
-  type TemplateAdminAgentes,
-  type VarsAdminAgentes,
-  ZAdminAgentesConfig,
+  type FuenteAdminAgents,
+  type ReadingAdmin,
+  type MontarAdminAgents,
+  type MontarAdminAgentsOptions,
+  type OptionsFuenteHttp,
+  type TemplateAdminAgents,
+  type VarsAdminAgents,
+  ZAdminAgentsConfig,
   ZAdminJsonFuente,
-  ZVarsAdminAgentes,
+  ZVarsAdminAgents,
 } from "./schemas.ts";
 
 export * from "./schemas.ts";
 
 /** La plantilla de iswc-ui-kit fijada por SHA (la vista admin-agentes). */
-export const PLANTILLA_ADMIN_AGENTES: TemplateAdminAgentes = {
+export const TEMPLATE_ADMIN_AGENTS: TemplateAdminAgents = {
   url:
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/iswc-ui-kit@2257d8787621ae52d32013181e65a3b1368a90a4/views/admin-agentes.template.html",
-  sha: "639c61b246dce13bf2d6973ce2e7b9845da13ec0",
+  sha: "2257d8787621ae52d32013181e65a3b1368a90a4",
 };
 
 /** Nombre por defecto de la vista. */
-export const VISTA_ADMIN_AGENTES = "admin-agentes";
+export const VIEW_ADMIN_AGENTS = "admin-agentes";
 
 /** La acción declarativa del EP de datos (la decide id-roles con `politicasAdminAgentes` en su `cfg.politicas`). */
-export const ACCION_ADMIN_AGENTES = "admin-agentes.ver";
+export const ACTION_ADMIN_AGENTS = "admin-agentes.ver";
 
 /** El requisito de roles: rol global (por defecto `root`) O rol en la app pedida (por defecto `admn_main`). */
-export function requisitoAdminAgentes(cfg: AdminAgentesConfig = {}): RequisitoRoles {
+export function adminAgentsRequirement(cfg: AdminAgentsConfig = {}): RequisitoRoles {
   return { globales: cfg.rolesGlobales ?? ["root"], app: cfg.rolesApp ?? ["admn_main"] };
 }
 
 /** Las políticas para `cfg.politicas` de id-roles: la acción del EP → su requisito de roles (seguridad declarativa). */
-export function politicasAdminAgentes(cfg: AdminAgentesConfig = {}): Record<string, RequisitoRoles> {
-  return { [ACCION_ADMIN_AGENTES]: requisitoAdminAgentes(cfg) };
+export function policiesAdminAgents(cfg: AdminAgentsConfig = {}): Record<string, RequisitoRoles> {
+  return { [ACTION_ADMIN_AGENTS]: adminAgentsRequirement(cfg) };
 }
 
 /** La capacidad `contexto` del router: la app del ámbito sale de `?app=`. */
-export function contextoAdminAgentes(): ProveedorContexto {
+export function contextAdminAgents(): ProveedorContexto {
   return contextoDesdePeticion({ app: { query: "app" } });
 }
 
 /** La política: rol global (por defecto `root`) O rol en la app pedida (por defecto `admn_main`). */
-export function politicaAdminAgentes(cfg: AdminAgentesConfig = {}): PoliticaRoles {
-  return politicaPorRoles(requisitoAdminAgentes(cfg));
+export function policyAdminAgents(cfg: AdminAgentsConfig = {}): PoliticaRoles {
+  return politicaPorRoles(adminAgentsRequirement(cfg));
 }
 
 /**
@@ -87,8 +87,8 @@ export function politicaAdminAgentes(cfg: AdminAgentesConfig = {}): PoliticaRole
  */
 export function fuenteHttp(
   base: string,
-  o: OpcionesFuenteHttp = {},
-): FuenteAdminAgentes {
+  o: OptionsFuenteHttp = {},
+): FuenteAdminAgents {
   const pedir: FetchFuente = o.fetch ?? ((url: string, init?: RequestInit) => fetch(url, init));
   const raiz = base.replace(/\/+$/, "");
   return async (app: string): Promise<unknown> => {
@@ -105,7 +105,7 @@ export function fuenteHttp(
 }
 
 /** Lee y valida los datos de UNA app; descarta `apps` y rechaza los de otra app. */
-export async function leerAdmin(fuente: FuenteAdminAgentes | null, app: string): Promise<LecturaAdmin> {
+export async function readAdmin(fuente: FuenteAdminAgents | null, app: string): Promise<ReadingAdmin> {
   if (!fuente) return { ok: false, status: 503, error: "La fuente de datos del administrador no está configurada" };
   let crudo: unknown;
   try {
@@ -117,8 +117,8 @@ export async function leerAdmin(fuente: FuenteAdminAgentes | null, app: string):
   if (!v.success) {
     return { ok: false, status: 502, error: "La fuente devolvió una forma distinta del contrato admin.json" };
   }
-  const { apps: _descartada, ...datos } = v.data;
-  const propios: AdminJson = { ...datos, items: datos.items.filter((x) => !x.app || x.app === datos.app) };
+  const { apps: _descartada, ...data } = v.data;
+  const propios: AdminJson = { ...data, items: data.items.filter((x) => !x.app || x.app === data.app) };
   if (propios.app !== app) {
     return { ok: false, status: 502, error: `La fuente devolvió datos de otra app (${propios.app})` };
   }
@@ -126,17 +126,17 @@ export async function leerAdmin(fuente: FuenteAdminAgentes | null, app: string):
 }
 
 /** Respuesta JSON sin caché. */
-function json(status: number, cuerpo: unknown): Response {
-  return new Response(JSON.stringify(cuerpo), {
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 }
 
 /** ¿La decisión de permisos la tomó id-roles? (su valor trae los roles; la puerta por defecto no trae nada). */
-function decidioIdRoles(permiso: unknown): boolean {
-  if (typeof permiso !== "object" || permiso === null || !("roles" in permiso)) return false;
-  return ZRolesUsuario.safeParse(permiso.roles).success;
+function decidioIdRoles(permission: unknown): boolean {
+  if (typeof permission !== "object" || permission === null || !("roles" in permission)) return false;
+  return ZRolesUsuario.safeParse(permission.roles).success;
 }
 
 /**
@@ -144,18 +144,18 @@ function decidioIdRoles(permiso: unknown): boolean {
  * id-roles con `politicasAdminAgentes` en su `cfg.politicas` y la app del ámbito de `contextoAdminAgentes()`. Si la
  * decisión no la tomó id-roles (falta la política), responde 500: cerrado por defecto, nunca abierto.
  */
-export function rutaAdminJson(o: AdminAgentesOpciones): ExtraRoute {
+export function routeAdminJson(o: AdminAgentsOptions): ExtraRoute {
   return {
     method: "GET",
     path: "admin.json",
-    security: { action: ACCION_ADMIN_AGENTES },
+    security: { action: ACTION_ADMIN_AGENTS },
     async handler(input: ExtraRouteInput, ctx: ServerCtx): Promise<Response> {
       if (!decidioIdRoles(ctx.state?.["permiso"])) {
-        return json(500, { error: `Falta la política ${ACCION_ADMIN_AGENTES} en cfg.politicas de id-roles` });
+        return json(500, { error: `Falta la política ${ACTION_ADMIN_AGENTS} en cfg.politicas de id-roles` });
       }
       const app = input.query.get("app") ?? "";
       if (!app) return json(400, { error: "Falta ?app=" });
-      const r = await leerAdmin(o.fuente, app);
+      const r = await readAdmin(o.fuente, app);
       if (!r.ok) return json(r.status, { error: r.error });
       return json(200, r.datos);
     },
@@ -163,25 +163,25 @@ export function rutaAdminJson(o: AdminAgentesOpciones): ExtraRoute {
 }
 
 /** Las variables de la plantilla para una app (validadas con Zod: una vacía es un fallo de la app). */
-export function varsAdminAgentes(o: AdminAgentesOpciones, app: string): VarsAdminAgentes {
-  const nombre = o.nombreDeApp ? o.nombreDeApp(app) : app;
-  return ZVarsAdminAgentes.parse({
-    app_nombre: nombre,
+export function varsAdminAgents(o: AdminAgentsOptions, app: string): VarsAdminAgents {
+  const name = o.nombreDeApp ? o.nombreDeApp(app) : app;
+  return ZVarsAdminAgents.parse({
+    app_nombre: name,
     app_id: app,
     api_base: o.apiBase ?? "/api",
-    titulo: `Administrador de ${nombre}`,
+    titulo: `Administrador de ${name}`,
   });
 }
 
 /** La definición de la vista protegida (para registrarla en un `sis-vistas` que ya tenga la app). */
-export function vistaAdminAgentes(o: AdminAgentesOpciones): VistaDef {
-  const cfg = ZAdminAgentesConfig.parse(pick(o));
+export function viewAdminAgents(o: AdminAgentsOptions): VistaDef {
+  const cfg = ZAdminAgentsConfig.parse(pick(o));
   return {
-    nombre: cfg.nombre ?? VISTA_ADMIN_AGENTES,
-    template: cfg.template ?? PLANTILLA_ADMIN_AGENTES,
+    nombre: cfg.nombre ?? VIEW_ADMIN_AGENTS,
+    template: cfg.template ?? TEMPLATE_ADMIN_AGENTS,
     acceso: "protegido",
-    politica: politicaAdminAgentes(cfg),
-    vars: (ctx: VistaCtx): VarsTemplate => varsAdminAgentes(o, ctx.app ?? ""),
+    politica: policyAdminAgents(cfg),
+    vars: (ctx: VistaCtx): VarsTemplate => varsAdminAgents(o, ctx.app ?? ""),
   };
 }
 
@@ -189,11 +189,11 @@ export function vistaAdminAgentes(o: AdminAgentesOpciones): VistaDef {
  * EN UNA LÍNEA: el plugin `sis-vistas` con la vista registrada + la ruta del EP de datos. La app añade
  * `admin.vistas` a sus plugins y `admin.ruta` a sus rutas.
  */
-export function montarAdminAgentes(
-  o: MontarAdminAgentesOpciones,
-): MontarAdminAgentes {
-  const cfg = ZAdminAgentesConfig.parse(pick(o));
-  const vistas = createServer(vistasServer, {
+export function mountAdminAgents(
+  o: MontarAdminAgentsOptions,
+): MontarAdminAgents {
+  const cfg = ZAdminAgentsConfig.parse(pick(o));
+  const views = createServer(vistasServer, {
     db: o.db,
     cfg: {
       ...(cfg.login ? { login: cfg.login } : {}),
@@ -201,22 +201,22 @@ export function montarAdminAgentes(
     },
     services: {
       enriquecer: o.enriquecer,
-      vistas: [vistaAdminAgentes(o)],
+      vistas: [viewAdminAgents(o)],
       ...(o.fetchTemplate ? { fetch: o.fetchTemplate } : {}),
     },
   });
-  return { vistas, ruta: rutaAdminJson(o), politicas: politicasAdminAgentes(cfg), contexto: contextoAdminAgentes() };
+  return { vistas: views, ruta: routeAdminJson(o), politicas: policiesAdminAgents(cfg), contexto: contextAdminAgents() };
 }
 
 /** Lo JSON de las opciones (sin las funciones), para validarlo con Zod. */
-function pick(o: AdminAgentesOpciones): AdminAgentesConfig {
-  const salida: AdminAgentesConfig = {};
-  if (o.template) salida.template = o.template;
-  if (o.apiBase) salida.apiBase = o.apiBase;
-  if (o.nombre) salida.nombre = o.nombre;
-  if (o.rolesGlobales) salida.rolesGlobales = o.rolesGlobales;
-  if (o.rolesApp) salida.rolesApp = o.rolesApp;
-  if (o.login) salida.login = o.login;
-  if (o.loginEndpoint) salida.loginEndpoint = o.loginEndpoint;
-  return salida;
+function pick(o: AdminAgentsOptions): AdminAgentsConfig {
+  const output: AdminAgentsConfig = {};
+  if (o.template) output.template = o.template;
+  if (o.apiBase) output.apiBase = o.apiBase;
+  if (o.nombre) output.nombre = o.nombre;
+  if (o.rolesGlobales) output.rolesGlobales = o.rolesGlobales;
+  if (o.rolesApp) output.rolesApp = o.rolesApp;
+  if (o.login) output.login = o.login;
+  if (o.loginEndpoint) output.loginEndpoint = o.loginEndpoint;
+  return output;
 }

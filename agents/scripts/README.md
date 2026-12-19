@@ -17,13 +17,13 @@ Los **scripts** son las herramientas: escaneos, verificadores y pins. Con `--ayu
 
 | Script                                           | Para qué sirve                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [verificar-pin-der.ts](verificar-pin-der.ts)     | El gate del pin de DER: comprueba que **todos** los `deno.json` del repo declaren un SHA de 40 hex y que **un ámbito tenga un solo SHA**: la base y cada bot (cada bot es un despliegue con su runtime, y su pin está declarado en [`mensajeria/PINES.json`](mensajeria/PINES.json)). Rojo (código 1) si hay dos SHA en el mismo ámbito, si el pin no es un SHA, si alguna raíz no declara pin o si un pin declarado no es el de su `deno.json`. Se corre con `deno task pin:der`. |
-| [mensajeria/](mensajeria/)                          | Los **bots de mensajería** (WhatsApp y Telegram): los intermediarios del canal (webhook de Meta, envío por Graph API, bus, voz, enlaces de pago) con su personalidad en [`../assistant-cli/`](../assistant-cli/). Ver [el README](mensajeria/README.md) y la [spec](../specs/bots-anclados-a-agents.md). |
-| [herramienta-der.ts](herramienta-der.ts)         | La **herramienta de los agentes**: `get`, `insert` y `update` sobre los controllers de DER de una app, con la política y el alcance del canal (`--canal`, `--cliente`). Ver el runbook [herramientas-der](../runbooks/herramientas-der.md).                                        |
+| [verify-der-pin.ts](verify-der-pin.ts)     | El gate del pin de DER: comprueba que **todos** los `deno.json` del repo declaren un SHA de 40 hex y que **un ámbito tenga un solo SHA**: la base y cada bot (cada bot es un despliegue con su runtime, y su pin está declarado en [`messaging/PINES.json`](messaging/PINES.json)). Rojo (código 1) si hay dos SHA en el mismo ámbito, si el pin no es un SHA, si alguna raíz no declara pin o si un pin declarado no es el de su `deno.json`. Se corre con `deno task pin:der`. |
+| [mensajeria/](messaging/)                          | Los **bots de mensajería** (WhatsApp y Telegram): los intermediarios del canal (webhook de Meta, envío por Graph API, bus, voz, enlaces de pago) con su personalidad en [`../assistant-cli/`](../assistant-cli/). Ver [el README](messaging/README.md) y la [spec](../specs/bots-anchored-to-agents.md). |
+| [der-tool.ts](der-tool.ts)         | La **herramienta de los agentes**: `get`, `insert` y `update` sobre los controllers de DER de una app, con la política y el alcance del canal (`--canal`, `--cliente`). Ver el runbook [herramientas-der](../runbooks/der-tools.md).                                        |
 | [create-app.ts](create-app.ts)                   | El **create-app**: crea una app completa (el contenedor y sus cuatro repos hijos) con sus ficheros base. Script de CDN, determinista, con los pins **quemados** dentro.                                                                                                            |
-| [instalar.ts](instalar.ts)                       | La **instalación**: genera la unidad systemd `muestralo-api@.service` de una app. Script de CDN, determinista, con la plantilla **quemada** dentro. Por defecto **simula**.                                                                                                        |
-| [verificar-errores.ts](verificar-errores.ts)     | La **bandeja por consulta**: abre la base de la app (`root/db/app.sqlite`) en **solo lectura** y dice qué errores hay **pendientes**, agrupados por `huella` (con su `repeticiones`, `tipo`, `severidad`, `ruta`, `titulo` y `fhcre`). No escribe ni borra (borrar es «atendido»). |
-| [verificar-autonomia.ts](verificar-autonomia.ts) | El **gate de autonomía** de la app: comprueba las capacidades que declara `agents/autonomia.json` (la salud local, la bandeja de errores, que cada runbook tenga su script y que ninguna tarea periódica dependa de un agente) y escribe un JSON. Sin red: ni HTTP ni SSH.         |
+| [install.ts](install.ts)                       | La **instalación**: genera la unidad systemd `muestralo-api@.service` de una app. Script de CDN, determinista, con la plantilla **quemada** dentro. Por defecto **simula**.                                                                                                        |
+| [verify-errors.ts](verify-errors.ts)     | La **bandeja por consulta**: abre la base de la app (`root/db/app.sqlite`) en **solo lectura** y dice qué errores hay **pendientes**, agrupados por `huella` (con su `repeticiones`, `tipo`, `severidad`, `ruta`, `titulo` y `fhcre`). No escribe ni borra (borrar es «atendido»). |
+| [verify-autonomy.ts](verify-autonomy.ts) | El **gate de autonomía** de la app: comprueba las capacidades que declara `agents/autonomia.json` (la salud local, la bandeja de errores, que cada runbook tenga su script y que ninguna tarea periódica dependa de un agente) y escribe un JSON. Sin red: ni HTTP ni SSH.         |
 
 ## La bandeja por consulta (los errores de la app)
 
@@ -32,7 +32,7 @@ La tabla de errores de la app (`ops_errores`, la de DER) **se llena sola** (cada
 
 ```bash
 # la bandeja de la app (su base, en solo lectura): lo pendiente, agrupado por huella
-deno run -A agents/scripts/verificar-errores.ts --app.sqlite /ruta/de/la/app/root/db/app.sqlite
+deno run -A agents/scripts/verify-errors.ts --app.sqlite /ruta/de/la/app/root/db/app.sqlite
 ```
 
 Qué hace:
@@ -76,10 +76,10 @@ Qué hace:
 
 Opciones: `--nombre`, `--prefijo` (solo `[a-z0-9-]`), `--destino`, `--simular` (el de fábrica), `--sin-git`, `--ayuda`.
 
-### `instalar.ts` — instalar el servicio de una app
+### `install.ts` — instalar el servicio de una app
 
 ```bash
-deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/instalar.ts \
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/install.ts \
   --simular --app <prefijo> --puerto <puerto>
 ```
 

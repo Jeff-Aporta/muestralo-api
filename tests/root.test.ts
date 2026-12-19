@@ -5,24 +5,24 @@
  */
 
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import { prepararRoot, rutaSecretos, rutaSqlite, rutasRoot, SUBCARPETAS_ROOT } from "../src/config.ts";
+import { prepareRoot, secretsPath, sqlitePath, rootPaths, ROOT_SUBFOLDERS } from "../src/config.ts";
 
 Deno.test("root/ tiene las seis subcarpetas de la convención", () => {
-  assertEquals([...SUBCARPETAS_ROOT], ["db", "md", "rag", "scripts", "runbooks", "agentes"]);
+  assertEquals([...ROOT_SUBFOLDERS], ["db", "md", "rag", "scripts", "runbooks", "agentes"]);
 });
 
 Deno.test("las rutas de root/ se calculan sobre la base indicada", async () => {
   const dir = await Deno.makeTempDir({ prefix: "muestralo-api-root-" });
   try {
-    const rutas = rutasRoot("./root", dir);
+    const routes = rootPaths("./root", dir);
     const n = (x: string) => x.replaceAll("\\", "/");
-    assertEquals(n(rutas.root), `${n(dir)}/root`);
-    assertEquals(n(rutas.db), `${n(dir)}/root/db`);
-    assertEquals(n(rutas.md), `${n(dir)}/root/md`);
-    assertEquals(n(rutas.rag), `${n(dir)}/root/rag`);
-    assertEquals(n(rutas.scripts), `${n(dir)}/root/scripts`);
-    assertEquals(n(rutas.runbooks), `${n(dir)}/root/runbooks`);
-    assertEquals(n(rutas.agentes), `${n(dir)}/root/agentes`);
+    assertEquals(n(routes.root), `${n(dir)}/root`);
+    assertEquals(n(routes.db), `${n(dir)}/root/db`);
+    assertEquals(n(routes.md), `${n(dir)}/root/md`);
+    assertEquals(n(routes.rag), `${n(dir)}/root/rag`);
+    assertEquals(n(routes.scripts), `${n(dir)}/root/scripts`);
+    assertEquals(n(routes.runbooks), `${n(dir)}/root/runbooks`);
+    assertEquals(n(routes.agentes), `${n(dir)}/root/agentes`);
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
@@ -31,17 +31,17 @@ Deno.test("las rutas de root/ se calculan sobre la base indicada", async () => {
 Deno.test("preparar root/ crea las carpetas y no borra lo que ya está", async () => {
   const dir = await Deno.makeTempDir({ prefix: "muestralo-api-root-" });
   try {
-    const rutas = rutasRoot("./root", dir);
-    prepararRoot(rutas);
-    for (const sub of SUBCARPETAS_ROOT) {
-      const info = await Deno.stat(rutas[sub]);
+    const routes = rootPaths("./root", dir);
+    prepareRoot(routes);
+    for (const sub of ROOT_SUBFOLDERS) {
+      const info = await Deno.stat(routes[sub]);
       assert(info.isDirectory, `${sub} no es una carpeta`);
     }
     // lo que ya está dentro no se toca
-    const marca = `${rutas.md}/nota.md`;
-    await Deno.writeTextFile(marca, "hola");
-    prepararRoot(rutas);
-    assertEquals(await Deno.readTextFile(marca), "hola");
+    const brand = `${routes.md}/nota.md`;
+    await Deno.writeTextFile(brand, "hola");
+    prepareRoot(routes);
+    assertEquals(await Deno.readTextFile(brand), "hola");
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
@@ -50,10 +50,10 @@ Deno.test("preparar root/ crea las carpetas y no borra lo que ya está", async (
 Deno.test("la base de datos de la app vive en root/db", async () => {
   const dir = await Deno.makeTempDir({ prefix: "muestralo-api-root-" });
   try {
-    const rutas = rutasRoot("./root", dir);
-    assertStringIncludes(rutaSqlite(rutas, "app").replaceAll("\\", "/"), "/root/db/app.sqlite");
-    assertStringIncludes(rutaSqlite(rutas, "otro.sqlite").replaceAll("\\", "/"), "/root/db/otro.sqlite");
-    assertStringIncludes(rutaSecretos(rutas).replaceAll("\\", "/"), "/root/secrets.json");
+    const routes = rootPaths("./root", dir);
+    assertStringIncludes(sqlitePath(routes, "app").replaceAll("\\", "/"), "/root/db/app.sqlite");
+    assertStringIncludes(sqlitePath(routes, "otro.sqlite").replaceAll("\\", "/"), "/root/db/otro.sqlite");
+    assertStringIncludes(secretsPath(routes).replaceAll("\\", "/"), "/root/secrets.json");
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

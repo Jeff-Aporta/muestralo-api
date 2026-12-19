@@ -1,5 +1,5 @@
 /**
- * errores.test.ts — LA BANDEJA: la tabla de errores se llena sola (y no invoca a nadie).
+ * errors.test.ts — LA BANDEJA: la tabla de errores se llena sola (y no invoca a nadie).
  *
  * Lo que se comprueba (lo mínimo que corresponde a este encargo):
  *
@@ -19,13 +19,13 @@ import { defineSchema } from "@Jeff-Aporta/DER/src/01-objects/meta.ts";
 import { autoincrement, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
 import { HttpError } from "@Jeff-Aporta/DER/src/00-common/base.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
-import { construirApi } from "../src/api.ts";
+import { buildApi } from "../src/api.ts";
 import type { Api } from "../src/api.ts";
-import { validarArchivoApp } from "../src/config.ts";
+import { validateAppFile } from "../src/config.ts";
 import type { ExtensionApp } from "../src/extension.ts";
-import { definiciones } from "../src/index.ts";
-import type { FilaBandeja } from "./schemas.ts";
-import { ZCfgErrores, ZFilasBandeja, ZLogin } from "./schemas.ts";
+import { definitions } from "../src/index.ts";
+import type { RowInbox } from "./schemas.ts";
+import { ZCfgErrors, ZRowsInbox, ZLogin } from "./schemas.ts";
 
 /** La entidad de la app de prueba: su controller falla al listar (un 500 de verdad). */
 const CosaSchema = defineSchema({
@@ -68,8 +68,8 @@ const extension: ExtensionApp = {
 /** El API de prueba: en memoria, sin red, con su `root/` en una carpeta temporal. */
 const base = await Deno.makeTempDir({ prefix: "muestralo-api-errores-" });
 const db = sqliteDatabase(":memory:");
-const api: Api = await construirApi({
-  config: validarArchivoApp({ nombre: "App de prueba", prefijo: "prueba", root: "./root" }),
+const api: Api = await buildApi({
+  config: validateAppFile({ nombre: "App de prueba", prefijo: "prueba", root: "./root" }),
   extension,
   base,
   db,
@@ -81,14 +81,14 @@ const api: Api = await construirApi({
 await api.seed();
 
 /** Pide una ruta al API. */
-function pedir(ruta: string, token?: string): Promise<Response> {
-  const cabeceras: Record<string, string> = {};
-  if (token) cabeceras["authorization"] = `Bearer ${token}`;
-  return api.router.fetch(new Request(`http://127.0.0.1${ruta}`, { headers: cabeceras }));
+function pedir(route: string, token?: string): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (token) headers["authorization"] = `Bearer ${token}`;
+  return api.router.fetch(new Request(`http://127.0.0.1${route}`, { headers: headers }));
 }
 
 /** La sesión del administrador (la que puede mirar la bandeja). */
-async function sesionAdmin(): Promise<string> {
+async function sessionAdmin(): Promise<string> {
   const login = await api.router.fetch(
     new Request("http://127.0.0.1/api/usuarios/login", {
       method: "POST",
@@ -97,64 +97,64 @@ async function sesionAdmin(): Promise<string> {
     }),
   );
   assertEquals(login.status, 200, "el administrador no pudo entrar");
-  const cuerpo = ZLogin.parse(await login.json());
-  return cuerpo.token;
+  const body = ZLogin.parse(await login.json());
+  return body.token;
 }
 
 /** Las filas de la bandeja (por el controller de DER: nunca por la base de datos). */
-async function bandeja(): Promise<FilaBandeja[]> {
-  const ctrl = definiciones({ plugins: api.plugins }).controllers["errores"]?.["errores"];
+async function inbox(): Promise<RowInbox[]> {
+  const ctrl = definitions({ plugins: api.plugins }).controllers["errores"]?.["errores"];
   assert(ctrl, "el plugin de errores no expone su controller");
-  const filas: unknown[] = await ctrl.list();
-  return ZFilasBandeja.parse(filas);
+  const rows: unknown[] = await ctrl.list();
+  return ZRowsInbox.parse(rows);
 }
 
 /** Espera a que la bandeja cumpla una condición (el registro es asíncrono: no espera de nada). */
-async function esperarBandeja(condicion: (filas: FilaBandeja[]) => boolean, ms = 5000): Promise<FilaBandeja[]> {
+async function esperarInbox(condition: (rows: RowInbox[]) => boolean, ms = 5000): Promise<RowInbox[]> {
   const limite = Date.now() + ms;
-  let filas = await bandeja();
-  while (!condicion(filas) && Date.now() < limite) {
+  let rows = await inbox();
+  while (!condition(rows) && Date.now() < limite) {
     await new Promise((r) => setTimeout(r, 50));
-    filas = await bandeja();
+    rows = await inbox();
   }
-  return filas;
+  return rows;
 }
 
 /** La fila de una ruta concreta (la primera). */
-function filaDe(filas: FilaBandeja[], ruta: string): FilaBandeja | undefined {
-  return filas.find((f) => f.ruta === ruta);
+function rowOf(rows: RowInbox[], route: string): RowInbox | undefined {
+  return rows.find((f) => f.ruta === route);
 }
 
 Deno.test("un fallo ≥ 500 de un controller queda en la tabla, con su huella y sus repeticiones", async () => {
-  const token = await sesionAdmin();
+  const token = await sessionAdmin();
 
   // el controller de las cosas revienta al listar: el router responde 500
   const reventon = await pedir("/api/cosas", token);
   assertEquals(reventon.status, 500);
 
-  const filas = await esperarBandeja((f) => filaDe(f, "/api/cosas") !== undefined);
-  const fallo = filaDe(filas, "/api/cosas");
-  assert(fallo, `el fallo del controller no está en la tabla (hay ${filas.length} filas)`);
-  assertEquals(fallo.tipo, "sistema");
-  assert(fallo.huella && fallo.huella.length > 0, "el fallo no tiene huella");
-  assert((fallo.repeticiones ?? 0) >= 1, "el fallo no cuenta repeticiones");
-  assertEquals(fallo.estado, "pendiente");
-  assert(fallo.titulo.length > 0, "el fallo no tiene título");
+  const rows = await esperarInbox((f) => rowOf(f, "/api/cosas") !== undefined);
+  const failure = rowOf(rows, "/api/cosas");
+  assert(failure, `el fallo del controller no está en la tabla (hay ${rows.length} filas)`);
+  assertEquals(failure.tipo, "sistema");
+  assert(failure.huella && failure.huella.length > 0, "el fallo no tiene huella");
+  assert((failure.repeticiones ?? 0) >= 1, "el fallo no cuenta repeticiones");
+  assertEquals(failure.estado, "pendiente");
+  assert(failure.titulo.length > 0, "el fallo no tiene título");
 });
 
 Deno.test("el mismo fallo se cuenta, no se multiplica", async () => {
-  const token = await sesionAdmin();
-  const antes = filaDe(await bandeja(), "/api/cosas");
+  const token = await sessionAdmin();
+  const before = rowOf(await inbox(), "/api/cosas");
 
   await pedir("/api/cosas", token);
 
-  const filas = await esperarBandeja((f) => (filaDe(f, "/api/cosas")?.repeticiones ?? 0) > (antes?.repeticiones ?? 0));
-  const despues = filaDe(filas, "/api/cosas");
+  const rows = await esperarInbox((f) => (rowOf(f, "/api/cosas")?.repeticiones ?? 0) > (before?.repeticiones ?? 0));
+  const despues = rowOf(rows, "/api/cosas");
   assert(despues, "el fallo desapareció de la tabla");
-  assertEquals(despues.huella, antes?.huella, "el mismo fallo cambió de huella");
+  assertEquals(despues.huella, before?.huella, "el mismo fallo cambió de huella");
   assert(
-    (despues.repeticiones ?? 0) > (antes?.repeticiones ?? 0),
-    `las repeticiones no subieron: ${antes?.repeticiones} -> ${despues.repeticiones}`,
+    (despues.repeticiones ?? 0) > (before?.repeticiones ?? 0),
+    `las repeticiones no subieron: ${before?.repeticiones} -> ${despues.repeticiones}`,
   );
 });
 
@@ -164,9 +164,9 @@ Deno.test("un 4xx no aparece en la tabla (es del que llama, no del servidor)", a
 
   // se espera un momento: si el 4xx se colara, aparecería enseguida
   await new Promise((r) => setTimeout(r, 300));
-  const filas = await bandeja();
+  const rows = await inbox();
   assert(
-    !filas.some((f) => (f.ruta ?? "").includes("negativo")),
+    !rows.some((f) => (f.ruta ?? "").includes("negativo")),
     "un 4xx se coló en la tabla de errores",
   );
 });
@@ -174,10 +174,10 @@ Deno.test("un 4xx no aparece en la tabla (es del que llama, no del servidor)", a
 Deno.test("una tarea programada que falla también deja su fila", async () => {
   await api.supervisor.ejecutar("app:rota");
 
-  const filas = await esperarBandeja((f) => f.some((x) => (x.ruta ?? "").includes("app:rota")));
-  const tarea = filas.find((f) => (f.ruta ?? "").includes("app:rota"));
-  assert(tarea, "el fallo de la tarea no está en la tabla");
-  assertEquals(tarea.tipo, "sistema");
+  const rows = await esperarInbox((f) => f.some((x) => (x.ruta ?? "").includes("app:rota")));
+  const task = rows.find((f) => (f.ruta ?? "").includes("app:rota"));
+  assert(task, "el fallo de la tarea no está en la tabla");
+  assertEquals(task.tipo, "sistema");
 });
 
 Deno.test("la tabla NO invoca a nadie: en esta app no hay triggers ni lanzadores de admins", async () => {
@@ -187,7 +187,7 @@ Deno.test("la tabla NO invoca a nadie: en esta app no hay triggers ni lanzadores
   assert(!/dshTrigger|triggers:|dsh-trigger/.test(plugins), "la app declara triggers de agentes");
 
   // Y EN VIVO: el plugin de errores montado NO tiene triggers (el de DER solo dispara si la app los declara).
-  const cfg = ZCfgErrores.parse(api.plugins.errores.cfg);
+  const cfg = ZCfgErrors.parse(api.plugins.errores.cfg);
   assertEquals((cfg.triggers ?? []).length, 0, "el plugin de errores tiene triggers: la tabla invocaría a alguien");
 });
 

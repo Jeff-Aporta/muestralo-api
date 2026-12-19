@@ -11,20 +11,20 @@
     "@std/assert": "jsr:@std/assert@1"
   },
   "tasks": {
-    "check": "deno check main.ts mod.ts src/ tests/ utils/ docs/999-Adjuntos/ agents/scripts/ agents/assistant-cli/",
+    "check": "deno check main.ts mod.ts src/ tests/ utils/ docs/999-Attachments/ agents/scripts/ agents/assistant-cli/",
     "test": "deno test -A tests/ utils/tests/",
     "serve": "deno run -A main.ts",
-    "example": "deno run -A docs/999-Adjuntos/other-app-via-index.ts",
+    "example": "deno run -A docs/999-Attachments/other-app-via-index.ts",
     "lint": "deno lint",
     "fmt": "deno fmt",
     "pin:der": "deno run -A agents/scripts/verify-der-pin.ts",
-    "check:messaging": "deno check --config=agents/scripts/mensajeria/whatsapp/deno.json agents/scripts/mensajeria/whatsapp/src/ agents/scripts/mensajeria/whatsapp/tests/ agents/scripts/mensajeria/whatsapp/scripts/ agents/scripts/mensajeria/whatsapp/plugin/ && deno check --config=agents/scripts/mensajeria/telegram/deno.json agents/scripts/mensajeria/telegram/src/ agents/scripts/mensajeria/telegram/tests/ agents/scripts/mensajeria/telegram/scripts/",
-    "test:messaging": "deno test -A --config=agents/scripts/mensajeria/whatsapp/deno.json agents/scripts/mensajeria/whatsapp/tests/ && deno test -A --config=agents/scripts/mensajeria/telegram/deno.json agents/scripts/mensajeria/telegram/tests/",
+    "check:messaging": "deno check --config=agents/scripts/messaging/whatsapp/deno.json agents/scripts/messaging/whatsapp/src/ agents/scripts/messaging/whatsapp/tests/ agents/scripts/messaging/whatsapp/scripts/ agents/scripts/messaging/whatsapp/plugin/ && deno check --config=agents/scripts/messaging/telegram/deno.json agents/scripts/messaging/telegram/src/ agents/scripts/messaging/telegram/tests/ agents/scripts/messaging/telegram/scripts/",
+    "test:messaging": "deno test -A --config=agents/scripts/messaging/whatsapp/deno.json agents/scripts/messaging/whatsapp/tests/ && deno test -A --config=agents/scripts/messaging/telegram/deno.json agents/scripts/messaging/telegram/tests/",
     "test:all": "deno task check && deno lint && deno task check:typing && deno task test && deno task check:messaging && deno task test:messaging && deno task pin:der",
     "check:typing": "deno run -A utils/scripts/verify-typing.ts utils",
-    "ejemplo": "deno run -A docs/999-Adjuntos/other-app-via-index.ts",
-    "check:mensajeria": "deno check --config=agents/scripts/mensajeria/whatsapp/deno.json agents/scripts/mensajeria/whatsapp/src/ agents/scripts/mensajeria/whatsapp/tests/ agents/scripts/mensajeria/whatsapp/scripts/ agents/scripts/mensajeria/whatsapp/plugin/ && deno check --config=agents/scripts/mensajeria/telegram/deno.json agents/scripts/mensajeria/telegram/src/ agents/scripts/mensajeria/telegram/tests/ agents/scripts/mensajeria/telegram/scripts/",
-    "test:mensajeria": "deno test -A --config=agents/scripts/mensajeria/whatsapp/deno.json agents/scripts/mensajeria/whatsapp/tests/ && deno test -A --config=agents/scripts/mensajeria/telegram/deno.json agents/scripts/mensajeria/telegram/tests/",
+    "ejemplo": "deno run -A docs/999-Attachments/other-app-via-index.ts",
+    "check:mensajeria": "deno check --config=agents/scripts/messaging/whatsapp/deno.json agents/scripts/messaging/whatsapp/src/ agents/scripts/messaging/whatsapp/tests/ agents/scripts/messaging/whatsapp/scripts/ agents/scripts/messaging/whatsapp/plugin/ && deno check --config=agents/scripts/messaging/telegram/deno.json agents/scripts/messaging/telegram/src/ agents/scripts/messaging/telegram/tests/ agents/scripts/messaging/telegram/scripts/",
+    "test:mensajeria": "deno test -A --config=agents/scripts/messaging/whatsapp/deno.json agents/scripts/messaging/whatsapp/tests/ && deno test -A --config=agents/scripts/messaging/telegram/deno.json agents/scripts/messaging/telegram/tests/",
     "check:tipado": "deno run -A utils/scripts/verify-typing.ts utils"
   },
   "compilerOptions": {
@@ -60,6 +60,6 @@
   },
   "exclude": [
     "root/",
-    "agents/scripts/mensajeria/"
+    "agents/scripts/messaging/"
   ]
 }

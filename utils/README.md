@@ -20,10 +20,10 @@ que se sepa de dónde vino).
 | Pieza | Qué es |
 |---|---|
 | `plugins/whatsapp/` | El **plugin DER del canal de WhatsApp**: las entidades (apps, números, contactos, conversaciones, mensajes, eventos), sus verbos y sus rutas. |
-| `plugins/clientes/` | El **plugin DER de clientes**: clientes, contactos y el contexto por cliente. |
-| `plugins/vista-admin-agentes/` | La **vista protegida del agente administrador** de UNA app (`GET /views/admin-agentes?app=<app>`) y su endpoint de datos. |
-| `plugins/schemas.ts`, `plugins/tablas.ts` | Los contratos y las tablas compartidas por los plugins transversales. |
-| `scripts/verificar-tipado.ts` | El detector del estándar de tipado fuerte (lo invoca `deno task check:tipado`). |
+| `plugins/clients/` | El **plugin DER de clientes**: clientes, contactos y el contexto por cliente. |
+| `plugins/admin-agents-view/` | La **vista protegida del agente administrador** de UNA app (`GET /views/admin-agentes?app=<app>`) y su endpoint de datos. |
+| `plugins/schemas.ts`, `plugins/tables.ts` | Los contratos y las tablas compartidas por los plugins transversales. |
+| `scripts/verify-typing.ts` | El detector del estándar de tipado fuerte (lo invoca `deno task check:typing`). |
 | `tests/` | Las pruebas de los transversales. |
 
 Cada plugin es **autónomo**: declara su definición (tipos + JSON), expone sus controllers y **no sabe nada de ninguna
@@ -80,7 +80,7 @@ El detalle de cada plugin está en su `README.md` (el de WhatsApp: [`plugins/wha
 2. **Nada de negocio de una app**: ni nombres de apps, ni precios, ni catálogos, ni contratos. Sin excepciones.
 3. **Sin secretos y sin datos de clientes**: la base es pública. Ni tokens, ni números de teléfono reales, ni `.env`.
 4. **El pin se quema**: lo que se consume es un SHA publicado, no una rama.
-5. **El gate en verde**: `deno task check`, `deno lint`, `deno task check:tipado` y `deno task test` antes de commitear.
+5. **El gate en verde**: `deno task check`, `deno lint`, `deno task check:typing` y `deno task test` antes de commitear.
    Una prueba roja por un refactor se **borra** (la obsoleta) y se siembra la mínima del encargo; si el fallo es real, se
    arregla el código.
 

@@ -10,7 +10,7 @@
 import type { IrregularPath, Schema } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 
 /** Una entidad del plugin: su nombre, su tabla, su esquema de columnas y su puerta (todo lo que declara un plugin de aquí). */
-export type EntidadJson = {
+export type EntityJson = {
   name: string;
   singular: string;
   plural: string;
@@ -24,6 +24,6 @@ export type EntidadJson = {
 /** El JSON transversal de un plugin: sus entidades y sus rutas irregulares. */
 export type PluginJson = {
   name: string;
-  entities: Record<string, EntidadJson>;
+  entities: Record<string, EntityJson>;
   irregularPaths: Record<string, IrregularPath>;
 };

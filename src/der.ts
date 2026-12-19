@@ -21,18 +21,18 @@ import type { Pojo } from "@Jeff-Aporta/DER/src/01-objects/pojo.ts";
 import type { ClientPlugin, PluginDef } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import type { ServerPlugin, ServerPluginDef } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type {
-  AccionDer,
-  CampoDer,
-  CatalogoDer,
-  Definiciones,
+  ActionDer,
+  FieldDer,
+  CatalogDer,
+  Definitions,
   ExtensionApp,
-  RelacionDer,
-  SistemaDeclarado,
-  SistemaDer,
-  TablaDer,
+  RelationDer,
+  SystemDeclared,
+  SystemDer,
+  TableDer,
 } from "./schemas.ts";
-import { SISTEMAS_BASE, ZCatalogoDer } from "./schemas.ts";
-import { sembrarPermisos } from "./seed.ts";
+import { SYSTEMS_BASE, ZCatalogDer } from "./schemas.ts";
+import { seedPermissions } from "./seed.ts";
 
 /**
  * El JSON TRANSVERSAL de la base: el plugin `sistema`, el del catálogo. No tiene tablas propias (la base de datos
@@ -43,7 +43,7 @@ import { sembrarPermisos } from "./seed.ts";
  * const { tablas } = await sistema.tablas();
  * ```
  */
-export const sistemaPlugin: PluginDef = {
+export const systemPlugin: PluginDef = {
   name: "sistema",
   irregularPaths: {
     catalogo: {
@@ -54,8 +54,8 @@ export const sistemaPlugin: PluginDef = {
       returns: "json",
       ops: {
         /** `GET catalogo`: el catálogo completo (sistemas, tablas, relaciones y acciones). */
-        catalogo(this: ClientPlugin): Promise<CatalogoDer> {
-          return this.call<CatalogoDer>("catalogo");
+        catalogo(this: ClientPlugin): Promise<CatalogDer> {
+          return this.call<CatalogDer>("catalogo");
         },
       },
     },
@@ -67,8 +67,8 @@ export const sistemaPlugin: PluginDef = {
       returns: "json",
       ops: {
         /** `GET catalogo/sistemas`: los sistemas (plugins) montados. */
-        sistemas(this: ClientPlugin): Promise<Pick<CatalogoDer, "sistemas">> {
-          return this.call<Pick<CatalogoDer, "sistemas">>("sistemas");
+        sistemas(this: ClientPlugin): Promise<Pick<CatalogDer, "sistemas">> {
+          return this.call<Pick<CatalogDer, "sistemas">>("sistemas");
         },
       },
     },
@@ -80,8 +80,8 @@ export const sistemaPlugin: PluginDef = {
       returns: "json",
       ops: {
         /** `GET catalogo/tablas`: las tablas con sus campos, relaciones y acciones. */
-        tablas(this: ClientPlugin): Promise<Pick<CatalogoDer, "tablas">> {
-          return this.call<Pick<CatalogoDer, "tablas">>("tablas");
+        tablas(this: ClientPlugin): Promise<Pick<CatalogDer, "tablas">> {
+          return this.call<Pick<CatalogDer, "tablas">>("tablas");
         },
       },
     },
@@ -93,8 +93,8 @@ export const sistemaPlugin: PluginDef = {
       returns: "json",
       ops: {
         /** `GET catalogo/relaciones`: las relaciones entre las tablas. */
-        relaciones(this: ClientPlugin): Promise<Pick<CatalogoDer, "relaciones">> {
-          return this.call<Pick<CatalogoDer, "relaciones">>("relaciones");
+        relaciones(this: ClientPlugin): Promise<Pick<CatalogDer, "relaciones">> {
+          return this.call<Pick<CatalogDer, "relaciones">>("relaciones");
         },
       },
     },
@@ -106,8 +106,8 @@ export const sistemaPlugin: PluginDef = {
       returns: "json",
       ops: {
         /** `GET catalogo/acciones`: las acciones que el sistema expone. */
-        acciones(this: ClientPlugin): Promise<Pick<CatalogoDer, "acciones">> {
-          return this.call<Pick<CatalogoDer, "acciones">>("acciones");
+        acciones(this: ClientPlugin): Promise<Pick<CatalogDer, "acciones">> {
+          return this.call<Pick<CatalogDer, "acciones">>("acciones");
         },
       },
     },
@@ -115,13 +115,13 @@ export const sistemaPlugin: PluginDef = {
 };
 
 /** Valida que algo es un catálogo (el contrato de `sistemaPlugin`): lanza si la forma no es la del Zod. */
-export function validarCatalogo(valor: unknown): CatalogoDer {
-  return ZCatalogoDer.parse(valor);
+export function validateCatalog(valor: unknown): CatalogDer {
+  return ZCatalogDer.parse(valor);
 }
 
 /** La base de datos de la app (SQLite, en la ruta que le pasan). */
-export function abrirBase(ruta: string): Database {
-  return sqliteDatabase(ruta);
+export function openDatabase(route: string): Database {
+  return sqliteDatabase(route);
 }
 
 /**
@@ -130,8 +130,8 @@ export function abrirBase(ruta: string): Database {
  * Cada controller sabe listar, consultar, crear, modificar y eliminar (y resolver las relaciones que la entidad
  * declara). La app nunca escribe en la base por su cuenta: pasa por aquí.
  */
-export function controllersDe(entidades: Entity[], db: Database): ServerController<Pojo>[] {
-  return entidades.map((entidad) => new ServerController(entidad, { db }));
+export function controllersOf(entities: Entity[], db: Database): ServerController<Pojo>[] {
+  return entities.map((entity) => new ServerController(entity, { db }));
 }
 
 /**
@@ -139,7 +139,7 @@ export function controllersDe(entidades: Entity[], db: Database): ServerControll
  *
  * Es idempotente: correrla dos veces deja lo mismo (la segunda vez no cambia nada).
  */
-export async function sembrar(o: {
+export async function seed(o: {
   /** El router (el que sabe crear las tablas de los plugins). */
   router: { seed(): Promise<void> };
   /** La base de datos. */
@@ -153,7 +153,7 @@ export async function sembrar(o: {
 }): Promise<void> {
   await o.router.seed();
   // el catalogo de acciones y los roles base son DATO de la base: se siembran si no existen
-  await sembrarPermisos(o.plugins["permisos"], o.app.adminUsuario);
+  await seedPermissions(o.plugins["permisos"], o.app.adminUsuario);
   await o.extension.seed?.({ db: o.db, plugins: o.plugins, app: o.app });
 }
 
@@ -163,92 +163,92 @@ export async function sembrar(o: {
  * Se arma con lo que los plugins montados declaran (sus tablas, sus campos, sus relaciones y sus rutas) y con las
  * entidades que registró la app. Es la foto fidedigna de lo que el API expone: si algo no está aquí, no existe.
  */
-export function catalogoDe(o: {
+export function catalogOf(o: {
   /** Los plugins montados (por su clave: `auth`, `permisos`, …). */
   plugins: Record<string, ServerPlugin>;
   /** Las entidades que registró la app. */
   entidades?: Entity[];
   /** Los plugins que la app además montó (por su nombre: los de la extensión de la app). */
   pluginsApp?: string[];
-}): CatalogoDer {
-  const sistemas: SistemaDer[] = [];
-  const tablas: TablaDer[] = [];
-  const relaciones: RelacionDer[] = [];
-  const acciones: AccionDer[] = [];
+}): CatalogDer {
+  const systems: SystemDer[] = [];
+  const tables: TableDer[] = [];
+  const relations: RelationDer[] = [];
+  const actions: ActionDer[] = [];
 
   /** Un sistema ya declarado en la base (para el nombre y la descripción). */
-  const declarado = (clave: string): SistemaDeclarado | undefined => SISTEMAS_BASE.find((s) => s.clave === clave);
+  const declared = (key: string): SystemDeclared | undefined => SYSTEMS_BASE.find((s) => s.clave === key);
 
   /** Añade las tablas de un plugin (las de sus entidades) al catálogo. */
-  const sumarPlugin = (clave: string, plugin: ServerPlugin): void => {
+  const sumarPlugin = (key: string, plugin: ServerPlugin): void => {
     const def = plugin.def;
-    const entidades = Object.entries(def.entities ?? {});
-    const sistema: SistemaDer = {
-      clave,
-      nombre: declarado(clave)?.nombre ?? plugin.name,
-      que: declarado(clave)?.que ?? "",
-      tablas: entidades.map(([k]) => k),
+    const entities = Object.entries(def.entities ?? {});
+    const system: SystemDer = {
+      clave: key,
+      nombre: declared(key)?.nombre ?? plugin.name,
+      que: declared(key)?.que ?? "",
+      tablas: entities.map(([k]) => k),
     };
-    sistemas.push(sistema);
+    systems.push(system);
 
-    for (const [claveEntidad, entidad] of entidades) {
-      const ctrl = plugin.controllers?.[claveEntidad];
+    for (const [keyEntity, entity] of entities) {
+      const ctrl = plugin.controllers?.[keyEntity];
       if (!ctrl) continue;
-      const tabla = tablaDe(
-        clave,
-        claveEntidad,
+      const table = tableOf(
+        key,
+        keyEntity,
         ctrl.entity,
         ctrl.table,
-        entidad.exposed === true,
-        entidad.administrable === true,
+        entity.exposed === true,
+        entity.administrable === true,
       );
-      tablas.push(tabla);
-      relaciones.push(...tabla.relaciones);
-      acciones.push(...tabla.acciones);
+      tables.push(table);
+      relations.push(...table.relaciones);
+      actions.push(...table.acciones);
     }
 
     // Las rutas irregulares del plugin (las que no son de una entidad).
-    for (const [nombre, path] of Object.entries(def.irregularPaths ?? {})) {
-      acciones.push({
-        verbo: nombre,
+    for (const [name, path] of Object.entries(def.irregularPaths ?? {})) {
+      actions.push({
+        verbo: name,
         metodo: path.method,
         ruta: path.path,
-        sistema: clave,
+        sistema: key,
         publica: path.security === "public",
       });
     }
   };
 
-  for (const [clave, plugin] of Object.entries(o.plugins ?? {})) sumarPlugin(clave, plugin);
+  for (const [key, plugin] of Object.entries(o.plugins ?? {})) sumarPlugin(key, plugin);
 
   // La app: sus entidades (las que registró en su extensión) y sus plugins.
-  const entidadesApp = o.entidades ?? [];
-  const pluginsApp = (o.pluginsApp ?? []).map((nombre) => o.plugins[nombre]).filter((p): p is ServerPlugin => !!p);
-  if (entidadesApp.length || pluginsApp.length) {
-    const sistema: SistemaDer = {
+  const entitiesApp = o.entidades ?? [];
+  const pluginsApp = (o.pluginsApp ?? []).map((name) => o.plugins[name]).filter((p): p is ServerPlugin => !!p);
+  if (entitiesApp.length || pluginsApp.length) {
+    const system: SystemDer = {
       clave: "app",
       nombre: "La app",
       que: "Las entidades y los plugins que registró la app.",
-      tablas: entidadesApp.map((e) => e.name),
+      tablas: entitiesApp.map((e) => e.name),
     };
-    sistemas.push(sistema);
-    for (const entidad of entidadesApp) {
-      const tabla = tablaDe(
+    systems.push(system);
+    for (const entity of entitiesApp) {
+      const table = tableOf(
         "app",
-        entidad.name,
-        entidad,
-        entidad.table ?? entidad.name,
+        entity.name,
+        entity,
+        entity.table ?? entity.name,
         true,
         true,
       );
-      tablas.push(tabla);
-      relaciones.push(...tabla.relaciones);
-      acciones.push(...tabla.acciones);
+      tables.push(table);
+      relations.push(...table.relaciones);
+      actions.push(...table.acciones);
     }
     for (const plugin of pluginsApp) sumarPlugin(plugin.name, plugin);
   }
 
-  return { sistemas, tablas, relaciones, acciones };
+  return { sistemas: systems, tablas: tables, relaciones: relations, acciones: actions };
 }
 
 /**
@@ -260,26 +260,26 @@ export function catalogoDe(o: {
  * Con esto, otra app que quiera interactuar toma SOLO el index, pide las definiciones y hace sus acciones por
  * los controllers de DER. Nunca por la base de datos: eso no se expone.
  */
-export function definicionesDe(o: {
+export function definitionsOf(o: {
   /** Los plugins montados (por su clave). */
   plugins: Record<string, ServerPlugin>;
   /** Las entidades que registró la app. */
   entidades?: Entity[];
   /** Los plugins que la app además montó (por su nombre). */
   pluginsApp?: string[];
-}): Definiciones {
+}): Definitions {
   const controllers: Record<string, Record<string, ServerController<Pojo>>> = {};
   const defs: Record<string, ServerPluginDef> = {};
-  for (const [clave, plugin] of Object.entries(o.plugins ?? {})) {
-    defs[clave] = plugin.def;
-    controllers[clave] = plugin.controllers ?? {};
+  for (const [key, plugin] of Object.entries(o.plugins ?? {})) {
+    defs[key] = plugin.def;
+    controllers[key] = plugin.controllers ?? {};
   }
 
   return {
     plugins: o.plugins ?? {},
     controllers,
     defs,
-    catalogo: catalogoDe({
+    catalogo: catalogOf({
       plugins: o.plugins ?? {},
       entidades: o.entidades ?? [],
       pluginsApp: o.pluginsApp ?? [],
@@ -288,25 +288,25 @@ export function definicionesDe(o: {
 }
 
 /** La tabla (entidad) de una entidad, con sus campos, sus relaciones y sus acciones. */
-function tablaDe(
-  sistema: string,
-  clave: string,
-  entidad: Entity,
-  tabla: string,
+function tableOf(
+  system: string,
+  key: string,
+  entity: Entity,
+  table: string,
   expuesta: boolean,
   administrable: boolean,
-): TablaDer {
-  const meta = entidad.meta;
-  const singular = entidad.singularPath.join("/");
-  const plural = entidad.pluralPath.join("/");
+): TableDer {
+  const meta = entity.meta;
+  const singular = entity.singularPath.join("/");
+  const plural = entity.pluralPath.join("/");
   const pks = meta.pks.map((k) => `{${k}}`);
-  const publica = !entidad.def.security;
+  const publica = !entity.def.security;
 
-  const campos: CampoDer[] = Object.entries(meta.columns).map(([nombre, columna]) => ({
-    nombre,
+  const fields: FieldDer[] = Object.entries(meta.columns).map(([name, columna]) => ({
+    nombre: name,
     tipo: columna.type,
-    pk: meta.pks.includes(nombre),
-    nullable: columna.nullable ?? !meta.pks.includes(nombre),
+    pk: meta.pks.includes(name),
+    nullable: columna.nullable ?? !meta.pks.includes(name),
     longitud: columna.length,
     listar: columna.listar === true,
     unica: columna.unique === true,
@@ -314,75 +314,75 @@ function tablaDe(
     valores: columna.enum,
   }));
 
-  const relaciones: RelacionDer[] = Object.entries(meta.relations).map(([nombre, relacion]) => ({
-    sistema,
-    entidad: entidad.name,
-    nombre,
-    tipo: relacion.kind,
-    destino: nombreDestino(relacion.target),
-    por: { ...relacion.on },
+  const relations: RelationDer[] = Object.entries(meta.relations).map(([name, relation]) => ({
+    sistema: system,
+    entidad: entity.name,
+    nombre: name,
+    tipo: relation.kind,
+    destino: nameDestino(relation.target),
+    por: { ...relation.on },
   }));
 
-  const acciones: AccionDer[] = [];
+  const actions: ActionDer[] = [];
   if (expuesta) {
-    acciones.push({ verbo: "listar", metodo: "GET", ruta: plural, sistema, tabla: clave, publica });
-    acciones.push({
+    actions.push({ verbo: "listar", metodo: "GET", ruta: plural, sistema: system, tabla: key, publica });
+    actions.push({
       verbo: "consultar",
       metodo: "GET",
       ruta: [singular, ...pks].join("/"),
-      sistema,
-      tabla: clave,
+      sistema: system,
+      tabla: key,
       publica,
     });
   }
   if (administrable) {
-    acciones.push({ verbo: "crear", metodo: "POST", ruta: plural, sistema, tabla: clave, publica });
-    acciones.push({
+    actions.push({ verbo: "crear", metodo: "POST", ruta: plural, sistema: system, tabla: key, publica });
+    actions.push({
       verbo: "modificar",
       metodo: "PUT",
       ruta: [singular, ...pks].join("/"),
-      sistema,
-      tabla: clave,
+      sistema: system,
+      tabla: key,
       publica,
     });
-    acciones.push({
+    actions.push({
       verbo: "eliminar",
       metodo: "DELETE",
       ruta: [singular, ...pks].join("/"),
-      sistema,
-      tabla: clave,
+      sistema: system,
+      tabla: key,
       publica,
     });
   }
   // Relacionar: la relación se pide con `include` en la consulta.
-  for (const relacion of relaciones) {
-    acciones.push({
+  for (const relation of relations) {
+    actions.push({
       verbo: "relacionar",
       metodo: "GET",
-      ruta: `${[singular, ...pks].join("/")}?include=${relacion.nombre}`,
-      sistema,
-      tabla: clave,
+      ruta: `${[singular, ...pks].join("/")}?include=${relation.nombre}`,
+      sistema: system,
+      tabla: key,
       publica,
     });
   }
 
   return {
-    sistema,
-    clave,
-    nombre: entidad.name,
-    singular: entidad.singular,
-    plural: entidad.plural,
-    tabla,
+    sistema: system,
+    clave: key,
+    nombre: entity.name,
+    singular: entity.singular,
+    plural: entity.plural,
+    tabla: table,
     expuesta,
     administrable,
-    campos,
-    relaciones,
-    acciones,
+    campos: fields,
+    relaciones: relations,
+    acciones: actions,
   };
 }
 
 /** El nombre de la entidad destino de una relación (el schema la declara por nombre o por su clase). */
-function nombreDestino(destino: unknown): string {
+function nameDestino(destino: unknown): string {
   if (typeof destino === "string") return destino;
   if (typeof destino === "function") return destino.name;
   return "";

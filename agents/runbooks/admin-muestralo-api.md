@@ -13,7 +13,7 @@ perfil: dsh-agente-cola
 
 # RUNBOOK: el turno del administrador de una app (salud, bandeja, handoff, dormir)
 
-> **Lo primero que hay que leer**: [`OBJETIVO-COMUN-ADMINS.md`](../OBJETIVO-COMUN-ADMINS.md) — el **contrato de los
+> **Lo primero que hay que leer**: [`ADMIN-COMMON-GOAL.md`](../ADMIN-COMMON-GOAL.md) — el **contrato de los
 > administradores** de esta app (el objetivo común y las reglas no negociables). Ningún turno se empieza sin él.
 >
 > Encargo repetible: el turno de quien administra una app sobre esta base. **La tabla de errores es un BUZÓN, no un
@@ -80,7 +80,7 @@ ser el propio `onError` del router registrando el fallo: eso ya está en la band
 El script abre la base de la app **en solo lectura** y dice qué hay pendiente, agrupado por `huella`:
 
 ```bash
-deno run -A agents/scripts/verificar-errores.ts --app.sqlite <repo de la API de la app>/root/db/app.sqlite
+deno run -A agents/scripts/verify-errors.ts --app.sqlite <repo de la API de la app>/root/db/app.sqlite
 ```
 
 **Verifica:** imprime un JSON con `errores: []` si no hay nada, o la lista de pendientes con su `tipo`, `severidad`,
@@ -183,7 +183,7 @@ DETALLE: <una linea por paso>
 
 ## Vista protegida del agente administrador (`admin-agentes`)
 
-- `GET /views/admin-agentes?app=<app>` y `GET /api/admin.json?app=<app>` (componente `vista-admin-agentes` de
+- `GET /views/admin-agentes?app=<app>` y `GET /api/admin.json?app=<app>` (componente `admin-agents-view` de
   muestralo-api-utils). Entran: rol GLOBAL `root` o rol `admn_main` EN ESA app (`id-roles`). Sin sesión 401 (login),
   sin rol 403.
 - Sesión: JWT de 48 h, cookie HttpOnly `der_sesion`, `POST /api/usuario/renovar` la extiende.

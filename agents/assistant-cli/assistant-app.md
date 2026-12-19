@@ -14,8 +14,8 @@ aliases: [perfil de asistente, assistant-app, perfil de la app]
 > raíz (el repositorio de su API privada), no aquí: aquí no hay nada de ninguna app.
 >
 > El contrato de la raíz (qué ficheros la forman y qué JSON espera el bot) está en
-> [`agents/specs/raiz-de-app.md`](../specs/raiz-de-app.md); lo que el agente hace con el catálogo, en
-> [`agents/runbooks/catalogo-de-la-raiz.md`](../runbooks/catalogo-de-la-raiz.md).
+> [`agents/specs/app-root.md`](../specs/app-root.md); lo que el agente hace con el catálogo, en
+> [`agents/runbooks/root-catalog.md`](../runbooks/root-catalog.md).
 
 ## 1. Cómo se compone
 

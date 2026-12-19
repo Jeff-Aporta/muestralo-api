@@ -1,23 +1,23 @@
 /**
- * Tipos del detector de tipado (`verificar-tipado.ts`): lo que encuentra y la forma del `deno.json` que vigila.
+ * Tipos del detector de tipado (`verify-typing.ts`): lo que encuentra y la forma del `deno.json` que vigila.
  */
 import { z } from "zod";
 
 /** Un hallazgo del detector: dónde, qué regla y el texto de la línea. */
-export const ZHallazgo = z.strictObject({
-  ruta: z.string(),
-  linea: z.number().int(),
-  regla: z.string(),
-  texto: z.string(),
+export const ZFinding = z.strictObject({
+  path: z.string(),
+  line: z.number().int(),
+  rule: z.string(),
+  text: z.string(),
 });
 
 /** Un hallazgo del detector. */
-export type Hallazgo = z.infer<typeof ZHallazgo>;
+export type Finding = z.infer<typeof ZFinding>;
 
 /** Lo que el detector necesita leer del `deno.json` (lo demás del fichero no le importa). */
-export type ConfigTipado = z.infer<typeof ZConfigTipado>;
+export type TypingConfig = z.infer<typeof ZTypingConfig>;
 
-export const ZConfigTipado = z.object({
+export const ZTypingConfig = z.object({
   compilerOptions: z.record(z.string(), z.unknown()).optional(),
   lint: z.object({
     rules: z.object({

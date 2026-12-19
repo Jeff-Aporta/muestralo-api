@@ -126,18 +126,18 @@ const PREFIX_TAGS_CRM = "crm-";
  * ========================================================================= */
 
 // Los TIPOS de este script (y de sus hermanos) están en `schemas.ts`: aquí solo la lógica.
-import type { NodoArbol, TipoRepo } from "./schemas.ts";
+import type { NodoArbol, TypeRepo } from "./schemas.ts";
 
 /** Los cinco repos que salen de una app (el contenedor y sus cuatro hijos). */
-const TIPOS: readonly TipoRepo[] = ["full", "cli", "crm", "api", "app"];
+const TYPES: readonly TypeRepo[] = ["full", "cli", "crm", "api", "app"];
 
 /** El nombre del repo de un tipo: `muestralo-<prefijo>-<tipo>`. */
-function nombreRepo(prefijo: string, tipo: TipoRepo): string {
-  return `muestralo-${prefijo}-${tipo}`;
+function nameRepo(prefix: string, tipo: TypeRepo): string {
+  return `muestralo-${prefix}-${tipo}`;
 }
 
 /** Los ficheros base de cada repo (ruta relativa → contenido con marcadores). */
-const PLANTILLAS: Record<TipoRepo, Record<string, string>> = {
+const TEMPLATES: Record<TypeRepo, Record<string, string>> = {
   /* --------------------------------------------------------------------- */
   full: {
     "README.md": `# {{NOMBRE}} — repositorio contenedor
@@ -758,7 +758,7 @@ prometa una implementación que no existe es peor que un hueco declarado.
  * El `.gitignore` de cada plantilla (las líneas se suman al `.gitignore` que compone
  * este script: base común + bloque por tipo + líneas de la plantilla).
  */
-const GITIGNORE_PLANTILLAS: Record<TipoRepo, string> = {
+const GITIGNORE_TEMPLATES: Record<TypeRepo, string> = {
   full: `# El -full es el repositorio contenedor de la app: sus hijos son repos aparte.
 # Las líneas de los hijos las añade el algoritmo del \`.gitignore\` (bloque por tipo "full").
 `,
@@ -785,27 +785,27 @@ build/
 const COMUN = ["node_modules/", ".tmp/", ".env*", "*.log", ".DS_Store"];
 
 /** El prefijo de una app: `[a-z0-9-]`, en minúsculas. */
-const REGLAS_PREFIJO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const RULES_PREFIX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** Un SHA de 40 hex (un pin). */
-const REGLAS_SHA = /^[0-9a-f]{40}$/;
+const RULES_SHA = /^[0-9a-f]{40}$/;
 
 /* =========================================================================
  * LOS ERRORES
  * ========================================================================= */
 
 /** Error de uso o de datos: se sale con el código 2. */
-class ErrorDatos extends Error {
-  constructor(mensaje: string) {
-    super(mensaje);
+class ErrorData extends Error {
+  constructor(message: string) {
+    super(message);
     this.name = "ErrorDatos";
   }
 }
 
 /** Error de ejecución (el sistema, el disco, git): se sale con el código 1. */
 class ErrorEjecucion extends Error {
-  constructor(mensaje: string) {
-    super(mensaje);
+  constructor(message: string) {
+    super(message);
     this.name = "ErrorEjecucion";
   }
 }
@@ -815,10 +815,10 @@ class ErrorEjecucion extends Error {
  * ========================================================================= */
 
 /** El mapa de marcadores: `{{CLAVE}}` → valor. */
-function mapaMarcadores(nombre: string, prefijo: string): Record<string, string> {
+function mapaMarcadores(name: string, prefix: string): Record<string, string> {
   return {
-    NOMBRE: nombre,
-    PREFIJO: prefijo,
+    NOMBRE: name,
+    PREFIJO: prefix,
     OWNER: OWNER,
     PIN_KIT: PIN_KIT,
     PIN_CLI: PIN_CLI,
@@ -831,11 +831,11 @@ function mapaMarcadores(nombre: string, prefijo: string): Record<string, string>
     REPO_BASE_CLI: REPO_BASE_CLI,
     REPO_BASE_CRM: REPO_BASE_CRM,
     REPO_BASE_API: REPO_BASE_API,
-    REPO_FULL: nombreRepo(prefijo, "full"),
-    REPO_CLI: nombreRepo(prefijo, "cli"),
-    REPO_CRM: nombreRepo(prefijo, "crm"),
-    REPO_API: nombreRepo(prefijo, "api"),
-    REPO_APP: nombreRepo(prefijo, "app"),
+    REPO_FULL: nameRepo(prefix, "full"),
+    REPO_CLI: nameRepo(prefix, "cli"),
+    REPO_CRM: nameRepo(prefix, "crm"),
+    REPO_API: nameRepo(prefix, "api"),
+    REPO_APP: nameRepo(prefix, "app"),
     PREFIX_TAGS_CLI: PREFIX_TAGS_CLI,
     PREFIX_TAGS_CRM: PREFIX_TAGS_CRM,
   };
@@ -846,16 +846,16 @@ function mapaMarcadores(nombre: string, prefijo: string): Record<string, string>
  * Un marcador desconocido es un ERROR: si queda un `{{...}}` en lo generado, se sabrá
  * al generar, no seis meses después.
  */
-function sustituirMarcadores(texto: string, mapa: Record<string, string>): string {
-  let salida = texto;
-  for (const [clave, valor] of Object.entries(mapa)) {
-    salida = salida.replaceAll(`{{${clave}}}`, valor);
+function sustituirMarcadores(text: string, mapa: Record<string, string>): string {
+  let output = text;
+  for (const [key, valor] of Object.entries(mapa)) {
+    output = output.replaceAll(`{{${key}}}`, valor);
   }
-  const sobrante = salida.match(/\{\{[A-Za-z0-9_]+\}\}/);
-  if (sobrante) {
-    throw new ErrorEjecucion(`queda un marcador sin sustituir en la plantilla: ${sobrante[0]}`);
+  const leftover = output.match(/\{\{[A-Za-z0-9_]+\}\}/);
+  if (leftover) {
+    throw new ErrorEjecucion(`queda un marcador sin sustituir en la plantilla: ${leftover[0]}`);
   }
-  return salida;
+  return output;
 }
 
 /* =========================================================================
@@ -863,7 +863,7 @@ function sustituirMarcadores(texto: string, mapa: Record<string, string>): strin
  * ========================================================================= */
 
 /** El bloque por tipo de repo. */
-function bloqueTipo(tipo: TipoRepo, prefijo: string): string[] {
+function bloqueType(tipo: TypeRepo, prefix: string): string[] {
   switch (tipo) {
     case "cli":
     case "crm":
@@ -871,7 +871,7 @@ function bloqueTipo(tipo: TipoRepo, prefijo: string): string[] {
     case "api":
       return ["root/db/*.sqlite*", "root/rag/indices/", ".env"];
     case "full":
-      return TIPOS.filter((t) => t !== "full").map((t) => `${nombreRepo(prefijo, t)}/`);
+      return TYPES.filter((t) => t !== "full").map((t) => `${nameRepo(prefix, t)}/`);
     case "app":
       return [];
     default:
@@ -880,11 +880,11 @@ function bloqueTipo(tipo: TipoRepo, prefijo: string): string[] {
 }
 
 /** Las líneas de entrada (sin comentarios ni líneas vacías) de un `.gitignore`. */
-function entradasGitignore(texto: string): string[] {
-  return String(texto ?? "")
+function inputsGitignore(text: string): string[] {
+  return String(text ?? "")
     .split("\n")
-    .map((linea) => linea.trim())
-    .filter((linea) => linea.length > 0 && !linea.startsWith("#"));
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith("#"));
 }
 
 /**
@@ -892,19 +892,19 @@ function entradasGitignore(texto: string): string[] {
  * plantilla. ORDENADO y SIN DUPLICADOS: la misma entrada produce el mismo archivo,
  * byte a byte.
  */
-function componerGitignore(tipo: TipoRepo, prefijo: string, lineasPlantilla: string, repo: string): string {
-  const entradas = new Set<string>();
-  for (const linea of COMUN) entradas.add(linea);
-  for (const linea of bloqueTipo(tipo, prefijo)) entradas.add(linea);
-  for (const linea of entradasGitignore(lineasPlantilla)) entradas.add(linea);
-  const lista = [...entradas].sort();
-  const cabecera = [
+function componerGitignore(tipo: TypeRepo, prefix: string, linesTemplate: string, repo: string): string {
+  const inputs = new Set<string>();
+  for (const line of COMUN) inputs.add(line);
+  for (const line of bloqueType(tipo, prefix)) inputs.add(line);
+  for (const line of inputsGitignore(linesTemplate)) inputs.add(line);
+  const list = [...inputs].sort();
+  const header = [
     `# .gitignore de ${repo} — lo compone agents/scripts/create-app.ts`,
     `# Base común + bloque por tipo (${tipo}) + líneas de la plantilla.`,
     "# Ordenado y sin duplicados: la misma entrada produce el mismo archivo, byte a byte.",
     "",
   ];
-  return `${cabecera.join("\n")}${lista.join("\n")}\n`;
+  return `${header.join("\n")}${list.join("\n")}\n`;
 }
 
 /* =========================================================================
@@ -923,36 +923,36 @@ function componerGitignore(tipo: TipoRepo, prefijo: string, lineasPlantilla: str
  *   --destino apps     →  apps/muestralo-<prefijo>-full
  */
 function carpetaApps(destino: string): string {
-  const limpio = destino.replace(/\/+$/, "");
-  const partes = limpio.split("/");
-  const ultimo = partes[partes.length - 1] ?? "";
-  return ultimo === "apps" ? limpio : `${limpio}/apps`;
+  const clean = destino.replace(/\/+$/, "");
+  const parts = clean.split("/");
+  const last = parts[parts.length - 1] ?? "";
+  return last === "apps" ? clean : `${clean}/apps`;
 }
 
 /** La ruta del repo contenedor de la app, dentro de un destino. */
-function rutaApp(destino: string, prefijo: string): string {
-  return `${carpetaApps(destino)}/${nombreRepo(prefijo, "full")}`;
+function routeApp(destino: string, prefix: string): string {
+  return `${carpetaApps(destino)}/${nameRepo(prefix, "full")}`;
 }
 
 /** La ruta de cada repo de la app. */
-function rutasRepos(destino: string, prefijo: string): Record<TipoRepo, string> {
-  const app = rutaApp(destino, prefijo);
+function routesRepos(destino: string, prefix: string): Record<TypeRepo, string> {
+  const app = routeApp(destino, prefix);
   return {
     full: app,
-    cli: `${app}/${nombreRepo(prefijo, "cli")}`,
-    crm: `${app}/${nombreRepo(prefijo, "crm")}`,
-    api: `${app}/${nombreRepo(prefijo, "api")}`,
-    app: `${app}/${nombreRepo(prefijo, "app")}`,
+    cli: `${app}/${nameRepo(prefix, "cli")}`,
+    crm: `${app}/${nameRepo(prefix, "crm")}`,
+    api: `${app}/${nameRepo(prefix, "api")}`,
+    app: `${app}/${nameRepo(prefix, "app")}`,
   };
 }
 
 /** Los ficheros que tendrá cada repo de la app (rutas relativas a `apps/`). */
-function planFicheros(prefijo: string): string[] {
-  const app = nombreRepo(prefijo, "full");
+function planFicheros(prefix: string): string[] {
+  const app = nameRepo(prefix, "full");
   const plan: string[] = [];
-  for (const tipo of TIPOS) {
-    const dir = tipo === "full" ? app : `${app}/${nombreRepo(prefijo, tipo)}`;
-    for (const rel of Object.keys(PLANTILLAS[tipo])) {
+  for (const tipo of TYPES) {
+    const dir = tipo === "full" ? app : `${app}/${nameRepo(prefix, tipo)}`;
+    for (const rel of Object.keys(TEMPLATES[tipo])) {
       plan.push(`${dir}/${rel}`);
     }
     plan.push(`${dir}/.gitignore`);
@@ -961,46 +961,46 @@ function planFicheros(prefijo: string): string[] {
 }
 
 /** Imprime el árbol esperado (el del `--simular`). */
-function imprimirArbol(ficheros: string[], escribir: (linea: string) => void): void {
+function printArbol(ficheros: string[], write: (line: string) => void): void {
   const raiz = new Map<string, NodoArbol>();
-  const nodo = (m: Map<string, NodoArbol>, clave: string, archivo: boolean): NodoArbol => {
-    let hijo = m.get(clave);
-    if (!hijo) {
-      hijo = { hijos: new Map(), archivo };
-      m.set(clave, hijo);
-    } else if (!archivo) {
-      hijo.archivo = false;
+  const nodo = (m: Map<string, NodoArbol>, key: string, file: boolean): NodoArbol => {
+    let child = m.get(key);
+    if (!child) {
+      child = { hijos: new Map(), archivo: file };
+      m.set(key, child);
+    } else if (!file) {
+      child.archivo = false;
     }
-    return hijo;
+    return child;
   };
-  for (const ruta of ficheros) {
-    const partes = ruta.split("/");
-    let actual = raiz;
-    for (let i = 0; i < partes.length; i += 1) {
-      const parte = partes[i] ?? "";
-      const hijo = nodo(actual, parte, i === partes.length - 1);
-      actual = hijo.hijos;
+  for (const route of ficheros) {
+    const parts = route.split("/");
+    let current = raiz;
+    for (let i = 0; i < parts.length; i += 1) {
+      const part = parts[i] ?? "";
+      const child = nodo(current, part, i === parts.length - 1);
+      current = child.hijos;
     }
   }
-  const lineas: string[] = [];
-  const recorre = (m: Map<string, NodoArbol>, prefijo: string): void => {
-    const claves = [...m.keys()].sort((a, b) => {
+  const lines: string[] = [];
+  const recorre = (m: Map<string, NodoArbol>, prefix: string): void => {
+    const keys = [...m.keys()].sort((a, b) => {
       const aDir = !(m.get(a)?.archivo ?? true);
       const bDir = !(m.get(b)?.archivo ?? true);
       if (aDir !== bDir) return aDir ? -1 : 1;
       return a.localeCompare(b);
     });
-    claves.forEach((clave, i) => {
-      const hijo = m.get(clave);
-      const ultimo = i === claves.length - 1;
-      lineas.push(`${prefijo}${ultimo ? "└── " : "├── "}${clave}`);
-      if (hijo && !hijo.archivo) {
-        recorre(hijo.hijos, `${prefijo}${ultimo ? "    " : "│   "}`);
+    keys.forEach((key, i) => {
+      const child = m.get(key);
+      const last = i === keys.length - 1;
+      lines.push(`${prefix}${last ? "└── " : "├── "}${key}`);
+      if (child && !child.archivo) {
+        recorre(child.hijos, `${prefix}${last ? "    " : "│   "}`);
       }
     });
   };
   recorre(raiz, "");
-  escribir(lineas.join("\n"));
+  write(lines.join("\n"));
 }
 
 /* =========================================================================
@@ -1015,20 +1015,20 @@ async function git(cwd: string, args: string[]): Promise<string> {
     stdout: "piped",
     stderr: "piped",
   });
-  const salida = await cmd.output();
+  const output = await cmd.output();
   const decodificador = new TextDecoder();
-  if (!salida.success) {
-    const detalle = decodificador.decode(salida.stderr).trim() || decodificador.decode(salida.stdout).trim();
-    throw new ErrorEjecucion(`git ${args.join(" ")} falló en ${cwd}: ${detalle}`);
+  if (!output.success) {
+    const detail = decodificador.decode(output.stderr).trim() || decodificador.decode(output.stdout).trim();
+    throw new ErrorEjecucion(`git ${args.join(" ")} falló en ${cwd}: ${detail}`);
   }
-  return decodificador.decode(salida.stdout).trim();
+  return decodificador.decode(output.stdout).trim();
 }
 
 /** Ejecuta un comando de git y devuelve su salida, o `null` si falla. */
 async function gitOpcional(cwd: string, args: string[]): Promise<string | null> {
   try {
-    const salida = await git(cwd, args);
-    return salida;
+    const output = await git(cwd, args);
+    return output;
   } catch {
     return null;
   }
@@ -1039,31 +1039,31 @@ async function gitOpcional(cwd: string, args: string[]): Promise<string | null> 
  * El commit NO lleva trailers de co-autoría (una sola identidad) y no se commitea nada
  * que traiga secretos (aquí solo hay el andamiaje).
  */
-async function prepararGit(
-  ruta: string,
-  nombre: string,
-  tipo: TipoRepo,
-  escribir: (linea: string) => void,
+async function prepareGit(
+  route: string,
+  name: string,
+  tipo: TypeRepo,
+  write: (line: string) => void,
 ): Promise<void> {
   try {
-    await git(ruta, ["init", "-b", "main"]);
+    await git(route, ["init", "-b", "main"]);
   } catch (error) {
-    escribir(
-      `AVISO: no se pudo hacer \`git init\` en ${ruta}: ${error instanceof Error ? error.message : String(error)}`,
+    write(
+      `AVISO: no se pudo hacer \`git init\` en ${route}: ${error instanceof Error ? error.message : String(error)}`,
     );
     return;
   }
-  const email = await gitOpcional(ruta, ["config", "user.email"]);
+  const email = await gitOpcional(route, ["config", "user.email"]);
   if (!email) {
-    escribir(`AVISO: no hay identidad de git (user.email) en ${ruta}: el repo queda initialized y SIN commit`);
+    write(`AVISO: no hay identidad de git (user.email) en ${route}: el repo queda initialized y SIN commit`);
     return;
   }
   try {
-    await git(ruta, ["add", "-A"]);
-    await git(ruta, ["commit", "-m", `chore: andamiaje inicial de ${nombre} (${tipo})`]);
+    await git(route, ["add", "-A"]);
+    await git(route, ["commit", "-m", `chore: andamiaje inicial de ${name} (${tipo})`]);
   } catch (error) {
-    escribir(
-      `AVISO: no se pudo hacer el commit inicial en ${ruta}: ${error instanceof Error ? error.message : String(error)}`,
+    write(
+      `AVISO: no se pudo hacer el commit inicial en ${route}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }
@@ -1076,40 +1076,40 @@ async function prepararGit(
  * Crea la app: plantilla → marcadores → `.gitignore` → (git init → commit).
  * Idempotente: si la app ya existe, no se toca.
  */
-async function crearApp(
-  { nombre, prefijo, destino, conGit }: { nombre: string; prefijo: string; destino: string; conGit: boolean },
-  escribir: (linea: string) => void,
-): Promise<Record<TipoRepo, string>> {
-  const rutas = rutasRepos(destino, prefijo);
-  const mapa = mapaMarcadores(nombre, prefijo);
+async function createApp(
+  { nombre: name, prefijo: prefix, destino, conGit }: { nombre: string; prefijo: string; destino: string; conGit: boolean },
+  write: (line: string) => void,
+): Promise<Record<TypeRepo, string>> {
+  const routes = routesRepos(destino, prefix);
+  const mapa = mapaMarcadores(name, prefix);
 
-  for (const tipo of TIPOS) {
-    const ruta = rutas[tipo];
-    const repo = nombreRepo(prefijo, tipo);
-    await Deno.mkdir(ruta, { recursive: true });
+  for (const tipo of TYPES) {
+    const route = routes[tipo];
+    const repo = nameRepo(prefix, tipo);
+    await Deno.mkdir(route, { recursive: true });
 
     // 1. Los ficheros base de la plantilla (con los marcadores ya sustituidos).
-    for (const [rel, contenido] of Object.entries(PLANTILLAS[tipo])) {
-      const destinoArchivo = `${ruta}/${rel}`;
-      await Deno.mkdir(destinoArchivo.slice(0, destinoArchivo.lastIndexOf("/")), { recursive: true });
-      await Deno.writeTextFile(destinoArchivo, sustituirMarcadores(contenido, mapa));
+    for (const [rel, content] of Object.entries(TEMPLATES[tipo])) {
+      const destinoFile = `${route}/${rel}`;
+      await Deno.mkdir(destinoFile.slice(0, destinoFile.lastIndexOf("/")), { recursive: true });
+      await Deno.writeTextFile(destinoFile, sustituirMarcadores(content, mapa));
     }
 
     // 2. El `.gitignore`: base común + bloque por tipo + líneas de la plantilla.
     await Deno.writeTextFile(
-      `${ruta}/.gitignore`,
-      componerGitignore(tipo, prefijo, GITIGNORE_PLANTILLAS[tipo], repo),
+      `${route}/.gitignore`,
+      componerGitignore(tipo, prefix, GITIGNORE_TEMPLATES[tipo], repo),
     );
 
     // 3. Git: init en main y commit inicial (salvo que se pida `--sin-git`).
     if (conGit) {
-      await prepararGit(ruta, nombre, tipo, escribir);
+      await prepareGit(route, name, tipo, write);
     }
 
-    escribir(`repo listo: ${repo} (${ruta})`);
+    write(`repo listo: ${repo} (${route})`);
   }
 
-  return rutas;
+  return routes;
 }
 
 /* =========================================================================
@@ -1117,10 +1117,10 @@ async function crearApp(
  * ========================================================================= */
 
 /** Las banderas que NO se llevan un valor detrás (para que no se coman un posicional). */
-const BANDERAS_BOOL = new Set(["simular", "ayuda", "help", "sin-git"]);
+const FLAGS_BOOL = new Set(["simular", "ayuda", "help", "sin-git"]);
 
 /** Las opciones que este script entiende (cualquier otra es un error de datos). */
-const OPCIONES = new Set(["nombre", "prefijo", "destino", "simular", "sin-git", "ayuda", "help"]);
+const OPTIONS = new Set(["nombre", "prefijo", "destino", "simular", "sin-git", "ayuda", "help"]);
 
 /** Parsea los argumentos: banderas `--clave valor` o `--clave=valor`. */
 function parseArgs(argv: string[]): Record<string, string | boolean> {
@@ -1128,34 +1128,34 @@ function parseArgs(argv: string[]): Record<string, string | boolean> {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] ?? "";
     if (!arg.startsWith("--")) {
-      throw new ErrorDatos(`argumento que no es una opción: "${arg}" (usa --ayuda)`);
+      throw new ErrorData(`argumento que no es una opción: "${arg}" (usa --ayuda)`);
     }
-    const cuerpo = arg.slice(2);
-    const igual = cuerpo.indexOf("=");
-    const clave = igual === -1 ? cuerpo : cuerpo.slice(0, igual);
-    if (!OPCIONES.has(clave)) {
-      throw new ErrorDatos(`opción desconocida: "--${clave}" (usa --ayuda)`);
+    const body = arg.slice(2);
+    const same = body.indexOf("=");
+    const key = same === -1 ? body : body.slice(0, same);
+    if (!OPTIONS.has(key)) {
+      throw new ErrorData(`opción desconocida: "--${key}" (usa --ayuda)`);
     }
-    if (igual !== -1) {
-      flags[clave] = cuerpo.slice(igual + 1);
+    if (same !== -1) {
+      flags[key] = body.slice(same + 1);
       continue;
     }
-    if (BANDERAS_BOOL.has(cuerpo)) {
-      flags[cuerpo] = true;
+    if (FLAGS_BOOL.has(body)) {
+      flags[body] = true;
       continue;
     }
-    const siguiente = argv[i + 1];
-    if (siguiente === undefined || siguiente.startsWith("--")) {
-      throw new ErrorDatos(`falta el valor de --${cuerpo}`);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith("--")) {
+      throw new ErrorData(`falta el valor de --${body}`);
     }
-    flags[cuerpo] = siguiente;
+    flags[body] = next;
     i += 1;
   }
   return flags;
 }
 
 /** El texto de la ayuda. */
-function textoAyuda(): string {
+function textHelp(): string {
   return [
     "create-app — crear una app de Muéstralo (script de CDN, determinista)",
     "",
@@ -1192,35 +1192,35 @@ function textoAyuda(): string {
 export async function ejecutar(
   argv: string[],
   {
-    escribir = console.log,
-    escribirError = console.error,
-    directorioActual = Deno.cwd(),
-  }: { escribir?: (linea: string) => void; escribirError?: (linea: string) => void; directorioActual?: string } = {},
+    escribir: write = console.log,
+    escribirError: writeError = console.error,
+    directorioActual: directoryCurrent = Deno.cwd(),
+  }: { escribir?: (line: string) => void; escribirError?: (line: string) => void; directorioActual?: string } = {},
 ): Promise<number> {
   try {
     const flags = parseArgs(argv);
 
     if (flags.ayuda === true || flags.help === true) {
-      escribir(textoAyuda());
+      write(textHelp());
       return 0;
     }
 
     // --- validación de los datos (código 2) ---
-    const nombre = String(flags.nombre ?? "").trim();
-    if (nombre.length === 0) {
-      throw new ErrorDatos("falta --nombre <nombre de la app>");
+    const name = String(flags.nombre ?? "").trim();
+    if (name.length === 0) {
+      throw new ErrorData("falta --nombre <nombre de la app>");
     }
-    const prefijo = String(flags.prefijo ?? "").trim();
-    if (prefijo.length === 0) {
-      throw new ErrorDatos("falta --prefijo <prefijo de la app>");
+    const prefix = String(flags.prefijo ?? "").trim();
+    if (prefix.length === 0) {
+      throw new ErrorData("falta --prefijo <prefijo de la app>");
     }
-    if (!REGLAS_PREFIJO.test(prefijo)) {
-      throw new ErrorDatos(
-        `prefijo inválido: "${prefijo}" (solo minúsculas, dígitos y guiones; empieza y acaba en letra o dígito)`,
+    if (!RULES_PREFIX.test(prefix)) {
+      throw new ErrorData(
+        `prefijo inválido: "${prefix}" (solo minúsculas, dígitos y guiones; empieza y acaba en letra o dígito)`,
       );
     }
     for (
-      const [clave, pin] of Object.entries({
+      const [key, pin] of Object.entries({
         kit: PIN_KIT,
         cli: PIN_CLI,
         crm: PIN_CRM,
@@ -1229,35 +1229,35 @@ export async function ejecutar(
         compartido: PIN_COMPARTIDO,
       })
     ) {
-      if (!REGLAS_SHA.test(pin)) {
-        throw new ErrorEjecucion(`el pin quemado de "${clave}" no es un SHA de 40 hex: "${pin}"`);
+      if (!RULES_SHA.test(pin)) {
+        throw new ErrorEjecucion(`el pin quemado de "${key}" no es un SHA de 40 hex: "${pin}"`);
       }
     }
-    const destino = String(flags.destino ?? directorioActual).trim() || directorioActual;
+    const destino = String(flags.destino ?? directoryCurrent).trim() || directoryCurrent;
     const simular = flags.simular === true;
     const conGit = flags["sin-git"] !== true;
 
-    const app = rutaApp(destino, prefijo);
+    const app = routeApp(destino, prefix);
 
     // --- el plan (no toca nada) ---
     if (simular) {
-      escribir(`plan de creación de "${nombre}" (prefijo "${prefijo}") en ${destino}:`);
-      imprimirArbol(planFicheros(prefijo), escribir);
-      escribir("");
-      escribir("repos que se crearán (cada uno con su .gitignore, su git init -b main y su commit inicial):");
-      for (const tipo of TIPOS) {
-        escribir(`  ${nombreRepo(prefijo, tipo)}`);
+      write(`plan de creación de "${name}" (prefijo "${prefix}") en ${destino}:`);
+      printArbol(planFicheros(prefix), write);
+      write("");
+      write("repos que se crearán (cada uno con su .gitignore, su git init -b main y su commit inicial):");
+      for (const tipo of TYPES) {
+        write(`  ${nameRepo(prefix, tipo)}`);
       }
-      escribir("");
-      escribir("pins que se graban (SHA de 40 hex, quemados en este script):");
-      escribir(`  kit        ${PIN_KIT}`);
-      escribir(`  cli        ${PIN_CLI}`);
-      escribir(`  crm        ${PIN_CRM}`);
-      escribir(`  api        ${PIN_API}`);
-      escribir(`  der        ${PIN_DER}`);
-      escribir(`  compartido ${PIN_COMPARTIDO}`);
-      escribir("");
-      escribir("publicación (luz verde), aparte: cada repo se crea en GitHub y se empuja.");
+      write("");
+      write("pins que se graban (SHA de 40 hex, quemados en este script):");
+      write(`  kit        ${PIN_KIT}`);
+      write(`  cli        ${PIN_CLI}`);
+      write(`  crm        ${PIN_CRM}`);
+      write(`  api        ${PIN_API}`);
+      write(`  der        ${PIN_DER}`);
+      write(`  compartido ${PIN_COMPARTIDO}`);
+      write("");
+      write("publicación (luz verde), aparte: cada repo se crea en GitHub y se empuja.");
       return 0;
     }
 
@@ -1265,7 +1265,7 @@ export async function ejecutar(
     try {
       const info = await Deno.stat(app);
       if (info.isDirectory) {
-        escribir(`la app "${prefijo}" ya existe (${app}): no se toca`);
+        write(`la app "${prefix}" ya existe (${app}): no se toca`);
         return 0;
       }
     } catch (error) {
@@ -1273,16 +1273,16 @@ export async function ejecutar(
     }
 
     // --- creación ---
-    await crearApp({ nombre, prefijo, destino, conGit }, escribir);
-    escribir(`app creada: ${app}`);
+    await createApp({ nombre: name, prefijo: prefix, destino, conGit }, write);
+    write(`app creada: ${app}`);
     return 0;
   } catch (error) {
-    if (error instanceof ErrorDatos) {
-      escribirError(`error: ${error.message}`);
+    if (error instanceof ErrorData) {
+      writeError(`error: ${error.message}`);
       return 2;
     }
-    const mensaje = error instanceof Error ? error.message : String(error);
-    escribirError(`error: ${mensaje}`);
+    const message = error instanceof Error ? error.message : String(error);
+    writeError(`error: ${message}`);
     return 1;
   }
 }

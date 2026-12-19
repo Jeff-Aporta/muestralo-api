@@ -16,16 +16,16 @@
 import { z } from "zod";
 
 /** Estados de un mensaje (en español). `pendiente` = saliente en cola, aún sin respuesta de Meta. */
-export const ESTADOS_WA = ["recibido", "pendiente", "enviado", "entregado", "leido", "fallido"] as const;
+export const STATES_WA = ["recibido", "pendiente", "enviado", "entregado", "leido", "fallido"] as const;
 
 /** Estado de un mensaje. */
-export type WaEstado = typeof ESTADOS_WA[number];
+export type WaState = typeof STATES_WA[number];
 
 /** Dirección de un mensaje. */
-export type WaDireccion = "entrante" | "saliente";
+export type WaAddress = "entrante" | "saliente";
 
 /** Traducción de los estados de Meta (inglés) a los de la tabla (español). Lo desconocido es `fallido`. */
-export const ESTADOS_META: Record<string, WaEstado> = {
+export const STATES_META: Record<string, WaState> = {
   sent: "enviado",
   delivered: "entregado",
   read: "leido",
@@ -33,7 +33,7 @@ export const ESTADOS_META: Record<string, WaEstado> = {
 };
 
 /** Orden de avance de un estado: uno menor nunca pisa a uno mayor (los webhooks llegan desordenados). */
-export const ORDEN_ESTADOS: Record<WaEstado, number> = {
+export const ORDER_STATES: Record<WaState, number> = {
   recibido: 0,
   pendiente: 1,
   enviado: 2,
@@ -43,12 +43,12 @@ export const ORDEN_ESTADOS: Record<WaEstado, number> = {
 };
 
 /** Horas de la ventana de servicio de Meta (texto libre solo dentro de ella; fuera, plantillas). */
-export const VENTANA_HORAS = 24;
+export const WINDOW_HOURS = 24;
 
 // ===================================================================================== filas (lo que devuelve la base)
 
 /** Zod de la fila de una app. */
-export const ZWaAppFila = z.strictObject({
+export const ZWaAppRow = z.strictObject({
   slug: z.string(),
   nombre: z.string(),
   perfil: z.string().nullable(),
@@ -60,10 +60,10 @@ export const ZWaAppFila = z.strictObject({
 });
 
 /** Una app que atiende números: contrato (system prompt), perfil del bot y si contesta sola. */
-export type WaApp = z.infer<typeof ZWaAppFila>;
+export type WaApp = z.infer<typeof ZWaAppRow>;
 
 /** Zod de la fila de un número. */
-export const ZWaNumeroFila = z.strictObject({
+export const ZWaNumberRow = z.strictObject({
   iphone: z.string(),
   app: z.string(),
   display: z.string().nullable(),
@@ -79,10 +79,10 @@ export const ZWaNumeroFila = z.strictObject({
  * `app` es LA ASIGNACIÓN: la app (el «appid») que atiende ese número. Si es `""` (o null) el número **no tiene
  * app asignada** y lo atiende el asistente genérico. Es un dato CALIENTE: se cambia sin reiniciar nada.
  */
-export type WaNumero = z.infer<typeof ZWaNumeroFila>;
+export type WaNumber = z.infer<typeof ZWaNumberRow>;
 
 /** Zod de la fila de un contacto. */
-export const ZWaContactoFila = z.strictObject({
+export const ZWaContactRow = z.strictObject({
   id: z.string(),
   waid: z.string(),
   nombre: z.string().nullable(),
@@ -91,10 +91,10 @@ export const ZWaContactoFila = z.strictObject({
 });
 
 /** Un contacto (el `wa_id` del usuario de WhatsApp, E.164 sin `+`). */
-export type WaContacto = z.infer<typeof ZWaContactoFila>;
+export type WaContact = z.infer<typeof ZWaContactRow>;
 
 /** Zod de la fila de una conversación. */
-export const ZWaConversacionFila = z.strictObject({
+export const ZWaConversationRow = z.strictObject({
   id: z.string(),
   icontacto: z.string(),
   iphone: z.string(),
@@ -106,17 +106,17 @@ export const ZWaConversacionFila = z.strictObject({
 });
 
 /** Una conversación de un contacto con UN número; `fhventana` = fin de la ventana de servicio de 24 h. */
-export type WaConversacion = z.infer<typeof ZWaConversacionFila>;
+export type WaConversation = z.infer<typeof ZWaConversationRow>;
 
 /** Zod de la fila de un mensaje. */
-export const ZWaMensajeFila = z.strictObject({
+export const ZWaMessageRow = z.strictObject({
   id: z.string(),
   wamid: z.string().nullable(),
   iconversacion: z.string(),
   direccion: z.enum(["entrante", "saliente"]),
   tipo: z.string(),
   texto: z.string().nullable(),
-  estado: z.enum(ESTADOS_WA),
+  estado: z.enum(STATES_WA),
   error: z.string().nullable(),
   jpayload: z.unknown(),
   fhcre: z.string(),
@@ -124,10 +124,10 @@ export const ZWaMensajeFila = z.strictObject({
 });
 
 /** Un mensaje entrante o saliente; `wamid` es el id de Meta (único: base de la idempotencia). */
-export type WaMensaje = z.infer<typeof ZWaMensajeFila>;
+export type WaMessage = z.infer<typeof ZWaMessageRow>;
 
 /** Zod de la fila de un evento. */
-export const ZWaEventoFila = z.strictObject({
+export const ZWaEventRow = z.strictObject({
   id: z.string(),
   iphone: z.string().nullable(),
   campo: z.string(),
@@ -136,7 +136,7 @@ export const ZWaEventoFila = z.strictObject({
 });
 
 /** Un evento crudo del webhook (auditoría: se guarda todo lo que llega). */
-export type WaEvento = z.infer<typeof ZWaEventoFila>;
+export type WaEvent = z.infer<typeof ZWaEventRow>;
 
 // ===================================================================================== entradas (lo que se le pide)
 
@@ -155,7 +155,7 @@ export const ZWaApp = z.strictObject({
 export type WaAppInput = z.infer<typeof ZWaApp>;
 
 /** Zod de un número. */
-export const ZWaNumero = z.strictObject({
+export const ZWaNumber = z.strictObject({
   iphone: z.string().min(1).max(40).regex(/^[0-9]+$/),
   app: z.string().min(1).max(60),
   display: z.string().max(40).nullish(),
@@ -165,10 +165,10 @@ export const ZWaNumero = z.strictObject({
 });
 
 /** Alta o cambio de un número (vincularlo a una app). */
-export type WaNumeroInput = z.infer<typeof ZWaNumero>;
+export type WaNumberInput = z.infer<typeof ZWaNumber>;
 
 /** Zod de un cambio de asignación (la app de un número; siempre una app de verdad). */
-export const ZWaAsignacion = z.strictObject({
+export const ZWaAssignment = z.strictObject({
   iphone: z.string().min(1).max(40).regex(/^[0-9]+$/),
   app: z.string().min(1).max(60),
   display: z.string().max(40).nullish(),
@@ -183,10 +183,10 @@ export const ZWaAsignacion = z.strictObject({
  * La app es siempre una app de verdad (el bot pone la genérica cuando el número se deja sin app asignada): lo
  * demás (el teléfono visible, el nombre, el tipo) solo se toca si viene en el cambio.
  */
-export type WaAsignacionInput = z.infer<typeof ZWaAsignacion>;
+export type WaAssignmentInput = z.infer<typeof ZWaAssignment>;
 
 /** Zod de un entrante. */
-export const ZWaEntrante = z.strictObject({
+export const ZWaIncoming = z.strictObject({
   iphone: z.string().min(1).max(40),
   waid: z.string().min(1).max(32),
   wamid: z.string().min(1).max(160),
@@ -200,24 +200,24 @@ export const ZWaEntrante = z.strictObject({
 });
 
 /** Un mensaje entrante ya extraído del webhook. `fh` = cuándo (ISO; por defecto ahora). */
-export type WaEntranteInput = z.infer<typeof ZWaEntrante>;
+export type WaIncomingInput = z.infer<typeof ZWaIncoming>;
 
 /** Zod de un saliente. */
-export const ZWaSaliente = z.strictObject({
+export const ZWaOutgoing = z.strictObject({
   iconversacion: z.string().min(1).max(40),
   texto: z.string().max(8000).nullish(),
   tipo: z.string().min(1).max(40).optional(),
   wamid: z.string().max(160).nullish(),
-  estado: z.enum(ESTADOS_WA).optional(),
+  estado: z.enum(STATES_WA).optional(),
   error: z.string().max(4000).nullish(),
   payload: z.unknown().optional(),
 });
 
 /** Un saliente: en cola (`pendiente`), aceptado por Meta (`enviado` + `wamid`) o `fallido` con su `error`. */
-export type WaSalienteInput = z.infer<typeof ZWaSaliente>;
+export type WaOutgoingInput = z.infer<typeof ZWaOutgoing>;
 
 /** Zod de un estado de Meta. */
-export const ZWaEstado = z.strictObject({
+export const ZWaState = z.strictObject({
   wamid: z.string().min(1).max(160),
   status: z.string().min(1).max(40),
   error: z.string().max(4000).nullish(),
@@ -225,7 +225,7 @@ export const ZWaEstado = z.strictObject({
 });
 
 /** Un estado de Meta para un `wamid` (en inglés, como llega). */
-export type WaEstadoInput = z.infer<typeof ZWaEstado>;
+export type WaStateInput = z.infer<typeof ZWaState>;
 
 /** Zod de la configuración. */
 export const ZWhatsappConfig = z.strictObject({
@@ -233,7 +233,7 @@ export const ZWhatsappConfig = z.strictObject({
   historial: z.number().int().min(1).max(200).optional(),
   appGenerica: z.string().max(60).optional(),
   apps: z.array(ZWaApp).optional(),
-  numeros: z.array(ZWaNumero).optional(),
+  numeros: z.array(ZWaNumber).optional(),
 });
 
 /**
@@ -247,30 +247,30 @@ export type WhatsappConfig = z.infer<typeof ZWhatsappConfig>;
 // ===================================================================================== salidas (lo que devuelve)
 
 /** Zod del resultado de registrar un entrante. */
-export const ZWaEntranteResultado = z.strictObject({
+export const ZWaIncomingResult = z.strictObject({
   nuevo: z.boolean(),
-  mensaje: ZWaMensajeFila,
-  conversacion: ZWaConversacionFila,
-  contacto: ZWaContactoFila,
-  app: ZWaAppFila.nullable(),
+  mensaje: ZWaMessageRow,
+  conversacion: ZWaConversationRow,
+  contacto: ZWaContactRow,
+  app: ZWaAppRow.nullable(),
 });
 
 /** Resultado de registrar un entrante: `nuevo` false = repetido por un reintento de Meta (no se responde otra vez). */
-export type WaEntrante = z.infer<typeof ZWaEntranteResultado>;
+export type WaIncoming = z.infer<typeof ZWaIncomingResult>;
 
 /** Zod de un turno del historial. */
-export const ZWaTurno = z.strictObject({
+export const ZWaTurn = z.strictObject({
   role: z.enum(["user", "assistant"]),
   content: z.string(),
   fh: z.string().optional(),
 });
 
 /** Un turno para el modelo (historial en orden cronológico). */
-export type WaTurno = z.infer<typeof ZWaTurno>;
+export type WaTurn = z.infer<typeof ZWaTurn>;
 
 /** Zod de lo que dejó un webhook. */
 export const ZWaWebhook = z.strictObject({
-  nuevos: z.array(ZWaEntranteResultado),
+  nuevos: z.array(ZWaIncomingResult),
   entrantes: z.number(),
   estados: z.number(),
   eventos: z.number(),
@@ -280,18 +280,18 @@ export const ZWaWebhook = z.strictObject({
 export type WaWebhook = z.infer<typeof ZWaWebhook>;
 
 /** La consulta de `GET whatsapp/conversaciones` (de un número o de todos). */
-export type QueryConversaciones = { iphone?: string | undefined; limite?: number | undefined };
+export type ConversationsQuery = { iphone?: string | undefined; limite?: number | undefined };
 
 /** La consulta de `GET whatsapp/historial` (los turnos de una conversación). */
-export type QueryHistorial = { iconversacion: string; max?: number | undefined };
+export type QueryHistory = { iconversacion: string; max?: number | undefined };
 
 // ===================================================================================== el webhook de Meta (frontera)
 
 /** Un objeto de Meta con `body` (el texto de un mensaje). Lo que no se reconoce se conserva. */
-export const ZMetaCuerpo = z.looseObject({ body: z.string().nullish() });
+export const ZMetaBody = z.looseObject({ body: z.string().nullish() });
 
 /** Un objeto de Meta con `text` (el texto de un botón). */
-export const ZMetaBoton = z.looseObject({ text: z.string().nullish() });
+export const ZMetaButton = z.looseObject({ text: z.string().nullish() });
 
 /** La respuesta a un mensaje interactivo (botón o lista). */
 export const ZMetaInteractivo = z.looseObject({
@@ -309,13 +309,13 @@ export const ZMetaReaccion = z.looseObject({ emoji: z.string().nullish() });
 export const ZMetaUbicacion = z.looseObject({ name: z.string().nullish() });
 
 /** Un mensaje del webhook de Meta: lo que el plugin necesita leer; el resto se conserva tal cual. */
-export const ZMetaMensaje = z.looseObject({
+export const ZMetaMessage = z.looseObject({
   from: z.string().nullish(),
   id: z.string().nullish(),
   type: z.string().nullish(),
   timestamp: z.union([z.string(), z.number()]).nullish(),
-  text: ZMetaCuerpo.nullish(),
-  button: ZMetaBoton.nullish(),
+  text: ZMetaBody.nullish(),
+  button: ZMetaButton.nullish(),
   interactive: ZMetaInteractivo.nullish(),
   image: ZMetaMedio.nullish(),
   video: ZMetaMedio.nullish(),
@@ -325,10 +325,10 @@ export const ZMetaMensaje = z.looseObject({
 });
 
 /** Un mensaje del webhook de Meta, ya validado. */
-export type MetaMensaje = z.infer<typeof ZMetaMensaje>;
+export type MetaMessage = z.infer<typeof ZMetaMessage>;
 
 /** Un contacto del webhook de Meta (`wa_id` y el nombre de su perfil). */
-export const ZMetaContacto = z.looseObject({
+export const ZMetaContact = z.looseObject({
   wa_id: z.string().nullish(),
   profile: z.looseObject({ name: z.string().nullish() }).nullish(),
 });
@@ -357,8 +357,8 @@ export const ZMetaMetadata = z.looseObject({
 /** El `value` de un cambio del webhook: metadatos del número, contactos, mensajes y estados. */
 export const ZMetaValue = z.looseObject({
   metadata: ZMetaMetadata.nullish(),
-  contacts: z.array(ZMetaContacto).nullish(),
-  messages: z.array(ZMetaMensaje).nullish(),
+  contacts: z.array(ZMetaContact).nullish(),
+  messages: z.array(ZMetaMessage).nullish(),
   statuses: z.array(ZMetaStatus).nullish(),
 });
 
@@ -391,33 +391,33 @@ export const ZMetaWebhook = z.looseObject({
  * leer el historial en turnos, saber si la ventana de 24 h sigue abierta, guardar un evento crudo, procesar
  * un webhook entero y listar las últimas conversaciones.
  */
-export type VerbosWhatsapp = {
+export type WhatsappVerbs = {
   vincularApp(input: WaAppInput): Promise<WaApp>;
-  vincularNumero(input: WaNumeroInput): Promise<WaNumero>;
-  numeros(): Promise<WaNumero[]>;
+  vincularNumero(input: WaNumberInput): Promise<WaNumber>;
+  numeros(): Promise<WaNumber[]>;
   /** TODOS los números (también los desactivados): la tabla de asignación completa. */
-  numerosTodos(): Promise<WaNumero[]>;
+  numerosTodos(): Promise<WaNumber[]>;
   /** La fila de un número (la asignación), esté activa o no. */
-  numero(iphone: string): Promise<WaNumero | null>;
+  numero(iphone: string): Promise<WaNumber | null>;
   /** La app con ese slug (la fila, esté activa o no; `null` si no existe). */
   app(slug: string): Promise<WaApp | null>;
   /** Asigna (o quita) la app de un número EN CALIENTE: no toca el resto de sus datos. */
-  asignarNumero(input: WaAsignacionInput): Promise<WaNumero>;
+  asignarNumero(input: WaAssignmentInput): Promise<WaNumber>;
   appDeNumero(iphone: string): Promise<WaApp | null>;
-  registrarEntrante(input: WaEntranteInput): Promise<WaEntrante>;
-  abrirConversacion(icontacto: string, iphone: string, entrante?: boolean, fh?: string): Promise<WaConversacion>;
-  guardarSaliente(input: WaSalienteInput): Promise<WaMensaje>;
+  registrarEntrante(input: WaIncomingInput): Promise<WaIncoming>;
+  abrirConversacion(icontacto: string, iphone: string, incoming?: boolean, fh?: string): Promise<WaConversation>;
+  guardarSaliente(input: WaOutgoingInput): Promise<WaMessage>;
   /**
    * LA TRANSCRIPCIÓN DE UNA NOTA DE VOZ: se guarda como el TEXTO del mensaje (lo que se oyó).
    *
    * POR QUÉ: el historial que ve el modelo solo lee los mensajes con texto. Sin la transcripción guardada, la
    * nota de voz no cuenta: el bot contestaría al mensaje anterior.
    */
-  anotarTranscripcion(id: string, texto: string): Promise<WaMensaje | null>;
-  actualizarEstado(input: WaEstadoInput): Promise<WaMensaje | null>;
-  historial(iconversacion: string, max?: number): Promise<WaTurno[]>;
+  anotarTranscripcion(id: string, text: string): Promise<WaMessage | null>;
+  actualizarEstado(input: WaStateInput): Promise<WaMessage | null>;
+  historial(iconversacion: string, max?: number): Promise<WaTurn[]>;
   ventanaAbierta(iconversacion: string, fh?: string): Promise<boolean>;
-  registrarEvento(campo: string, payload: unknown, iphone?: string | null): Promise<WaEvento>;
+  registrarEvento(field: string, payload: unknown, iphone?: string | null): Promise<WaEvent>;
   procesarWebhook(payload: unknown): Promise<WaWebhook>;
-  conversaciones(iphone?: string, limite?: number): Promise<WaConversacion[]>;
+  conversaciones(iphone?: string, limite?: number): Promise<WaConversation[]>;
 };

@@ -24,7 +24,7 @@ rama): si algún día sube de SHA, se cambia en todas las URL a la vez.
 | Sección | Qué contiene |
 |---|---|
 | `010-General/` | Qué es la base y cómo se documenta en ella: la guía de uso y las reglas de las hojas. |
-| `999-Adjuntos/` | Lo que no es guía de uso: diagramas e imágenes que las hojas embeben. |
+| `999-Attachments/` | Lo que no es guía de uso: diagramas e imágenes que las hojas embeben. |
 
 ## Documentos
 
@@ -40,7 +40,7 @@ rama): si algún día sube de SHA, se cambia en todas las URL a la vez.
 |---|---|
 | [[010-Que-es\|Qué es muestralo-api]] | Qué es la base, cómo se usa (las tareas de Deno) y qué reglas la mandan: no entra lógica de negocio ni secretos. |
 | [[020-Documentar-con-ISWC\|Documentar con ISWC]] | Cómo se documenta en Muéstralo: el visor del kit con el pin quemado, el frontmatter de las hojas, los wikilinks, los embeds y el índice en JSON. |
-| [[030-Documentos-y-adjuntos\|Documentos y adjuntos]] | La convención de carpetas (`NN-Nombre/`, `999-Adjuntos/`), cómo se nombra una hoja y los pasos para añadir una hoja nueva. |
+| [[030-Documentos-y-adjuntos\|Documentos y adjuntos]] | La convención de carpetas (`NN-Nombre/`, `999-Attachments/`), cómo se nombra una hoja y los pasos para añadir una hoja nueva. |
 
 Total: 4 hojas (este README incluido).
 

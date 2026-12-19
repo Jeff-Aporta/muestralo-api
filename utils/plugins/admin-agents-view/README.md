@@ -1,11 +1,11 @@
 ---
-title: "plugins/vista-admin-agentes — la vista protegida del agente administrador"
+title: "plugins/admin-agents-view — la vista protegida del agente administrador"
 description: "La vista protegida del agente administrador de una app y su endpoint de datos, con politica de roles global y por app, validacion Zod y rechazo de datos de otra app."
 tags: [muestralo-api, utils, plugins, der, admin]
-aliases: [vista-admin-agentes]
+aliases: [admin-agents-view, vista-admin-agentes]
 ---
 
-# vista-admin-agentes
+# admin-agents-view
 
 Componente transversal: la vista protegida del agente administrador de UNA app (`GET /views/admin-agentes?app=<app>`,
 plantilla de iswc-ui-kit fijada por SHA) y su EP de datos (`GET <basePath>/admin.json?app=<app>`).

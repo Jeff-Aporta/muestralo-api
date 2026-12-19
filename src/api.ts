@@ -11,7 +11,7 @@
  * 5. Se siembran las tablas y la semilla de la app (ver `src/der.ts`).
  *
  * Los errores del server se acumulan SOLOS en la tabla de errores de DER (`ops_errores`): el `onError` del router es
- * el del plugin de errores, y las tareas que fallan también dejan su fila (ver `src/errores.ts`).
+ * el del plugin de errores, y las tareas que fallan también dejan su fila (ver `src/errors.ts`).
  * La tabla es un buzón: no invoca a nadie.
  *
  * Lo que la app aporta es SOLO su extensión. Si no hay extensión, el API es la base pelada: sirve, responde
@@ -20,25 +20,25 @@
  * Los TIPOS están en `src/schemas.ts`; aquí solo la lógica.
  */
 
-import { contextoAdminAgentes } from "../utils/plugins/admin-agents-view/server.ts";
+import { contextAdminAgents } from "../utils/plugins/admin-agents-view/server.ts";
 import { createRouter } from "@Jeff-Aporta/DER/src/02-controllers/server/router.ts";
 import type { ExtraRoute } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import { purgarDisco } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disco.ts";
 import { onErrorRegistrando as onErrorDelPlugin } from "@Jeff-Aporta/DER/src/03-plugins/05-operacion-y-pagos/ops-errores/server.ts";
-import { entornoActual, leerSecretos, prepararRoot, rutaSecretos, rutaSqlite, rutasRoot } from "./config.ts";
-import { abrirBase, catalogoDe, controllersDe, sembrar } from "./der.ts";
-import { falloDeSistema, registrarFallo } from "./errors.ts";
-import type { ContextoApp } from "./extension.ts";
-import { normalizarExtension } from "./extension.ts";
+import { currentEnvironment, readSecrets, prepareRoot, secretsPath, sqlitePath, rootPaths } from "./config.ts";
+import { openDatabase, catalogOf, controllersOf, seed } from "./der.ts";
+import { failureOfSystem, registrarFailure } from "./errors.ts";
+import type { ContextApp } from "./extension.ts";
+import { normalizeExtension } from "./extension.ts";
 import type { PluginsMontados } from "./plugins.ts";
-import { armarPlugins, rutaAdminDe, sembrarRootInicial } from "./plugins.ts";
-import { crearPluginPublicControllers } from "./public-controllers.ts";
+import { assemblePlugins, routeAdminOf, seedInitialRoot } from "./plugins.ts";
+import { createPluginPublicControllers } from "./public-controllers.ts";
 import { Monitor, Supervisor } from "./service.ts";
-import type { Api, CatalogoDer, OpcionesApi, OpcionesRutas, RutasRoot, Tarea } from "./schemas.ts";
-import { ZPluginConTareas, ZPluginConVerify, ZTareas } from "./schemas.ts";
+import type { Api, CatalogDer, OptionsApi, RouteOptions, RootPaths, Task } from "./schemas.ts";
+import { ZPluginConTasks, ZPluginConVerify, ZTasks } from "./schemas.ts";
 
-export type { Api, OpcionesApi, OpcionesRutas } from "./schemas.ts";
+export type { Api, OptionsApi, RouteOptions } from "./schemas.ts";
 
 /** La versión de la base (la que se publica en `/api/info`). */
 export const VERSION_BASE = "0.1.0";
@@ -48,26 +48,26 @@ export const VERSION_BASE = "0.1.0";
  *
  * No lanza por falta de secretos: arranca en modo degradado y lo dice (ver `src/config.ts`).
  */
-export async function construirApi(o: OpcionesApi): Promise<Api> {
-  const env = o.env ?? entornoActual();
-  const extension = normalizarExtension(o.extension);
+export async function buildApi(o: OptionsApi): Promise<Api> {
+  const env = o.env ?? currentEnvironment();
+  const extension = normalizeExtension(o.extension);
   const monitor = o.monitor ?? new Monitor();
 
-  const rutas: RutasRoot = rutasRoot(o.config.root, o.base);
-  prepararRoot(rutas);
-  const secretos = await leerSecretos(rutaSecretos(rutas));
+  const routes: RootPaths = rootPaths(o.config.root, o.base);
+  prepareRoot(routes);
+  const secrets = await readSecrets(secretsPath(routes));
 
-  const db = o.db ?? abrirBase(rutaSqlite(rutas, "app"));
+  const db = o.db ?? openDatabase(sqlitePath(routes, "app"));
 
   /** Quién es la sesión, según el token. */
-  const usuarioDe = async (req: Request): Promise<string> => {
-    const cabecera = req.headers.get("authorization") ?? "";
-    if (!cabecera.toLowerCase().startsWith("bearer ")) return "";
+  const userOf = async (req: Request): Promise<string> => {
+    const header = req.headers.get("authorization") ?? "";
+    if (!header.toLowerCase().startsWith("bearer ")) return "";
     try {
       // El verificador es del plugin de identidad: se valida en la frontera (es una función o no hay verificador).
-      const leido = ZPluginConVerify.safeParse(plugins.auth);
-      if (!leido.success) return "";
-      const info = await leido.data.verify.call(plugins.auth, cabecera.slice(7).trim());
+      const read = ZPluginConVerify.safeParse(plugins.auth);
+      if (!read.success) return "";
+      const info = await read.data.verify.call(plugins.auth, header.slice(7).trim());
       return info?.id ? String(info.id) : "";
     } catch {
       return "";
@@ -78,38 +78,38 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
    * El contexto de la app: quién es la sesión y en qué ámbito actúa. Sin extensión, un solo ámbito (el de la
    * app) y el usuario de la sesión.
    */
-  const contexto = async (req: Request, sesion: SessionInfo | null | undefined): Promise<ContextoApp> => {
-    if (extension.contexto) return extension.contexto(req, sesion);
-    const iusuario = sesion?.id ? String(sesion.id) : await usuarioDe(req);
+  const context = async (req: Request, session: SessionInfo | null | undefined): Promise<ContextApp> => {
+    if (extension.contexto) return extension.contexto(req, session);
+    const iusuario = session?.id ? String(session.id) : await userOf(req);
     return { iusuario, iambito: o.config.prefijo, rol: "" };
   };
 
   // El init: TODOS los plugins (los genéricos, los transversales y el de la propia app).
-  const plugins: PluginsMontados = armarPlugins({
+  const plugins: PluginsMontados = assemblePlugins({
     db,
     env,
-    secretos,
+    secretos: secrets,
     config: o.config,
-    rutas,
-    contexto,
+    rutas: routes,
+    contexto: context,
     transversales: extension.transversales,
     pluginsApp: extension.plugins ?? [],
   });
 
   /** Los plugins del plugin de errores traen sus propias tareas (la purga de lo atendido). */
-  const tareasErrores = ((): Tarea[] => {
+  const tasksErrors = ((): Task[] => {
     // Frontera: lo que el plugin expone se valida con Zod (la función y las tareas que devuelve).
-    const leido = ZPluginConTareas.safeParse(plugins.errores);
-    if (!leido.success) return [];
+    const read = ZPluginConTasks.safeParse(plugins.errores);
+    if (!read.success) return [];
     try {
-      const tareas = ZTareas.safeParse(leido.data.tareas.call(plugins.errores));
-      return tareas.success ? tareas.data : [];
+      const tasks = ZTasks.safeParse(read.data.tareas.call(plugins.errores));
+      return tasks.success ? tasks.data : [];
     } catch {
       return [];
     }
   })();
 
-  const tareasBase: Tarea[] = [
+  const tasksBase: Task[] = [
     {
       nombre: "salud:latido",
       cron: "*/1 * * * *",
@@ -118,45 +118,45 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
     {
       nombre: "archivos:purgar-vencidos",
       cron: "17 4 * * *",
-      handler: async () => await purgarDisco(`${rutas.db}/archivos`, { ttlSeg: 30 * 86400 }),
+      handler: async () => await purgarDisco(`${routes.db}/archivos`, { ttlSeg: 30 * 86400 }),
     },
-    ...tareasErrores,
+    ...tasksErrors,
   ];
 
-  const tareasApp: Tarea[] = (extension.tareas ?? []).map((t) => ({
+  const tasksApp: Task[] = (extension.tareas ?? []).map((t) => ({
     nombre: t.nombre,
     cron: t.cron,
     handler: async () => await t.handler(),
   }));
 
   const supervisor = new Supervisor({
-    tareas: [...tareasBase, ...tareasApp],
+    tareas: [...tasksBase, ...tasksApp],
     /**
      * Una tarea que falla NO tumba el API (eso lo aísla el supervisor), pero el fallo tampoco se pierde en silencio:
      * queda en la tabla de errores (la bandeja). Y la bandeja no invoca a nadie.
      */
-    alTerminar(tarea, ok, error) {
+    alTerminar(task, ok, error) {
       if (ok || !error) return;
-      void registrarFallo(plugins, falloDeSistema("tarea", error, o.config.prefijo, { ruta: tarea.nombre }));
+      void registrarFailure(plugins, failureOfSystem("tarea", error, o.config.prefijo, { ruta: task.nombre }));
     },
     /**
      * El RELOJ del supervisor falló (no es una tarea: es que las tareas ya no corren). También queda en la tabla.
      */
     alFallar(error) {
-      const mensaje = error instanceof Error ? error.message : String(error);
-      void registrarFallo(
+      const message = error instanceof Error ? error.message : String(error);
+      void registrarFailure(
         plugins,
-        falloDeSistema("supervisor", mensaje, o.config.prefijo, { ruta: "supervisor:revisar" }),
+        failureOfSystem("supervisor", message, o.config.prefijo, { ruta: "supervisor:revisar" }),
       );
     },
   });
 
   // Los controllers del servidor de las entidades de la app (listar, consultar, crear, modificar, relacionar).
-  const controllers = controllersDe(extension.entidades ?? [], db);
+  const controllers = controllersOf(extension.entidades ?? [], db);
 
   /** El catálogo del sistema: qué sistemas hay, qué tablas traen, cómo se relacionan y qué acciones exponen. */
-  const catalogo = (): CatalogoDer =>
-    catalogoDe({
+  const catalogo = (): CatalogDer =>
+    catalogOf({
       plugins,
       entidades: extension.entidades ?? [],
       pluginsApp: (extension.plugins ?? []).map((p) => p.name),
@@ -172,7 +172,7 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
 
   // EL ENDPOINT ÚNICO DE LOS CONTROLLERS DE CLIENTE (`GET /api/public-controllers`): lo monta la base siempre, para
   // que un front pueda consumir los controllers de DER desde el API (sin traerse su copia). Ver `src/public-controllers.ts`.
-  const publico = crearPluginPublicControllers(db);
+  const publico = createPluginPublicControllers(db);
 
   const router = createRouter(controllers, {
     basePath: "/api",
@@ -180,7 +180,7 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
     exposeErrors: false,
     plugins: [...Object.values(plugins), publico],
     routes: [
-      ...rutasGenericas({
+      ...genericRoutes({
         config: o.config,
         monitor,
         supervisor,
@@ -190,14 +190,14 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
         catalogo,
       }),
       // El EP de datos de la vista admin-agentes (`GET /api/admin.json?app=`), con la misma política que la vista.
-      ...rutaAdminDe(plugins.vistas),
+      ...routeAdminOf(plugins.vistas),
       ...(extension.rutas ?? []),
     ],
     docView: { title: `${o.config.nombre} · API`, theme: "light" },
     // capacidad `contexto`: la app del ámbito sale de `?app=` (la usa la política declarativa de admin-agentes)
-    capacidades: { contexto: contextoAdminAgentes() },
+    capacidades: { contexto: contextAdminAgents() },
     async context(req: Request) {
-      return { state: { iusuario: await usuarioDe(req) } };
+      return { state: { iusuario: await userOf(req) } };
     },
     /**
      * EL `onError` DEL PLUGIN: cada fallo ≥ 500 deja su fila en la tabla de errores (la `ops_errores` de DER), con su
@@ -218,7 +218,7 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
 
   const api: Api = {
     config: o.config,
-    rutas,
+    rutas: routes,
     db,
     router,
     plugins,
@@ -226,18 +226,18 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
     monitor,
     supervisor,
     async seed() {
-      await sembrar({
+      await seed({
         router,
         db,
         plugins,
         extension,
         app: { nombre: o.config.nombre, prefijo: o.config.prefijo, adminUsuario: o.config.adminUsuario },
       });
-      await sembrarRootInicial({ env, secretos }, plugins.auth);
+      await seedInitialRoot({ env, secretos: secrets }, plugins.auth);
       monitor.marcarListo();
     },
     tareas() {
-      return [...tareasBase, ...tareasApp];
+      return [...tasksBase, ...tasksApp];
     },
     salud() {
       return monitor.estado({
@@ -271,8 +271,8 @@ export async function construirApi(o: OpcionesApi): Promise<Api> {
  *
  * Las rutas de negocio de la app las registra la app (ver `src/extension.ts`).
  */
-export function rutasGenericas(o: OpcionesRutas): ExtraRoute[] {
-  const salud = () =>
+export function genericRoutes(o: RouteOptions): ExtraRoute[] {
+  const health = () =>
     o.monitor.estado({
       app: { nombre: o.config.nombre, prefijo: o.config.prefijo },
       version: o.version,
@@ -296,15 +296,15 @@ export function rutasGenericas(o: OpcionesRutas): ExtraRoute[] {
       method: "GET",
       path: "salud",
       security: "public",
-      handler: () => salud(),
+      handler: () => health(),
     },
     {
       method: "GET",
       path: "salud/listo",
       security: "public",
       handler: () => {
-        const estado = salud();
-        return estado.listo ? estado : new Response(JSON.stringify(estado), {
+        const state = health();
+        return state.listo ? state : new Response(JSON.stringify(state), {
           status: 503,
           headers: { "content-type": "application/json; charset=utf-8" },
         });

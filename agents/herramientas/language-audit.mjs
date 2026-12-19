@@ -23,8 +23,8 @@
  *   - `node_modules`, `dist`, `vendor`, los iconos descargados y las capturas.
  */
 
-import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
-import { join, relative, extname, basename } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WORDS as PALABRAS } from "./language-dictionary.mjs";
 
@@ -81,7 +81,7 @@ const WORDS_ES = new Set([
  * @param {string} comentario
  * @returns {boolean}
  */
-export function comentarioEnIngles(comentario) {
+export function commentInEnglish(comentario) {
   if (!comentario.trim()) return false;
   if (/[áéíóúñ¡¿]/i.test(comentario)) return false;
   const words = comentario.toLowerCase().match(/[a-záéíóúñ]+/g) ?? [];
@@ -96,7 +96,7 @@ export function comentarioEnIngles(comentario) {
  * @param {string} name
  * @returns {string[]}
  */
-export function wordsDe(name) {
+export function wordsOf(name) {
   return name
     .replace(/\.[a-z0-9]+$/i, "")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -113,10 +113,10 @@ export function wordsDe(name) {
  * @param {string} name
  * @returns {string[]} Las palabras en español que tiene.
  */
-export function wordsEnEspanol(name) {
-  return wordsDe(name).filter((p) => {
-    const clave = p.toLowerCase();
-    return Object.hasOwn(PALABRAS, clave) && PALABRAS[clave] !== clave;
+export function wordsInSpanish(name) {
+  return wordsOf(name).filter((p) => {
+    const key = p.toLowerCase();
+    return Object.hasOwn(PALABRAS, key) && PALABRAS[key] !== key;
   });
 }
 
@@ -126,13 +126,33 @@ export function wordsEnEspanol(name) {
  * @param {string} raiz
  * @returns {{ nombres: string[], exports: string[], comentarios: string[], claves: string[] }}
  */
-export function auditar(raiz) {
+/**
+ * Las excepciones declaradas para el repo: lo que NO se renombra porque su nombre es un contrato
+ * con otro repo (o un alias del periodo de gracia que se retira en la Ola 6).
+ *
+ * @param {string} raiz
+ * @returns {{ nombres?: { ruta: string, motivo: string }[], claves?: { ruta: string, motivo: string }[], tareas?: { ruta: string, motivo: string }[], exports?: { ruta: string, motivo: string }[] }}
+ */
+export function excepciones(raiz) {
+  try {
+    const crudo = readFileSync(join(raiz, "agents", "herramientas", "language-exceptions.json"), "utf8");
+    const datos = JSON.parse(crudo);
+    return datos && typeof datos === "object" ? datos : {};
+  } catch {
+    return {};
+  }
+}
+
+export function audit(root) {
   /** @type {{ nombres: string[], exports: string[], comentarios: string[], claves: string[] }} */
-  const output = { nombres: [], exports: [], comentarios: [], claves: [] };
+  const output = { names: [], exports: [], comentarios: [], keys: [] };
   const visitados = new Set();
+  /** Las excepciones: lo que NO se renombra porque su nombre es un contrato con otro repo. */
+  const exc = excepciones(root);
+  const esExcepcion = (lista, rel) => (exc[lista === "nombres" ? "names" : lista === "claves" ? "keys" : lista === "tareas" ? "tasks" : "exports"] ?? []).some((e) => rel === e.path || rel.startsWith(`${e.path}/`));
 
   /** @param {string} dir */
-  const recorrer = (dir) => {
+  const walk = (dir) => {
     if (visitados.has(dir)) return;
     visitados.add(dir);
     let inputs = [];
@@ -140,17 +160,21 @@ export function auditar(raiz) {
     for (const e of inputs) {
       if (e.name.startsWith(".") && e.name !== ".github") continue;
       const route = join(dir, e.name);
-      const rel = relative(raiz, route).split("\\").join("/");
+      const rel = relative(root, route).split("\\").join("/");
       if (e.isDirectory()) {
         if (SALTAR.has(e.name)) continue;
-        if (!CARPETAS_CONVENCION.test(rel + "/") && wordsEnEspanol(e.name).length) output.nombres.push(`${rel}/  (carpeta)`);
-        recorrer(route);
+        if (!CARPETAS_CONVENCION.test(rel + "/") && wordsInSpanish(e.name).length && !esExcepcion("nombres", rel)) {
+          output.names.push(`${rel}/  (carpeta)`);
+        }
+        walk(route);
         continue;
       }
       if (SALTAR.has(e.name)) continue;
       const ext = extname(e.name);
       // (a) nombre del fichero (solo los de código: los `.md` se quedan en español)
-      if (NAME_AUDITABLE.has(ext) && wordsEnEspanol(e.name).length) output.nombres.push(`${rel}  (fichero)`);
+      if (NAME_AUDITABLE.has(ext) && wordsInSpanish(e.name).length && !esExcepcion("nombres", rel)) {
+        output.names.push(`${rel}  (fichero)`);
+      }
       if (!CODE.has(ext) && ext !== ".json") continue;
       let txt = "";
       try { txt = readFileSync(route, "utf8"); } catch { continue; }
@@ -159,8 +183,8 @@ export function auditar(raiz) {
         const re = /\bexport\s+(?:default\s+)?(?:async\s+)?(?:function|const|let|var|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/g;
         let m;
         while ((m = re.exec(txt))) {
-          const es = wordsEnEspanol(m[1]);
-          if (es.length) output.exports.push(`${rel}: ${m[1]}  (${es.join(", ")})`);
+          const es = wordsInSpanish(m[1]);
+          if (es.length && !esExcepcion("exports", rel)) output.exports.push(`${rel}: ${m[1]}  (${es.join(", ")})`);
         }
       }
       // (c) comentarios en inglés
@@ -171,49 +195,50 @@ export function auditar(raiz) {
         if (idx < 0) continue;
         const comentario = line.slice(idx + 2);
         if (!comentario.trim()) continue;
-        if (!comentarioEnIngles(comentario)) continue;
+        if (!commentInEnglish(comentario)) continue;
         output.comentarios.push(`${rel}:${i + 1}: ${comentario.trim().slice(0, 90)}`);
       }
       // (d) claves JSON y tareas
       if (ext === ".json") {
         let data;
         try { data = JSON.parse(txt); } catch { continue; }
-        const recorrerClaves = (obj, prefijo) => {
+        const walkKeys = (obj, prefix) => {
           if (!obj || typeof obj !== "object") return;
           for (const [k, v] of Object.entries(obj)) {
-            const es = wordsEnEspanol(k);
-            if (es.length && (prefijo === "tasks" || prefijo === "imports" || prefijo === "")) {
-              output.claves.push(`${rel}: ${prefijo ? `${prefijo}.` : ""}${k}  (${es.join(", ")})`);
+            const es = wordsInSpanish(k);
+            const esTareaVieja = prefix === "tasks" && (exc.tasks ?? []).some((t) => t.path === rel);
+            if (es.length && !esExcepcion("claves", rel) && !esTareaVieja && (prefix === "tasks" || prefix === "imports" || prefix === "")) {
+              output.keys.push(`${rel}: ${prefix ? `${prefix}.` : ""}${k}  (${es.join(", ")})`);
             }
-            if (v && typeof v === "object") recorrerClaves(v, prefijo ? `${prefijo}.${k}` : k);
+            if (v && typeof v === "object") walkKeys(v, prefix ? `${prefix}.${k}` : k);
           }
         };
-        recorrerClaves(data, "");
+        walkKeys(data, "");
       }
     }
   };
-  recorrer(raiz);
+  walk(root);
   return output;
 }
 
 if (!ES_MODULO) {
   const args = process.argv.slice(2);
   const iRaiz = args.indexOf("--raiz");
-  const raiz = iRaiz >= 0 ? args[iRaiz + 1] : join(fileURLToPath(import.meta.url), "..", "..", "..");
-  const r = auditar(raiz);
-  const total = r.nombres.length + r.exports.length + r.comentarios.length + r.claves.length;
+  const root = iRaiz >= 0 ? args[iRaiz + 1] : join(fileURLToPath(import.meta.url), "..", "..", "..");
+  const r = audit(root);
+  const total = r.names.length + r.exports.length + r.comentarios.length + r.keys.length;
   if (args.includes("--json")) {
     console.log(JSON.stringify(r, null, 2));
   } else {
-    console.log(`IDIOMA · ${raiz}`);
-    console.log(`  nombres en español:   ${r.nombres.length}`);
-    for (const x of r.nombres) console.log(`    - ${x}`);
+    console.log(`IDIOMA · ${root}`);
+    console.log(`  nombres en español:   ${r.names.length}`);
+    for (const x of r.names) console.log(`    - ${x}`);
     console.log(`  exports en español:    ${r.exports.length}`);
     for (const x of r.exports) console.log(`    - ${x}`);
     console.log(`  comentarios en inglés: ${r.comentarios.length}`);
     for (const x of r.comentarios) console.log(`    - ${x}`);
-    console.log(`  claves/tareas ES:       ${r.claves.length}`);
-    for (const x of r.claves) console.log(`    - ${x}`);
+    console.log(`  claves/tareas ES:       ${r.keys.length}`);
+    for (const x of r.keys) console.log(`    - ${x}`);
     console.log(`  TOTAL: ${total}`);
   }
   process.exit(total === 0 ? 0 : 1);

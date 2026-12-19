@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 
 /**
@@ -16,13 +16,13 @@ const g = (args) => execFileSync("git", args, { cwd: raiz, encoding: "utf8", max
 
 /** @type {Map<string, string>} ruta vieja -> ruta nueva */
 const movidos = new Map();
-for (const linea of g(["diff", "--cached", "--name-status", "-M"]).split("\n")) {
-  if (!linea.trim()) continue;
-  const [estado, ...resto] = linea.split("\t");
-  if (estado.startsWith("R")) movidos.set(resto[0], resto[1]);
+for (const line of g(["diff", "--cached", "--name-status", "-M"]).split("\n")) {
+  if (!line.trim()) continue;
+  const [status, ...resto] = line.split("\t");
+  if (status.startsWith("R")) movidos.set(resto[0], resto[1]);
 }
 /** @type {Map<string, string>} ruta nueva -> ruta vieja */
-const nuevos = new Map([...movidos].map(([viejo, nuevo]) => [nuevo, viejo]));
+const newPaths = new Map([...movidos].map(([oldPath, newPath]) => [newPath, oldPath]));
 
 const SALTAR = new Set(["node_modules", ".git", "dist", "vendor", "build", "coverage", ".deno", ".tmp", ".cache", "capturas", "iconify", "assets"]);
 const CODE = new Set([".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".html", ".md", ".json", ".scss"]);
@@ -30,20 +30,20 @@ const CODE = new Set([".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".html", ".m
 /** @returns {string[]} */
 function ficheros(dir) {
   const out = [];
-  let entradas = [];
-  try { entradas = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
-  for (const e of entradas) {
+  let entries = [];
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const e of entries) {
     if (SALTAR.has(e.name)) continue;
-    const ruta = resolve(dir, e.name);
-    if (e.isDirectory()) out.push(...ficheros(ruta));
-    else if (CODE.has(ruta.slice(ruta.lastIndexOf(".")))) out.push(ruta);
+    const route = resolve(dir, e.name);
+    if (e.isDirectory()) out.push(...ficheros(route));
+    else if (CODE.has(route.slice(route.lastIndexOf(".")))) out.push(route);
   }
   return out;
 }
 
 /** Ruta relativa desde `desde` hasta `hasta`, con `./` al principio y separadores POSIX. */
-function relativa(desde, hasta) {
-  let r = relative(desde, hasta).split(sep).join("/");
+function relativa(desde, upTo) {
+  let r = relative(desde, upTo).split(sep).join("/");
   if (!r.startsWith(".")) r = "./" + r;
   return r;
 }
@@ -55,7 +55,7 @@ function relativa(desde, hasta) {
  * @param {string} relViejo
  * @returns {string|null}
  */
-function buscarMovido(relViejo) {
+function findMoved(relViejo) {
   if (movidos.has(relViejo)) return movidos.get(relViejo);
   const m = /\.(js|mjs|ts|tsx|mts|json|scss|md)$/.exec(relViejo);
   if (!m) return null;
@@ -64,11 +64,11 @@ function buscarMovido(relViejo) {
   for (const ext of [".ts", ".tsx", ".mts", ".js", ".mjs"]) {
     const cand = base + ext;
     if (!movidos.has(cand)) continue;
-    const nuevo = movidos.get(cand);
+    const newPath = movidos.get(cand);
     // el import conserva SU extension (un `.ts` se importa como `.js`)
-    const m2 = /\.[^./]+$/.exec(nuevo);
-    const extNuevo = m2 ? m2[0] : "";
-    return nuevo.slice(0, nuevo.length - extNuevo.length) + "." + extViejo;
+    const m2 = /\.[^./]+$/.exec(newPath);
+    const newExt = m2 ? m2[0] : "";
+    return newPath.slice(0, newPath.length - newExt.length) + "." + extViejo;
   }
   return null;
 }
@@ -76,25 +76,25 @@ function buscarMovido(relViejo) {
 const patron = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)(["'])([^"']+)\2/g;
 let tocados = 0;
 let imports = 0;
-for (const ruta of ficheros(raiz)) {
-  const rel = relative(raiz, ruta).split(sep).join("/");
-  const txt = readFileSync(ruta, "utf8");
-  const dirNuevo = dirname(ruta);
-  const rutaVieja = nuevos.get(rel) ?? rel;
-  const dirViejo = resolve(raiz, dirname(rutaVieja));
-  const nuevo = txt.replace(patron, (todo, pre, comilla, esp) => {
-    if (!esp.startsWith(".")) return todo;
+for (const route of ficheros(raiz)) {
+  const rel = relative(raiz, route).split(sep).join("/");
+  const txt = readFileSync(route, "utf8");
+  const newDir = dirname(route);
+  const oldRoute = newPaths.get(rel) ?? rel;
+  const dirViejo = resolve(raiz, dirname(oldRoute));
+  const newPath = txt.replace(patron, (all, pre, comilla, esp) => {
+    if (!esp.startsWith(".")) return all;
     const destinoViejo = resolve(dirViejo, esp);
     const relViejo = relative(raiz, destinoViejo).split(sep).join("/");
-    const movido = buscarMovido(relViejo);
-    const destinoNuevo = movido ?? relViejo;
-    const espNuevo = relativa(dirNuevo, resolve(raiz, destinoNuevo));
-    if (espNuevo === esp) return todo;
+    const movido = findMoved(relViejo);
+    const newTarget = movido ?? relViejo;
+    const newSpec = relativa(newDir, resolve(raiz, newTarget));
+    if (newSpec === esp) return all;
     imports++;
-    return pre + comilla + espNuevo + comilla;
+    return pre + comilla + newSpec + comilla;
   });
-  if (nuevo !== txt) {
-    writeFileSync(ruta, nuevo);
+  if (newPath !== txt) {
+    writeFileSync(route, newPath);
     tocados++;
   }
 }

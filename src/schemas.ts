@@ -45,7 +45,7 @@ import type { Monitor, Supervisor } from "./service.ts";
 // ===================================================================================== app (el archivo de app)
 
 /** El archivo de app: lo mínimo que la base necesita para montar el API de una app. */
-export type ArchivoApp = {
+export type AppFile = {
   /** Cómo se llama la app. */
   nombre: string;
   /** Identificador corto y único en la familia (`[a-z0-9-]`). */
@@ -61,16 +61,16 @@ export type ArchivoApp = {
   /** URL pública del API (la usa el acortador de URLs). */
   basePublica: string;
   /** El catálogo de roles de la app (plugin `id-roles`): los GLOBALES (p. ej. `root`) y los POR APP (p. ej. `admn_main`). */
-  roles: CatalogoRolesApp;
+  roles: AppRolesCatalog;
   /** Las apps cuyo administrador se puede ver en la vista `admin-agentes` (id → nombre visible); opcional. */
   appsAdmin?: Record<string, string>;
 };
 
 /** El catálogo de roles de una app (vive en la config de muestralo, nunca en DER). */
-export type CatalogoRolesApp = { globales: string[]; app: string[] };
+export type AppRolesCatalog = { globales: string[]; app: string[] };
 
 /** Lo que se lee del archivo, antes de aplicar los valores por defecto. */
-export type ArchivoAppCrudo = {
+export type RawAppFile = {
   nombre?: unknown;
   prefijo?: unknown;
   root?: unknown;
@@ -85,26 +85,26 @@ export type ArchivoAppCrudo = {
 // ===================================================================================== entorno y secretos
 
 /** El entorno del proceso (los valores que no están, valen `undefined`). */
-export type Entorno = Record<string, string | undefined>;
+export type Environment = Record<string, string | undefined>;
 
 /** Los secretos de una app, tal como están en `root/secrets.json`. */
-export type Secretos = Record<string, string | undefined>;
+export type Secrets = Record<string, string | undefined>;
 
 // ===================================================================================== root (la convención de la app)
 
 /** Las subcarpetas de `root/`, en el orden en que se crean. */
-export const SUBCARPETAS_ROOT = ["db", "md", "rag", "scripts", "runbooks", "agentes"] as const;
+export const ROOT_SUBFOLDERS = ["db", "md", "rag", "scripts", "runbooks", "agentes"] as const;
 
 /** Una subcarpeta de `root/`. */
-export type SubcarpetaRoot = (typeof SUBCARPETAS_ROOT)[number];
+export type RootSubfolder = (typeof ROOT_SUBFOLDERS)[number];
 
 /** Las rutas de `root/` de una app. */
-export type RutasRoot = { root: string } & Record<SubcarpetaRoot, string>;
+export type RootPaths = { root: string } & Record<RootSubfolder, string>;
 
 /** Una app cargada: su configuración y su extensión. */
-export type AppCargada = {
+export type AppLoaded = {
   /** La configuración (el archivo de app, ya validado). */
-  config: ArchivoApp;
+  config: AppFile;
   /** La extensión de la app (la vacía si no la hay). */
   extension: ExtensionApp;
   /** La carpeta del repo de la API de la app (la base del `root/` relativo). */
@@ -116,7 +116,7 @@ export type AppCargada = {
 // ===================================================================================== extension (el punto de extensión)
 
 /** Quién es la sesión y en qué ámbito (tenant) actúa. El `iambito` es lo que aísla los datos de la app. */
-export type ContextoApp = {
+export type ContextApp = {
   /** Id del usuario de la sesión (vacío si no hay sesión). */
   iusuario: string;
   /** Ámbito activo: el isolation key de la app (vacío = un solo ámbito). */
@@ -126,7 +126,7 @@ export type ContextoApp = {
 };
 
 /** Una regla de negocio, con nombre: la base la publica (no la ejecuta: la ejecuta la app). */
-export type ReglaApp = {
+export type RuleApp = {
   /** Nombre único de la regla (`[a-z0-9._-]`). */
   nombre: string;
   /** Qué hace la regla, en una frase. */
@@ -136,7 +136,7 @@ export type ReglaApp = {
 };
 
 /** Una ruta de negocio de la app (la que no es el CRUD de una entidad). */
-export type RutaApp = {
+export type AppRoot = {
   /** Verbo HTTP. */
   method: HttpMethod;
   /** Ruta relativa a `/api` (sin barra inicial). */
@@ -144,42 +144,42 @@ export type RutaApp = {
   /** Puerta: `"public"` (sin sesión), `"protected"` (con sesión) o `true` (sesión + permisos). */
   security?: SecurityInput;
   /** El manejador: recibe la entrada de la ruta y el contexto de la petición. */
-  handler: ManejadorRutaApp;
+  handler: HandlerRouteApp;
 };
 
 /** Una tarea programada de la app: la corre el worker de la base. */
-export type TareaApp = {
+export type TaskApp = {
   /** Nombre de la tarea (único). */
   nombre: string;
   /** Cron de 5 campos en UTC (igual que el de DER). */
   cron: string;
   /** Lo que hace. Si lanza, el worker lo anota y sigue: una tarea rota no tumba el API. */
-  handler: ManejadorTareaApp;
+  handler: HandlerTaskApp;
 };
 
 /** El manejador de una tarea de la app. */
-export type ManejadorTareaApp = () => unknown | Promise<unknown>;
+export type HandlerTaskApp = () => unknown | Promise<unknown>;
 
 /** El manejador de una ruta de negocio de la app. */
-export type ManejadorRutaApp = (input: ExtraRouteInput, ctx: ServerCtx) => unknown;
+export type HandlerRouteApp = (input: ExtraRouteInput, ctx: ServerCtx) => unknown;
 
 /** Quién es la sesión y en qué ámbito actúa (lo da la extensión de la app). */
-export type ContextoDeApp = (
+export type ContextOfApp = (
   req: Request,
-  sesion: SessionInfo | null | undefined,
-) => Promise<ContextoApp> | ContextoApp;
+  session: SessionInfo | null | undefined,
+) => Promise<ContextApp> | ContextApp;
 
 /** La siembra de la app (idempotente). */
-export type SeedDeApp = (ctx: ContextoSeed) => void | Promise<void>;
+export type SeedOfApp = (ctx: ContextSeed) => void | Promise<void>;
 
 /** Lo que la app entrega a la base: su punto de extensión. */
 export type ExtensionApp = {
   /** Las entidades de la app: se publican por el CRUD de DER. */
   entidades?: Entity[];
   /** Las reglas de negocio con nombre. */
-  reglas?: ReglaApp[];
+  reglas?: RuleApp[];
   /** Las rutas de negocio. */
-  rutas?: RutaApp[];
+  rutas?: AppRoot[];
   /** Plugins de DER que la app además necesita. */
   plugins?: ServerPlugin[];
   /**
@@ -190,15 +190,15 @@ export type ExtensionApp = {
    */
   transversales?: string[];
   /** Quién es la sesión y en qué ámbito actúa. Sin esto, la app es de un solo ámbito. */
-  contexto?: ContextoDeApp;
+  contexto?: ContextOfApp;
   /** La siembra de la app (idempotente): se corre después de sembrar la base. */
-  seed?: SeedDeApp;
+  seed?: SeedOfApp;
   /** Las tareas programadas de la app. */
-  tareas?: TareaApp[];
+  tareas?: TaskApp[];
 };
 
 /** Lo que la base le da a la siembra de la app. */
-export type ContextoSeed = {
+export type ContextSeed = {
   /** La base de datos de la app (la de `root/db/app.sqlite`). */
   db: unknown;
   /** Los plugins genéricos ya armados (por si la app necesita alguno). */
@@ -234,41 +234,41 @@ export type PluginsBase = {
 };
 
 /** Lo que aporta el componente `admin-agentes` además de su plugin de vistas: la ruta del EP de datos. */
-export type AdminAgentesMontado = { vistas: ServerPlugin; ruta: ExtraRoute };
+export type AdminAgentsMounted = { vistas: ServerPlugin; ruta: ExtraRoute };
 
 /**
  * TODOS los plugins montados: los genéricos de la base, los transversales (`utils/`) y los de la app.
  *
  * Cada plugin lleva su definición (tipos + JSON) y sus controllers: eso es lo que el index expone.
  */
-export type PluginsMontados = PluginsBase & { [nombre: string]: ServerPlugin };
+export type PluginsMontados = PluginsBase & { [name: string]: ServerPlugin };
 
 /**
  * El plugin de errores: el que TIENE la tabla (`ops_errores`) y el que REGISTRA los fallos.
  *
  * La tabla no es de la base: es de DER (el plugin `errores`). La base la consulta y la llena; no la reimplementa.
  */
-export type PluginErrores = ServerPlugin & {
+export type PluginErrors = ServerPlugin & {
   /** Registra un fallo a mano en la tabla (con `tipo: "sistema"`, su `huella` y su contador de `repeticiones`). */
-  registrarFallo?: (fallo: FalloRegistrable) => Promise<unknown>;
+  registrarFallo?: (failure: FalloRegistrable) => Promise<unknown>;
 };
 
 /** Lo que necesita la base para armar los plugins (el init). */
-export type OpcionesPlugins = {
+export type OptionsPlugins = {
   /** La base de datos de la app. */
   db: Database;
   /** El entorno del proceso. */
-  env: Entorno;
+  env: Environment;
   /** Los secretos de `root/secrets.json`. */
-  secretos: Secretos;
+  secretos: Secrets;
   /** La configuración de la app. */
-  config: ArchivoApp;
+  config: AppFile;
   /** Las rutas de `root/`. */
-  rutas: RutasRoot;
+  rutas: RootPaths;
   /** Quién es la sesión y en qué ámbito actúa (lo da la extensión de la app; si no, un solo ámbito). */
   contexto: (
     req: Request,
-    sesion: SessionInfo | null | undefined,
+    session: SessionInfo | null | undefined,
   ) => Promise<{ iusuario: string; iambito: string; rol: string }>;
   /**
    * Los plugins TRANSVERSALES que se montan (por su clave: los de `utils/`).
@@ -286,7 +286,7 @@ export type OpcionesPlugins = {
  * Es lo que el index expone (`src/index.ts`): otra app que quiera interactuar con esta toma el index, pide las
  * definiciones y hace sus acciones por los controllers de DER (nunca por la base de datos).
  */
-export type Definiciones = {
+export type Definitions = {
   /** Los plugins montados (por su clave). */
   plugins: Record<string, ServerPlugin>;
   /** Los controllers del server (por plugin y por entidad): los verbos de DER. */
@@ -294,13 +294,13 @@ export type Definiciones = {
   /** La definición de cada plugin (sus tipos y su JSON de esquema). */
   defs: Record<string, ServerPluginDef>;
   /** El catálogo del sistema (sistemas, tablas, relaciones y acciones). */
-  catalogo: CatalogoDer;
+  catalogo: CatalogDer;
 };
 
 // ===================================================================================== der (el catálogo del sistema)
 
 /** Zod de un CAMPO (columna) de una tabla, tal como lo declara su esquema. */
-export const ZCampoDer = z.strictObject({
+export const ZFieldDer = z.strictObject({
   /** El nombre de la columna. */
   nombre: z.string(),
   /** El tipo (`string`, `int`, `bool`, `datetime`…). */
@@ -321,13 +321,13 @@ export const ZCampoDer = z.strictObject({
   valores: z.array(z.union([z.string(), z.number()])).readonly().optional(),
 });
 /** Un CAMPO (columna) de una tabla. */
-export type CampoDer = z.infer<typeof ZCampoDer>;
+export type FieldDer = z.infer<typeof ZFieldDer>;
 
 /** Zod del método HTTP de una acción. */
-export const ZMetodoHttp = z.enum(["GET", "POST", "PUT", "DELETE", "PATCH"]);
+export const ZMethodHttp = z.enum(["GET", "POST", "PUT", "DELETE", "PATCH"]);
 
 /** Zod de una RELACIÓN entre dos tablas (la declara la entidad que la tiene). */
-export const ZRelacionDer = z.strictObject({
+export const ZRelationDer = z.strictObject({
   /** El sistema (plugin) que declara la relación. */
   sistema: z.string(),
   /** La entidad que la declara. */
@@ -342,14 +342,14 @@ export const ZRelacionDer = z.strictObject({
   por: z.record(z.string(), z.string()),
 });
 /** Una RELACIÓN entre dos tablas. */
-export type RelacionDer = z.infer<typeof ZRelacionDer>;
+export type RelationDer = z.infer<typeof ZRelationDer>;
 
 /** Zod de una ACCIÓN: un verbo que el sistema expone sobre una tabla. */
-export const ZAccionDer = z.strictObject({
+export const ZActionDer = z.strictObject({
   /** El verbo (`listar`, `consultar`, `crear`, `modificar`, `eliminar`, `relacionar` o el id de un path). */
   verbo: z.string(),
   /** El método HTTP. */
-  metodo: ZMetodoHttp,
+  metodo: ZMethodHttp,
   /** La ruta (relativa a `/api`). */
   ruta: z.string(),
   /** El sistema (plugin) que la expone. */
@@ -360,10 +360,10 @@ export const ZAccionDer = z.strictObject({
   publica: z.boolean(),
 });
 /** Una ACCIÓN. */
-export type AccionDer = z.infer<typeof ZAccionDer>;
+export type ActionDer = z.infer<typeof ZActionDer>;
 
 /** Zod de una TABLA (una entidad) con sus campos, sus relaciones y sus acciones. */
-export const ZTablaDer = z.strictObject({
+export const ZTableDer = z.strictObject({
   /** El sistema (plugin) al que pertenece. */
   sistema: z.string(),
   /** La clave de la entidad dentro de su sistema. */
@@ -381,17 +381,17 @@ export const ZTablaDer = z.strictObject({
   /** Si admite escrituras por el CRUD. */
   administrable: z.boolean(),
   /** Sus campos. */
-  campos: z.array(ZCampoDer),
+  campos: z.array(ZFieldDer),
   /** Sus relaciones. */
-  relaciones: z.array(ZRelacionDer),
+  relaciones: z.array(ZRelationDer),
   /** Sus acciones. */
-  acciones: z.array(ZAccionDer),
+  acciones: z.array(ZActionDer),
 });
 /** Una TABLA (una entidad). */
-export type TablaDer = z.infer<typeof ZTablaDer>;
+export type TableDer = z.infer<typeof ZTableDer>;
 
 /** Zod de un SISTEMA: un plugin montado (un bloque de tablas, relaciones y acciones). */
-export const ZSistemaDer = z.strictObject({
+export const ZSystemDer = z.strictObject({
   /** La clave del sistema (la del plugin). */
   clave: z.string(),
   /** Cómo se llama. */
@@ -402,24 +402,24 @@ export const ZSistemaDer = z.strictObject({
   tablas: z.array(z.string()),
 });
 /** Un SISTEMA. */
-export type SistemaDer = z.infer<typeof ZSistemaDer>;
+export type SystemDer = z.infer<typeof ZSystemDer>;
 
 /** Zod del CATÁLOGO del sistema: qué hay, cómo se relaciona y qué se puede hacer. */
-export const ZCatalogoDer = z.strictObject({
+export const ZCatalogDer = z.strictObject({
   /** Los sistemas montados. */
-  sistemas: z.array(ZSistemaDer),
+  sistemas: z.array(ZSystemDer),
   /** Las tablas. */
-  tablas: z.array(ZTablaDer),
+  tablas: z.array(ZTableDer),
   /** Las relaciones entre las tablas. */
-  relaciones: z.array(ZRelacionDer),
+  relaciones: z.array(ZRelationDer),
   /** Las acciones que el sistema expone. */
-  acciones: z.array(ZAccionDer),
+  acciones: z.array(ZActionDer),
 });
 /** EL CATÁLOGO del sistema. */
-export type CatalogoDer = z.infer<typeof ZCatalogoDer>;
+export type CatalogDer = z.infer<typeof ZCatalogDer>;
 
 /** Un sistema declarado por la base (la parte estática del catálogo). */
-export type SistemaDeclarado = {
+export type SystemDeclared = {
   /** La clave del sistema. */
   clave: string;
   /** Cómo se llama. */
@@ -434,7 +434,7 @@ export type SistemaDeclarado = {
  * Es la parte estática del catálogo: qué bloques de tablas trae la base. Las tablas, los campos, las relaciones y
  * las acciones de cada sistema los declara su plugin (en DER, por CDN) y `src/der.ts` los reúne en el catálogo.
  */
-export const SISTEMAS_BASE: readonly SistemaDeclarado[] = [
+export const SYSTEMS_BASE: readonly SystemDeclared[] = [
   { clave: "auth", nombre: "Identidad", que: "Login, sesiones, JWT y auditoría de intentos." },
   { clave: "permisos", nombre: "Permisos", que: "Roles, catálogo de acciones y matriz de permisos." },
   {
@@ -452,9 +452,9 @@ export const SISTEMAS_BASE: readonly SistemaDeclarado[] = [
 // ===================================================================================== rutas (las genéricas de la base)
 
 /** Lo que necesitan las rutas genéricas. */
-export type OpcionesRutas = {
+export type RouteOptions = {
   /** La configuración de la app. */
-  config: ArchivoApp;
+  config: AppFile;
   /** El monitor de salud. */
   monitor: Monitor;
   /** El supervisor de tareas (para el estado). */
@@ -464,15 +464,15 @@ export type OpcionesRutas = {
   /** Los plugins genéricos montados. */
   plugins: string[];
   /** Las reglas que registró la app. */
-  reglas: ReglaApp[];
+  reglas: RuleApp[];
   /** El catálogo del sistema (sistemas, tablas, relaciones y acciones). */
-  catalogo: () => CatalogoDer;
+  catalogo: () => CatalogDer;
 };
 
 // ===================================================================================== servicio (salud, tareas y watchdog)
 
 /** El estado de una tarea programada. */
-export type EstadoTarea = {
+export type StateTask = {
   /** Nombre de la tarea. */
   nombre: string;
   /** Cron de 5 campos en UTC. */
@@ -490,7 +490,7 @@ export type EstadoTarea = {
 };
 
 /** El estado de salud del servicio. */
-export type EstadoSalud = {
+export type StateHealth = {
   /** `true` si el proceso está vivo (siempre, si esta respuesta llegó). */
   ok: boolean;
   /** `true` si el servicio está listo para recibir trabajo. */
@@ -506,11 +506,11 @@ export type EstadoSalud = {
   /** Avisos de arranque (por ejemplo, que falta un secreto). No son errores: son avisos. */
   avisos: string[];
   /** El estado de las tareas programadas. */
-  tareas: EstadoTarea[];
+  tareas: StateTask[];
 };
 
 /** Una tarea programada. */
-export type Tarea = {
+export type Task = {
   /** Nombre único de la tarea. */
   nombre: string;
   /** Cron de 5 campos en UTC (el mismo formato que el de DER). */
@@ -520,15 +520,15 @@ export type Tarea = {
 };
 
 /** Las opciones del supervisor. */
-export type OpcionesSupervisor = {
+export type OptionsSupervisor = {
   /** Las tareas a correr. */
-  tareas: Tarea[];
+  tareas: Task[];
   /** Cada cuánto se mira el reloj (ms). Por defecto 30 000 (la mitad de un minuto). */
   intervaloMs?: number;
   /** El reloj (para las pruebas). Por defecto `Date.now`. */
   ahora?: () => number;
   /** Aviso de que una tarea terminó (se usa para el log). */
-  alTerminar?: (tarea: Tarea, ok: boolean, error: string | null) => void;
+  alTerminar?: (task: Task, ok: boolean, error: string | null) => void;
   /**
    * Aviso de que el RELOJ del supervisor falló (no es el fallo de una tarea: es que las tareas ya no corren).
    * Sin esto, ese fallo se perdía en silencio.
@@ -537,12 +537,12 @@ export type OpcionesSupervisor = {
 };
 
 /** Lo que se puede mandar a systemd. */
-export type AvisoSd = "READY" | "WATCHDOG" | "STATUS" | "STOPPING";
+export type SdNotice = "READY" | "WATCHDOG" | "STATUS" | "STOPPING";
 
 /** El que escribe los avisos a systemd: se queda con la conexión abierta. */
-export type Notificador = {
+export type Notifier = {
   /** Manda un aviso (`WATCHDOG=1`, `READY=1`, `STATUS=lo que sea`...). */
-  avisar(aviso: AvisoSd, valor?: string): void;
+  avisar(aviso: SdNotice, valor?: string): void;
   /** Cierra el socket. */
   cerrar(): void;
   /** Si el watchdog está activo de verdad. */
@@ -552,15 +552,15 @@ export type Notificador = {
 // ===================================================================================== api (lo que se arma)
 
 /** Las opciones para armar el API. */
-export type OpcionesApi = {
+export type OptionsApi = {
   /** La configuración de la app (el archivo de app). */
-  config: ArchivoApp;
+  config: AppFile;
   /** El punto de extensión de la app (opcional). */
   extension?: ExtensionApp;
   /** La base de datos (si no se pasa, se abre `root/db/app.sqlite`). */
   db?: Database;
   /** El entorno del proceso (si no se pasa, se lee del proceso). */
-  env?: Entorno;
+  env?: Environment;
   /** La carpeta desde la que se resuelve un `root/` relativo (la raíz del repo de la API de la app). */
   base?: string;
   /** El monitor de salud (si no se pasa, se crea uno). */
@@ -570,9 +570,9 @@ export type OpcionesApi = {
 /** El API armado: lo que el proceso sirve y lo que el worker corre. */
 export type Api = {
   /** La configuración de la app. */
-  config: ArchivoApp;
+  config: AppFile;
   /** Las rutas de `root/`. */
-  rutas: RutasRoot;
+  rutas: RootPaths;
   /** La base de datos de la app. */
   db: Database;
   /** El router (el que se sirve). */
@@ -588,11 +588,11 @@ export type Api = {
   /** Siembra las tablas y la semilla de la app. */
   seed(): Promise<void>;
   /** Las tareas que el worker corre (las de la base y las de la app). */
-  tareas(): Tarea[];
+  tareas(): Task[];
   /** El estado de salud. */
-  salud(): EstadoSalud;
+  salud(): StateHealth;
   /** El catálogo del sistema (sistemas, tablas, relaciones y acciones). */
-  catalogo(): CatalogoDer;
+  catalogo(): CatalogDer;
 };
 
 // ===================================================================================== fronteras (lo que se valida de fuera)
@@ -602,55 +602,55 @@ export type Api = {
  *
  * Es la frontera: lo que no es un objeto de texto → valor, no pasa. El tipo sale del esquema, no de un `as`.
  */
-export const ZObjetoCrudo = z.record(z.string(), z.unknown());
+export const ZRawObject = z.record(z.string(), z.unknown());
 
 /** Un timer de Node (el que se puede soltar del bucle de eventos con `unref`). */
 export type TimerSoltable = { unref(): void };
 
 /** Lo que devuelve el verificador de tokens del plugin de identidad (`plugins.auth.verify`). */
-export type VerificadorToken = (token: string) => Promise<{ id?: string } | null>;
+export type VerifierToken = (token: string) => Promise<{ id?: string } | null>;
 
 /** Zod del verificador de tokens (es una función: se comprueba que lo sea). */
-export const ZVerificadorToken = z.custom<VerificadorToken>((v) => typeof v === "function");
+export const ZVerifierToken = z.custom<VerifierToken>((v) => typeof v === "function");
 
 /** Zod del plugin de identidad con su verificador de tokens. */
-export const ZPluginConVerify = z.object({ verify: ZVerificadorToken });
+export const ZPluginConVerify = z.object({ verify: ZVerifierToken });
 
 /** Zod de una tarea programada tal como la expone un plugin ya armado (se valida en la frontera). */
-export const ZTarea = z.looseObject({
+export const ZTask = z.looseObject({
   nombre: z.string(),
   cron: z.string(),
   handler: z.custom<() => unknown | Promise<unknown>>((v) => typeof v === "function"),
 });
 
 /** Zod de la lista de tareas de un plugin (`plugins.errores.tareas()`). */
-export const ZTareas = z.array(ZTarea);
+export const ZTasks = z.array(ZTask);
 
 /** Zod de la función que devuelve las tareas de un plugin. */
-export const ZTareasDePlugin = z.custom<() => unknown>((v) => typeof v === "function");
+export const ZTasksOfPlugin = z.custom<() => unknown>((v) => typeof v === "function");
 
 /** Zod del plugin de errores con su función de tareas. */
-export const ZPluginConTareas = z.object({ tareas: ZTareasDePlugin });
+export const ZPluginConTasks = z.object({ tareas: ZTasksOfPlugin });
 
 /** Lo que registra un fallo a mano en la tabla (`plugins.errores.registrarFallo`). */
-export type RegistradorFallo = (fallo: FalloRegistrable) => Promise<unknown>;
+export type FailureRegistrar = (failure: FalloRegistrable) => Promise<unknown>;
 
 /** Zod del registrador de fallos (es una función: se comprueba que lo sea). */
-export const ZRegistradorFallo = z.custom<RegistradorFallo>((v) => typeof v === "function");
+export const ZFailureRegistrar = z.custom<FailureRegistrar>((v) => typeof v === "function");
 
 /** Zod del plugin de errores con su registrador de fallos. */
-export const ZPluginConRegistrador = z.object({ registrarFallo: ZRegistradorFallo });
+export const ZPluginWithRegistrar = z.object({ registrarFallo: ZFailureRegistrar });
 
 /** Lo que enriquece una sesión con sus roles (`plugins.roles.conRoles`). */
-export type EnriquecedorSesion = (sesion: SessionInfo) => Promise<SessionInfo>;
+export type SessionEnricher = (session: SessionInfo) => Promise<SessionInfo>;
 
 /** Zod del enriquecedor de sesiones (es una función: se comprueba que lo sea). */
-export const ZEnriquecedorSesion = z.custom<EnriquecedorSesion>((v) => typeof v === "function");
+export const ZSessionEnricher = z.custom<SessionEnricher>((v) => typeof v === "function");
 
 /**
  * Zod de una entidad de DER, por su FORMA (no por `instanceof`: la app puede pinear otro DER y ser otra clase).
  */
-export const ZEntidad = z.custom<Entity>((v) =>
+export const ZEntity = z.custom<Entity>((v) =>
   typeof v === "object" && v !== null && "toPojo" in v && typeof v.toPojo === "function"
 );
 
@@ -660,27 +660,27 @@ export const ZServerPlugin = z.custom<ServerPlugin>((v) =>
 );
 
 /** Zod de una regla de negocio de la app. */
-export const ZReglaApp = z.looseObject({
+export const ZRuleApp = z.looseObject({
   nombre: z.string().min(1),
   descripcion: z.string(),
   ambito: z.string().optional(),
 });
 
 /** Zod de una ruta de negocio de la app. */
-export const ZRutaApp = z.looseObject({
-  method: ZMetodoHttp,
+export const ZRouteApp = z.looseObject({
+  method: ZMethodHttp,
   path: z.string().min(1),
   security: z.custom<SecurityInput | undefined>((v) =>
     v === undefined || typeof v === "string" || typeof v === "boolean" || (typeof v === "object" && v !== null)
   ).optional(),
-  handler: z.custom<ManejadorRutaApp>((v) => typeof v === "function"),
+  handler: z.custom<HandlerRouteApp>((v) => typeof v === "function"),
 });
 
 /** Zod de una tarea programada de la app. */
-export const ZTareaApp = z.looseObject({
+export const ZTaskApp = z.looseObject({
   nombre: z.string().min(1),
   cron: z.string().min(1),
-  handler: z.custom<ManejadorTareaApp>((v) => typeof v === "function"),
+  handler: z.custom<HandlerTaskApp>((v) => typeof v === "function"),
 });
 
 /**
@@ -689,32 +689,32 @@ export const ZTareaApp = z.looseObject({
  * Valida la forma de lo que la app registró; lo que no encaja, no se monta (el arranque lo dice).
  */
 export const ZExtensionApp = z.looseObject({
-  entidades: z.array(ZEntidad).optional(),
-  reglas: z.array(ZReglaApp).optional(),
-  rutas: z.array(ZRutaApp).optional(),
+  entidades: z.array(ZEntity).optional(),
+  reglas: z.array(ZRuleApp).optional(),
+  rutas: z.array(ZRouteApp).optional(),
   plugins: z.array(ZServerPlugin).optional(),
   transversales: z.array(z.string()).optional(),
-  contexto: z.custom<ContextoDeApp>((v) => typeof v === "function").optional(),
-  seed: z.custom<SeedDeApp>((v) => typeof v === "function").optional(),
-  tareas: z.array(ZTareaApp).optional(),
+  contexto: z.custom<ContextOfApp>((v) => typeof v === "function").optional(),
+  seed: z.custom<SeedOfApp>((v) => typeof v === "function").optional(),
+  tareas: z.array(ZTaskApp).optional(),
 });
 
 // ===================================================================================== herramientas (las de los agentes)
 
 /** Los controllers por sistema (plugin) y entidad: lo que devuelve `definiciones(...).controllers`. */
-export type ControllersPorSistema = Record<string, Record<string, ServerController<Pojo>>>;
+export type ControllersBySystem = Record<string, Record<string, ServerController<Pojo>>>;
 
 /** Zod de los verbos de las herramientas. */
-export const ZVerboHerramienta = z.enum(["get", "insert", "update"]);
+export const ZToolVerb = z.enum(["get", "insert", "update"]);
 
 /** Los verbos de las herramientas. */
-export type VerboHerramienta = z.infer<typeof ZVerboHerramienta>;
+export type ToolVerb = z.infer<typeof ZToolVerb>;
 
 /** Zod de los canales de la herramienta de los agentes (el que lee la política). */
-export const ZCanalHerramienta = z.enum(["wpp", "tg", "admin"]);
+export const ZToolChannel = z.enum(["wpp", "tg", "admin"]);
 
 /** Los canales que la herramienta de los agentes conoce. */
-export type CanalHerramienta = z.infer<typeof ZCanalHerramienta>;
+export type ToolChannel = z.infer<typeof ZToolChannel>;
 
 /**
  * Zod de la política de un canal (lo que se lee de `root/agentes/politica-<canal>.json`).
@@ -722,7 +722,7 @@ export type CanalHerramienta = z.infer<typeof ZCanalHerramienta>;
  * Cada lista tiene entradas `sistema.entidad` (o `sistema.*` para todas las del sistema). Lo que no figura, se
  * rechaza. `alcance` es la columna que debe valer lo mismo que el id de la sesión.
  */
-export const ZPoliticaHerramientas = z.object({
+export const ZToolsPolicy = z.object({
   get: z.array(z.string()).readonly().optional(),
   insert: z.array(z.string()).readonly().optional(),
   update: z.array(z.string()).readonly().optional(),
@@ -730,10 +730,10 @@ export const ZPoliticaHerramientas = z.object({
 });
 
 /** Qué se permite por canal (sin política, nada se restringe: uso administrativo, de confianza). */
-export type PoliticaHerramientas = z.infer<typeof ZPoliticaHerramientas>;
+export type ToolsPolicy = z.infer<typeof ZToolsPolicy>;
 
 /** La sesión de quien habla con el canal (su id es lo que el alcance exige). */
-export type SesionHerramientas = { id: string };
+export type ToolsSession = { id: string };
 
 /** Zod del pedido de lectura. */
 export const ZGet = z.strictObject({
@@ -749,7 +749,7 @@ export const ZGet = z.strictObject({
   limite: z.number().int().min(1).max(200).optional(),
 });
 /** El pedido de lectura. */
-export type PedidoGet = z.infer<typeof ZGet>;
+export type OrderGet = z.infer<typeof ZGet>;
 
 /** Zod del pedido de creación. */
 export const ZInsert = z.strictObject({
@@ -758,7 +758,7 @@ export const ZInsert = z.strictObject({
   datos: z.record(z.string(), z.unknown()),
 });
 /** El pedido de creación. */
-export type PedidoInsert = z.infer<typeof ZInsert>;
+export type OrderInsert = z.infer<typeof ZInsert>;
 
 /** Zod del pedido de modificación. */
 export const ZUpdate = z.strictObject({
@@ -768,10 +768,10 @@ export const ZUpdate = z.strictObject({
   cambios: z.record(z.string(), z.unknown()),
 });
 /** El pedido de modificación. */
-export type PedidoUpdate = z.infer<typeof ZUpdate>;
+export type OrderUpdate = z.infer<typeof ZUpdate>;
 
 /** Lo que devuelven las herramientas: o `ok` con el dato, o `ok: false` con el motivo. */
-export type Resultado<T> = ({ ok: true } & T) | { ok: false; motivo: string; detalle?: unknown };
+export type Result<T> = ({ ok: true } & T) | { ok: false; motivo: string; detalle?: unknown };
 
 /**
  * Las herramientas armadas.
@@ -779,14 +779,14 @@ export type Resultado<T> = ({ ok: true } & T) | { ok: false; motivo: string; det
  * El pedido llega SIN validar (es el JSON de un agente): cada verbo lo valida con su Zod y, si no encaja, devuelve
  * `{ ok: false, motivo }` (nunca lanza por un rechazo).
  */
-export type Herramientas = {
-  get(pedido: unknown): Promise<Resultado<{ filas: unknown[]; total: number }>>;
-  insert(pedido: unknown): Promise<Resultado<{ fila: unknown }>>;
-  update(pedido: unknown): Promise<Resultado<{ fila: unknown }>>;
+export type Tools = {
+  get(pedido: unknown): Promise<Result<{ filas: unknown[]; total: number }>>;
+  insert(pedido: unknown): Promise<Result<{ fila: unknown }>>;
+  update(pedido: unknown): Promise<Result<{ fila: unknown }>>;
 };
 
 /** Lo que las herramientas necesitan de la definición de un sistema: qué entidades admiten escritura. */
-export type DefParaHerramientas = {
+export type DefForTools = {
   entities?: Record<string, { administrable?: boolean } | undefined> | undefined;
 };
 
@@ -799,17 +799,17 @@ export type DefParaHerramientas = {
  * ---------------------------------------------------------------------------------------------- */
 
 /** Una accion del catalogo de permisos: la clave es lo que el codigo comprueba (`usuarios.rol`). */
-export type AccionSemilla = { clave: string; grupo: string; descripcion: string };
+export type SeedAction = { clave: string; grupo: string; descripcion: string };
 
 /** Un rol de la base, con la lista de acciones permitidas ("*" = todo el catalogo). */
-export type RolSemilla = { clave: string; nombre: string; descripcion: string; etiqueta: string; nivel: number; grupo?: string; permisos: "*" | string[] };
+export type SeedRole = { clave: string; nombre: string; descripcion: string; etiqueta: string; nivel: number; grupo?: string; permisos: "*" | string[] };
 
 /**
  * CATALOGO DE ACCIONES: la lista completa de lo que el sistema sabe hacer. Cada accion es una capacidad
  * verificable (`exigirPermiso(ctx, "usuarios.rol")`) y el front pinta los botones con `puede("usuarios.rol")`.
  * El grupo ordena la pantalla de permisos.
  */
-export const ACCIONES_SEMILLA: readonly AccionSemilla[] = [
+export const SEED_ACTIONS: readonly SeedAction[] = [
   // permisos: administrar el propio sistema de permisos
   { clave: "permisos.ver", grupo: "permisos", descripcion: "Ver el catalogo de acciones, los roles y sus matrices" },
   { clave: "permisos.editar", grupo: "permisos", descripcion: "Crear y editar roles, matrices y acciones del catalogo" },
@@ -878,15 +878,15 @@ export const ACCIONES_SEMILLA: readonly AccionSemilla[] = [
 ];
 
 /** Grupo al que pertenece cada accion. */
-const GRUPO: Record<string, string> = Object.fromEntries(ACCIONES_SEMILLA.map((a) => [a.clave, a.grupo]));
+const GROUP: Record<string, string> = Object.fromEntries(SEED_ACTIONS.map((a) => [a.clave, a.grupo]));
 
 /** Las acciones de un grupo (azucar para escribir la matriz sin repetir el prefijo a mano). */
-function grupo(nombre: string): string[] {
-  return ACCIONES_SEMILLA.filter((a) => GRUPO[a.clave] === nombre).map((a) => a.clave);
+function group(name: string): string[] {
+  return SEED_ACTIONS.filter((a) => GROUP[a.clave] === name).map((a) => a.clave);
 }
 
 /** TODAS las acciones del catalogo (lo que trae "*"). */
-const TODAS: readonly string[] = ACCIONES_SEMILLA.map((a) => a.clave);
+const ALL: readonly string[] = SEED_ACTIONS.map((a) => a.clave);
 
 /**
  * MATRIZ POR DEFECTO. Propietario (ROOT) lo puede todo; gerente (ADMN_MAIN) administra la empresa pero no
@@ -894,7 +894,7 @@ const TODAS: readonly string[] = ACCIONES_SEMILLA.map((a) => a.clave);
  * agente atiende la operacion; wrkr (trabajador) SOLO tiquetes (adopta, cambia estado, comenta y resuelve);
  * lector solo lee; cliente no tiene permisos (es el cliente final).
  */
-export const ROLES_SEMILLA: readonly RolSemilla[] = [
+export const SEED_ROLES: readonly SeedRole[] = [
   { clave: "root", nombre: "Root", etiqueta: "ROOT", nivel: 100, grupo: "sistema", descripcion: "El dueno de la empresa: todo, incluidos los permisos y los canales.", permisos: "*" },
   {
     clave: "gerente",
@@ -903,7 +903,7 @@ export const ROLES_SEMILLA: readonly RolSemilla[] = [
     etiqueta: "GERENTE",
     nivel: 90,
     descripcion: "Administra la empresa y su equipo; no edita las matrices de permisos.",
-    permisos: TODAS.filter((a) => a !== "permisos.editar"),
+    permisos: ALL.filter((a) => a !== "permisos.editar"),
   },
   {
     clave: "admin",
@@ -921,7 +921,7 @@ export const ROLES_SEMILLA: readonly RolSemilla[] = [
     etiqueta: "AGENTE",
     nivel: 50,
     descripcion: "Atiende la bandeja, el chat y los tiquetes de la empresa.",
-    permisos: [...grupo("inbox"), ...grupo("chat"), ...grupo("contactos"), ...grupo("prospectos"), "metricas.ver", "empresa.ver", "usuarios.ver", "notificaciones.prefs", "retencion.ver", ...grupo("tiquetes"), "csat.ver", "csat.enviar", "pagos.ver", "entrenamientos.ver", "adjuntos.subir", "notas.editar", "marcas.editar", "ia.usar", "resumenes.generar", "salud.ver"],
+    permisos: [...group("inbox"), ...group("chat"), ...group("contactos"), ...group("prospectos"), "metricas.ver", "empresa.ver", "usuarios.ver", "notificaciones.prefs", "retencion.ver", ...group("tiquetes"), "csat.ver", "csat.enviar", "pagos.ver", "entrenamientos.ver", "adjuntos.subir", "notas.editar", "marcas.editar", "ia.usar", "resumenes.generar", "salud.ver"],
   },
   { clave: "wrkr", nombre: "Trabajador", etiqueta: "WRKR", nivel: 30, descripcion: "Trabajador de tiquetes: SOLO tiquetes (adopta, cambia estado, comenta y resuelve); sin conversaciones, errores ni estadisticas.", permisos: ["tiquetes.ver", "tiquetes.adoptar", "tiquetes.estado", "tiquetes.comentar", "tiquetes.cerrar"] },
   { clave: "lector", nombre: "Lector", etiqueta: "LECTURA", nivel: 20, descripcion: "Solo lectura de la bandeja y la empresa.", permisos: ["inbox.ver", "chat.ver", "contactos.ver", "empresa.ver", "tiquetes.ver"] },

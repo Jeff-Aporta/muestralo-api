@@ -1,5 +1,5 @@
 /**
- * herramientas.test.ts — LAS HERRAMIENTAS DE LOS AGENTES (`get`, `insert`, `update`) sobre controllers de DER.
+ * tools.test.ts — LAS HERRAMIENTAS DE LOS AGENTES (`get`, `insert`, `update`) sobre controllers de DER.
  *
  * Con SQLite en memoria y un plugin de prueba (pedidos y citas). Se comprueba: que se lee, se crea y se modifica
  * por el controller; que el Zod de la entidad rechaza lo inválido; que la política del canal rechaza lo no permitido
@@ -9,13 +9,13 @@ import { assert, assertEquals } from "@std/assert";
 import { autoincrement, listar, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
-import { definiciones, herramientasDe, sistemaPlugin, validarCatalogo } from "../src/index.ts";
-import { ZFilaCita, ZFilaPedido } from "./schemas.ts";
+import { definitions, toolsOf, systemPlugin, validateCatalog } from "../src/index.ts";
+import { ZRowCitation, ZOrderRow } from "./schemas.ts";
 
 const db = sqliteDatabase(":memory:");
 
 /** Plugin de prueba: pedidos y citas editables, y un catálogo de solo lectura. */
-const tienda = createServer({
+const store = createServer({
   name: "tienda",
   entities: {
     pedido: {
@@ -64,32 +64,32 @@ const tienda = createServer({
     },
   },
 }, { db, env: {} });
-for (const c of Object.values(tienda.controllers ?? {})) await c.seedTable();
+for (const c of Object.values(store.controllers ?? {})) await c.seedTable();
 
-const defs = definiciones({ plugins: { tienda } });
+const defs = definitions({ plugins: { tienda: store } });
 
 Deno.test("sin política: se crea, se consulta y se modifica por el controller", async () => {
-  const h = herramientasDe(defs.controllers, defs.defs);
+  const h = toolsOf(defs.controllers, defs.defs);
   const creado = await h.insert({ sistema: "tienda", entidad: "pedido", datos: { cliente: "Ana", total: 1500 } });
   assert(creado.ok, "no se creó");
-  const fila = ZFilaPedido.parse(creado.fila);
-  assertEquals(fila.cliente, "Ana");
+  const row = ZOrderRow.parse(creado.fila);
+  assertEquals(row.cliente, "Ana");
 
-  const uno = await h.get({ sistema: "tienda", entidad: "pedido", pks: { ipedido: fila.ipedido } });
+  const uno = await h.get({ sistema: "tienda", entidad: "pedido", pks: { ipedido: row.ipedido } });
   assert(uno.ok);
   assertEquals(uno.total, 1);
 
-  const lista = await h.get({ sistema: "tienda", entidad: "pedido", where: { cliente: "Ana" } });
-  assert(lista.ok);
-  assertEquals(lista.total, 1);
+  const list = await h.get({ sistema: "tienda", entidad: "pedido", where: { cliente: "Ana" } });
+  assert(list.ok);
+  assertEquals(list.total, 1);
 
-  const cita = await h.insert({
+  const citation = await h.insert({
     sistema: "tienda",
     entidad: "cita",
     datos: { solicitud: "Revisión", horario: "10:00" },
   });
-  assert(cita.ok);
-  const ic = ZFilaCita.parse(cita.fila).icita;
+  assert(citation.ok);
+  const ic = ZRowCitation.parse(citation.fila).icita;
   const movida = await h.update({
     sistema: "tienda",
     entidad: "cita",
@@ -97,13 +97,13 @@ Deno.test("sin política: se crea, se consulta y se modifica por el controller",
     cambios: { horario: "15:30" },
   });
   assert(movida.ok);
-  const movidaFila = ZFilaCita.parse(movida.fila);
-  assertEquals(movidaFila.horario, "15:30");
-  assertEquals(movidaFila.solicitud, "Revisión", "la modificación parcial conserva lo demás");
+  const movidaRow = ZRowCitation.parse(movida.fila);
+  assertEquals(movidaRow.horario, "15:30");
+  assertEquals(movidaRow.solicitud, "Revisión", "la modificación parcial conserva lo demás");
 });
 
 Deno.test("el Zod de la entidad rechaza lo inválido y no escribe", async () => {
-  const h = herramientasDe(defs.controllers, defs.defs);
+  const h = toolsOf(defs.controllers, defs.defs);
   const mal = await h.insert({ sistema: "tienda", entidad: "pedido", datos: { total: 10 } });
   assertEquals(mal.ok, false);
   const inexistente = await h.update({
@@ -116,14 +116,14 @@ Deno.test("el Zod de la entidad rechaza lo inválido y no escribe", async () => 
 });
 
 Deno.test("la política del canal rechaza lo que no permite, y lo no administrable no se escribe", async () => {
-  const wpp = herramientasDe(defs.controllers, defs.defs, {
+  const wpp = toolsOf(defs.controllers, defs.defs, {
     get: ["tienda.pedido", "tienda.catalogo"],
     insert: ["tienda.pedido", "tienda.catalogo"],
     update: ["tienda.cita"],
   });
   assert((await wpp.get({ sistema: "tienda", entidad: "pedido" })).ok);
-  const sinPermiso = await wpp.get({ sistema: "tienda", entidad: "cita" });
-  assertEquals(sinPermiso.ok, false);
+  const sinPermission = await wpp.get({ sistema: "tienda", entidad: "cita" });
+  assertEquals(sinPermission.ok, false);
   const catalogo = await wpp.insert({ sistema: "tienda", entidad: "catalogo", datos: { nombre: "X" } });
   assertEquals(catalogo.ok, false, "una entidad que no es administrable no admite escrituras");
   const noExiste = await wpp.get({ sistema: "tienda", entidad: "nada" });
@@ -131,54 +131,54 @@ Deno.test("la política del canal rechaza lo que no permite, y lo no administrab
 });
 
 Deno.test("la base también es un plugin: sistemaPlugin declara el catálogo y su Zod lo valida", () => {
-  const rutas = Object.values(sistemaPlugin.irregularPaths ?? {}).map((p) => p.path).sort();
-  assertEquals(rutas, [
+  const routes = Object.values(systemPlugin.irregularPaths ?? {}).map((p) => p.path).sort();
+  assertEquals(routes, [
     "catalogo",
     "catalogo/acciones",
     "catalogo/relaciones",
     "catalogo/sistemas",
     "catalogo/tablas",
   ]);
-  const cat = validarCatalogo(defs.catalogo);
+  const cat = validateCatalog(defs.catalogo);
   assert(cat.tablas.some((t) => t.nombre === "tienda.pedido"));
 });
 
 Deno.test("el alcance: el canal de cara al cliente solo ve y toca las filas de SU sesión", async () => {
-  const admin = herramientasDe(defs.controllers, defs.defs);
+  const admin = toolsOf(defs.controllers, defs.defs);
   const ajeno = await admin.insert({ sistema: "tienda", entidad: "pedido", datos: { cliente: "otro", total: 1 } });
   assert(ajeno.ok);
-  const ipAjeno = ZFilaPedido.parse(ajeno.fila).ipedido;
+  const ipAjeno = ZOrderRow.parse(ajeno.fila).ipedido;
 
-  const politica = {
+  const policy = {
     get: ["tienda.pedido"],
     insert: ["tienda.pedido"],
     update: ["tienda.pedido"],
     alcance: { "tienda.pedido": "cliente" },
   };
-  const sinSesion = herramientasDe(defs.controllers, defs.defs, politica);
+  const sinSession = toolsOf(defs.controllers, defs.defs, policy);
   assertEquals(
-    (await sinSesion.get({ sistema: "tienda", entidad: "pedido" })).ok,
+    (await sinSession.get({ sistema: "tienda", entidad: "pedido" })).ok,
     false,
     "con alcance se exige sesión",
   );
 
-  const ana = herramientasDe(defs.controllers, defs.defs, politica, { id: "Ana" });
+  const ana = toolsOf(defs.controllers, defs.defs, policy, { id: "Ana" });
   // el listado solo trae lo de Ana, aunque el filtro pida otra cosa
-  const lista = await ana.get({ sistema: "tienda", entidad: "pedido", where: { cliente: "otro" } });
-  assert(lista.ok);
+  const list = await ana.get({ sistema: "tienda", entidad: "pedido", where: { cliente: "otro" } });
+  assert(list.ok);
   assert(
-    lista.filas.every((f) => ZFilaPedido.parse(f).cliente === "Ana"),
+    list.filas.every((f) => ZOrderRow.parse(f).cliente === "Ana"),
     "el filtro del cliente no pisa el alcance",
   );
   // el pedido de otro, por su código: no aparece
-  const delOtro = await ana.get({ sistema: "tienda", entidad: "pedido", pks: { ipedido: ipAjeno } });
-  assert(delOtro.ok);
-  assertEquals(delOtro.total, 0);
+  const delOther = await ana.get({ sistema: "tienda", entidad: "pedido", pks: { ipedido: ipAjeno } });
+  assert(delOther.ok);
+  assertEquals(delOther.total, 0);
   // al crear, el cliente queda fijado a la sesión (aunque mande otro)
   const mio = await ana.insert({ sistema: "tienda", entidad: "pedido", datos: { cliente: "otro", total: 5 } });
   assert(mio.ok);
-  const mioFila = ZFilaPedido.parse(mio.fila);
-  assertEquals(mioFila.cliente, "Ana");
+  const mioRow = ZOrderRow.parse(mio.fila);
+  assertEquals(mioRow.cliente, "Ana");
   // modificar uno ajeno se rechaza; cambiar la columna de alcance también
   const roba = await ana.update({
     sistema: "tienda",
@@ -187,7 +187,7 @@ Deno.test("el alcance: el canal de cara al cliente solo ve y toca las filas de S
     cambios: { total: 0 },
   });
   assertEquals(roba.ok, false);
-  const propio = mioFila.ipedido;
+  const propio = mioRow.ipedido;
   const cambia = await ana.update({
     sistema: "tienda",
     entidad: "pedido",

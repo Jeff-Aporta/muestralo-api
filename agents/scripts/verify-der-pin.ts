@@ -1,5 +1,5 @@
 #!/usr/bin/env -S deno run -A
-// verificar-pin-der.ts — EL PIN DE DER ES EL MISMO EN TODO EL REPO (gate de la raiz de cada app).
+// verify-der-pin.ts — EL PIN DE DER ES EL MISMO EN TODO EL REPO (gate de la raiz de cada app).
 //
 // POR QUE: la raiz de cada app es una UNIDAD AUTONOMA que el bot monta en solo lectura y
 // ejecuta con el runtime que DECLARA la raiz (si tiene deno.json, la corre con Deno: consume DER por CDN con SHA
@@ -10,7 +10,7 @@
 //   - hay mas de un SHA distinto en el mismo ambito, o
 //   - el pin no es un SHA de 40 hex (nunca @main, nunca una etiqueta), o
 //   - hay un deno.json sin pin de DER, o
-//   - un ambito declarado en `agents/scripts/mensajeria/PINES.json` no tiene el pin que dice, o el deno.json que
+//   - un ambito declarado en `agents/scripts/messaging/PINES.json` no tiene el pin que dice, o el deno.json que
 //     declara no existe.
 //
 // LOS AMBITOS: la base (el deno.json de la raiz del repo) y cada bot (que es un proceso y un despliegue con su
@@ -22,35 +22,35 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-const CLAVE = "@Jeff-Aporta/DER/";
+const KEY = "@Jeff-Aporta/DER/";
 const RAIZ_REPO = Deno.args[0] && !Deno.args[0].startsWith("--") ? Deno.args[0] : Deno.cwd();
-const JSON_SALIDA = Deno.args.includes("--json");
+const JSON_OUTPUT = Deno.args.includes("--json");
 const IGNORADOS = new Set([".git", "node_modules", "dist", ".deno", "coverage", ".tmp", "vendor"]);
 
 const barra = (p: string) => p.split(sep).join("/");
 
 /** Todos los deno.json del repo (el del repo y el de cada raiz). */
 function denoJsons(dir: string): string[] {
-  const salida: string[] = [];
+  const output: string[] = [];
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (IGNORADOS.has(e.name)) continue;
     const p = join(dir, e.name);
-    if (e.isDirectory()) salida.push(...denoJsons(p));
-    else if (e.name === "deno.json") salida.push(p);
+    if (e.isDirectory()) output.push(...denoJsons(p));
+    else if (e.name === "deno.json") output.push(p);
   }
-  return salida;
+  return output;
 }
 
 /** El SHA de DER que declara un deno.json (null si no declara). */
-function pinDe(ruta: string): { sha?: string; url?: string; error?: string } {
+function pinOf(route: string): { sha?: string; url?: string; error?: string } {
   let conf;
   try {
-    conf = JSON.parse(readFileSync(ruta, "utf8"));
+    conf = JSON.parse(readFileSync(route, "utf8"));
   } catch (e) {
     return { error: "deno.json ilegible: " + (e instanceof Error ? e.message : String(e)) };
   }
-  const valor = conf?.imports?.[CLAVE];
-  if (!valor) return { error: 'no declara "' + CLAVE + '"' };
+  const valor = conf?.imports?.[KEY];
+  if (!valor) return { error: 'no declara "' + KEY + '"' };
   const m = String(valor).match(/@([0-9a-f]{40})\//);
   if (!m) return { error: "el pin no es un SHA de 40 hex: " + valor };
   return { sha: m[1], url: String(valor) };
@@ -60,33 +60,33 @@ function pinDe(ruta: string): { sha?: string; url?: string; error?: string } {
 type Ambito = { nombre: string; fichero: string; sha: string };
 
 /** Los ambitos declarados en `PINES.json` (los bots). Los que no estan declarados son de la base. */
-function ambitosDeclarados(): { ambitos: Ambito[]; errores: string[] } {
-  const errores: string[] = [];
+function ambitosDeclared(): { ambitos: Ambito[]; errores: string[] } {
+  const errors: string[] = [];
   const ambitos: Ambito[] = [];
-  const ruta = join(RAIZ_REPO, "agents", "scripts", "mensajeria", "PINES.json");
-  if (!existsSync(ruta)) return { ambitos, errores };
+  const route = join(RAIZ_REPO, "agents", "scripts", "messaging", "PINES.json");
+  if (!existsSync(route)) return { ambitos, errores: errors };
   let conf: unknown;
   try {
-    conf = JSON.parse(readFileSync(ruta, "utf8"));
+    conf = JSON.parse(readFileSync(route, "utf8"));
   } catch (e) {
-    errores.push("PINES.json ilegible: " + (e instanceof Error ? e.message : String(e)));
-    return { ambitos, errores };
+    errors.push("PINES.json ilegible: " + (e instanceof Error ? e.message : String(e)));
+    return { ambitos, errores: errors };
   }
   const bloque = (conf as { ambitos?: Record<string, { deno_json?: string; der?: string }> })?.ambitos ?? {};
-  for (const [nombre, v] of Object.entries(bloque)) {
+  for (const [name, v] of Object.entries(bloque)) {
     const fichero = String(v?.deno_json ?? "").trim();
     const sha = String(v?.der ?? "").trim();
     if (!fichero || !sha) {
-      errores.push("PINES.json: el ambito " + nombre + " no declara deno_json y der");
+      errors.push("PINES.json: el ambito " + name + " no declara deno_json y der");
       continue;
     }
-    if (!/^[0-9a-f]{40}$/.test(sha)) errores.push("PINES.json: el ambito " + nombre + " no declara un SHA de 40 hex");
-    ambitos.push({ nombre, fichero: barra(fichero), sha });
+    if (!/^[0-9a-f]{40}$/.test(sha)) errors.push("PINES.json: el ambito " + name + " no declara un SHA de 40 hex");
+    ambitos.push({ nombre: name, fichero: barra(fichero), sha });
   }
-  return { ambitos, errores };
+  return { ambitos, errores: errors };
 }
 
-const { ambitos, errores: erroresAmbitos } = ambitosDeclarados();
+const { ambitos, errores: errorsAmbitos } = ambitosDeclared();
 const porFichero = new Map(ambitos.map((a) => [a.fichero, a]));
 
 const ficheros = existsSync(RAIZ_REPO) ? denoJsons(RAIZ_REPO) : [];
@@ -95,35 +95,35 @@ const shas = new Set<string>();
 const shasPorAmbito = new Map<string, Set<string>>();
 for (const f of ficheros.sort()) {
   const rel = barra(relative(RAIZ_REPO, f));
-  const r = pinDe(f);
+  const r = pinOf(f);
   if (r.error) hallazgos.push({ fichero: rel, error: r.error });
   else {
     shas.add(r.sha as string);
     const ambito = porFichero.get(rel);
-    const clave = ambito ? ambito.nombre : "base";
-    const conjunto = shasPorAmbito.get(clave) ?? new Set<string>();
-    conjunto.add(r.sha as string);
-    shasPorAmbito.set(clave, conjunto);
+    const key = ambito ? ambito.nombre : "base";
+    const collection = shasPorAmbito.get(key) ?? new Set<string>();
+    collection.add(r.sha as string);
+    shasPorAmbito.set(key, collection);
     hallazgos.push({ fichero: rel, sha: r.sha });
   }
 }
 
-const errores: string[] = [...erroresAmbitos];
-if (!ficheros.length) errores.push("no hay ningun deno.json en el repo");
-for (const h of hallazgos) if (h.error) errores.push(h.fichero + ": " + h.error);
+const errors: string[] = [...errorsAmbitos];
+if (!ficheros.length) errors.push("no hay ningun deno.json en el repo");
+for (const h of hallazgos) if (h.error) errors.push(h.fichero + ": " + h.error);
 // Un solo SHA por ambito.
-for (const [ambito, conjunto] of shasPorAmbito) {
-  if (conjunto.size > 1) errores.push("el ambito " + ambito + " declara " + conjunto.size + " SHA distintos de DER");
+for (const [ambito, collection] of shasPorAmbito) {
+  if (collection.size > 1) errors.push("el ambito " + ambito + " declara " + collection.size + " SHA distintos de DER");
 }
 // La base: un solo SHA, y el mismo en todos sus deno.json.
 const base = shasPorAmbito.get("base");
-if (base && base.size > 1) errores.push("la base declara " + base.size + " SHA distintos de DER");
+if (base && base.size > 1) errors.push("la base declara " + base.size + " SHA distintos de DER");
 // Cada ambito declarado: su deno.json existe y lleva el SHA declarado.
 for (const a of ambitos) {
   const h = hallazgos.find((x) => x.fichero === a.fichero);
-  if (!h) errores.push("PINES.json: el ambito " + a.nombre + " declara " + a.fichero + ", que no existe");
+  if (!h) errors.push("PINES.json: el ambito " + a.nombre + " declara " + a.fichero + ", que no existe");
   else if (h.sha !== a.sha) {
-    errores.push("PINES.json: el ambito " + a.nombre + " declara " + a.sha + " y " + a.fichero + " lleva " + h.sha);
+    errors.push("PINES.json: el ambito " + a.nombre + " declara " + a.sha + " y " + a.fichero + " lleva " + h.sha);
   }
 }
 
@@ -132,11 +132,11 @@ const res = {
   denoJsons: hallazgos.length,
   sha: base && base.size === 1 ? [...base][0] : null,
   ambitos: ambitos.map((a) => ({ nombre: a.nombre, fichero: a.fichero, sha: a.sha })),
-  errores,
-  ok: errores.length === 0,
+  errores: errors,
+  ok: errors.length === 0,
 };
 
-if (JSON_SALIDA) {
+if (JSON_OUTPUT) {
   console.log(JSON.stringify(res, null, 2));
 } else {
   console.log("PIN DE DER: base " + (res.sha ?? "NINGUNO") + " (" + res.denoJsons + " deno.json)");
@@ -145,7 +145,7 @@ if (JSON_SALIDA) {
   if (res.ok) console.log("VERDE: cada ambito declara UN SHA de DER y todos los deno.json llevan un SHA de 40 hex.");
   else {
     console.log("ROJO:");
-    for (const e of errores) console.log("  - " + e);
+    for (const e of errors) console.log("  - " + e);
   }
 }
 Deno.exit(res.ok ? 0 : 1);

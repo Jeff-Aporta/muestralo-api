@@ -32,14 +32,14 @@ import type { ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/sc
 export const DOMINIO_APP = "app";
 
 /** El texto del núcleo de DER: se baja del pin una vez y queda en memoria (lo usa el plugin para armar los módulos). */
-let nucleoEnMemoria: string | null = null;
+let coreEnMemoria: string | null = null;
 
 /**
  * La URL del núcleo de DER (`core.js`): la del pin que declara el `deno.json` de la base (el import map).
  *
  * No está escrita a mano a propósito: si el pin sube, esta URL sube con él (un solo sitio donde cambiarlo).
  */
-export function urlDelNucleo(): URL {
+export function urlDelCore(): URL {
   return new URL(import.meta.resolve("@Jeff-Aporta/DER/src/02-controllers/public-controllers/core.js"));
 }
 
@@ -49,17 +49,17 @@ export function urlDelNucleo(): URL {
  * Se lee del pin por HTTP (que es como lo consume la base: DER por CDN). Si algún día el import fuera local, se lee
  * del disco. El núcleo cachea su cabecera (`der`, `zod`, `plugins`), que es lo que el manifiesto publica.
  */
-export async function textoDelNucleo(): Promise<string> {
-  if (nucleoEnMemoria !== null) return nucleoEnMemoria;
-  const url = urlDelNucleo();
-  const respuesta = url.protocol === "file:" ? null : await fetch(url);
-  if (!respuesta) {
-    nucleoEnMemoria = await Deno.readTextFile(url);
-    return nucleoEnMemoria;
+export async function textDelCore(): Promise<string> {
+  if (coreEnMemoria !== null) return coreEnMemoria;
+  const url = urlDelCore();
+  const response = url.protocol === "file:" ? null : await fetch(url);
+  if (!response) {
+    coreEnMemoria = await Deno.readTextFile(url);
+    return coreEnMemoria;
   }
-  if (!respuesta.ok) throw new Error(`public-controllers: el núcleo de DER no se pudo bajar (${respuesta.status})`);
-  nucleoEnMemoria = await respuesta.text();
-  return nucleoEnMemoria;
+  if (!response.ok) throw new Error(`public-controllers: el núcleo de DER no se pudo bajar (${response.status})`);
+  coreEnMemoria = await response.text();
+  return coreEnMemoria;
 }
 
 /**
@@ -72,10 +72,10 @@ export async function textoDelNucleo(): Promise<string> {
  * del estado montado. DER lo resuelve **una vez por router** y lo sirve de memoria: la primera petición paga la
  * generación y las siguientes son un mapa ya hecho.
  */
-export function crearPluginPublicControllers(db: Database): ServerPlugin {
+export function createPluginPublicControllers(db: Database): ServerPlugin {
   return createServer(publicControllersServer, {
     db,
     cfg: { dominio: DOMINIO_APP },
-    services: { nucleo: textoDelNucleo },
+    services: { nucleo: textDelCore },
   });
 }

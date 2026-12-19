@@ -55,4 +55,4 @@ guard **determinista**: lo que no cumple las reglas del tema se niega al instant
 | La personalidad común | [`assistant.md`](assistant.md) |
 | El patrón del perfil de asistente de una app | [`assistant-app.md`](assistant-app.md) |
 | Los procedimientos (CÓMO) | [`../runbooks/`](../runbooks/) |
-| El bot (el intermediario) | [`../scripts/mensajeria/telegram/`](../scripts/mensajeria/telegram/) |
+| El bot (el intermediario) | [`../scripts/messaging/telegram/`](../scripts/messaging/telegram/) |

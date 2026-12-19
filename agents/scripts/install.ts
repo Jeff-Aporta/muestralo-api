@@ -1,6 +1,6 @@
 #!/usr/bin/env -S deno run -A
 /**
- * instalar.ts — INSTALAR (o SIMULAR la instalación de) la unidad systemd de una app.
+ * install.ts — INSTALAR (o SIMULAR la instalación de) la unidad systemd de una app.
  * =========================================================================
  *
  * Qué hace: genera la unidad de plantilla `muestralo-api@.service` (una instancia
@@ -13,10 +13,10 @@
  *
  * Uso (por CDN, sin clonar nada):
  *
- *   deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/instalar.ts \
+ *   deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/install.ts \
  *     --simular --app <prefijo> [--puerto <n>] [--base <ruta>] [--app-dir <ruta>] [--usuario <u>]
  *
- *   deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/instalar.ts \
+ *   deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/install.ts \
  *     --instalar --app <prefijo> [--puerto <n>] [--base <ruta>] [--app-dir <ruta>] [--usuario <u>]
  *
  * Opciones:
@@ -42,7 +42,7 @@
  */
 
 // Los TIPOS de este script (y de sus hermanos) están en `schemas.ts`: aquí solo la lógica.
-import type { Instalacion } from "./schemas.ts";
+import type { Install } from "./schemas.ts";
 
 /* =========================================================================
  * LA UNIDAD: QUEMADA EN ESTE SCRIPT
@@ -53,7 +53,7 @@ import type { Instalacion } from "./schemas.ts";
  * ERROR.
  * ========================================================================= */
 
-const UNIDAD_PLANTILLA = `[Unit]
+const UNIT_TEMPLATE = `[Unit]
 # Unidad de plantilla: una instancia por app (el %i es el prefijo de la app).
 Description=API de Muéstralo (%i) — backend base muestralo-api
 Documentation=file:{{BASE}}/README.md
@@ -111,7 +111,7 @@ WantedBy=multi-user.target
 `;
 
 /** Dónde se instala la unidad de plantilla. */
-const RUTA_UNIDAD = "/etc/systemd/system/muestralo-api@.service";
+const ROUTE_UNIT = "/etc/systemd/system/muestralo-api@.service";
 
 /** La base por defecto (donde vive esta base, en el VPS). */
 const BASE_POR_DEFECTO = "/opt/muestralo/muestralo-api";
@@ -120,34 +120,34 @@ const BASE_POR_DEFECTO = "/opt/muestralo/muestralo-api";
 const PUERTO_POR_DEFECTO = "8431";
 
 /** El usuario del servicio por defecto. */
-const USUARIO_POR_DEFECTO = "muestralo";
+const USER_POR_DEFECTO = "muestralo";
 
 /* =========================================================================
  * LAS REGLAS
  * ========================================================================= */
 
 /** El prefijo de una app: `[a-z0-9-]`, en minúsculas. */
-const REGLAS_PREFIJO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const RULES_PREFIX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** Un puerto: un número del 1 al 65535. */
-const REGLAS_PUERTO = /^[0-9]{1,5}$/;
+const RULES_PUERTO = /^[0-9]{1,5}$/;
 
 /* =========================================================================
  * LOS ERRORES
  * ========================================================================= */
 
 /** Error de uso o de datos: se sale con el código 2. */
-class ErrorDatos extends Error {
-  constructor(mensaje: string) {
-    super(mensaje);
+class ErrorData extends Error {
+  constructor(message: string) {
+    super(message);
     this.name = "ErrorDatos";
   }
 }
 
 /** Error de ejecución (el sistema, el disco, systemd): se sale con el código 1. */
 class ErrorEjecucion extends Error {
-  constructor(mensaje: string) {
-    super(mensaje);
+  constructor(message: string) {
+    super(message);
     this.name = "ErrorEjecucion";
   }
 }
@@ -165,7 +165,7 @@ class ErrorEjecucion extends Error {
  * misma unidad sirve para todas las apps). Si el directorio es otro, se deja tal
  * cual: esa unidad es de esa app.
  */
-function appDirEnUnidad(appDir: string, app: string): string {
+function appDirEnUnit(appDir: string, app: string): string {
   const sufijo = `muestralo-${app}-api`;
   if (appDir.endsWith(sufijo)) {
     return `${appDir.slice(0, appDir.length - sufijo.length)}muestralo-%i-api`;
@@ -174,19 +174,19 @@ function appDirEnUnidad(appDir: string, app: string): string {
 }
 
 /** Genera la unidad de forma determinista (mismas opciones → mismos bytes). */
-function generarUnidad(
-  { base, usuario, appDir, puerto }: { base: string; usuario: string; appDir: string; puerto: string },
+function generarUnit(
+  { base, usuario: user, appDir, puerto }: { base: string; usuario: string; appDir: string; puerto: string },
 ): string {
-  const unidad = UNIDAD_PLANTILLA
+  const unit = UNIT_TEMPLATE
     .replaceAll("{{BASE}}", base)
-    .replaceAll("{{USUARIO}}", usuario)
+    .replaceAll("{{USUARIO}}", user)
     .replaceAll("{{APP_DIR}}", appDir)
     .replaceAll("{{PUERTO}}", puerto);
-  const sobrante = unidad.match(/\{\{[A-Za-z0-9_]+\}\}/);
-  if (sobrante) {
-    throw new ErrorEjecucion(`queda un marcador sin sustituir en la unidad: ${sobrante[0]}`);
+  const leftover = unit.match(/\{\{[A-Za-z0-9_]+\}\}/);
+  if (leftover) {
+    throw new ErrorEjecucion(`queda un marcador sin sustituir en la unidad: ${leftover[0]}`);
   }
-  return unidad;
+  return unit;
 }
 
 /* =========================================================================
@@ -200,19 +200,19 @@ async function ejecutarComando(programa: string, args: string[]): Promise<string
     stdout: "piped",
     stderr: "piped",
   });
-  const salida = await cmd.output();
+  const output = await cmd.output();
   const decodificador = new TextDecoder();
-  if (!salida.success) {
-    const detalle = decodificador.decode(salida.stderr).trim() || decodificador.decode(salida.stdout).trim();
-    throw new ErrorEjecucion(`${programa} ${args.join(" ")} falló: ${detalle}`);
+  if (!output.success) {
+    const detail = decodificador.decode(output.stderr).trim() || decodificador.decode(output.stdout).trim();
+    throw new ErrorEjecucion(`${programa} ${args.join(" ")} falló: ${detail}`);
   }
-  return decodificador.decode(salida.stdout).trim();
+  return decodificador.decode(output.stdout).trim();
 }
 
 /** ¿Existe el directorio? */
-async function esDirectorio(ruta: string): Promise<boolean> {
+async function esDirectory(route: string): Promise<boolean> {
   try {
-    const info = await Deno.stat(ruta);
+    const info = await Deno.stat(route);
     return info.isDirectory;
   } catch (error) {
     if (error instanceof Deno.errors.NotFound) return false;
@@ -225,10 +225,10 @@ async function esDirectorio(ruta: string): Promise<boolean> {
  * ========================================================================= */
 
 /** Las banderas que NO se llevan un valor detrás (para que no se coman un posicional). */
-const BANDERAS_BOOL = new Set(["simular", "instalar", "ayuda", "help"]);
+const FLAGS_BOOL = new Set(["simular", "instalar", "ayuda", "help"]);
 
 /** Las opciones que este script entiende (cualquier otra es un error de datos). */
-const OPCIONES = new Set(["app", "base", "app-dir", "puerto", "usuario", "simular", "instalar", "ayuda", "help"]);
+const OPTIONS = new Set(["app", "base", "app-dir", "puerto", "usuario", "simular", "instalar", "ayuda", "help"]);
 
 /** Parsea los argumentos: banderas `--clave valor` o `--clave=valor`. */
 function parseArgs(argv: string[]): Record<string, string | boolean> {
@@ -236,39 +236,39 @@ function parseArgs(argv: string[]): Record<string, string | boolean> {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] as string;
     if (!arg.startsWith("--")) {
-      throw new ErrorDatos(`argumento que no es una opción: "${arg}" (usa --ayuda)`);
+      throw new ErrorData(`argumento que no es una opción: "${arg}" (usa --ayuda)`);
     }
-    const cuerpo = arg.slice(2);
-    const igual = cuerpo.indexOf("=");
-    const clave = igual === -1 ? cuerpo : cuerpo.slice(0, igual);
-    if (!OPCIONES.has(clave)) {
-      throw new ErrorDatos(`opción desconocida: "--${clave}" (usa --ayuda)`);
+    const body = arg.slice(2);
+    const same = body.indexOf("=");
+    const key = same === -1 ? body : body.slice(0, same);
+    if (!OPTIONS.has(key)) {
+      throw new ErrorData(`opción desconocida: "--${key}" (usa --ayuda)`);
     }
-    if (igual !== -1) {
-      flags[clave] = cuerpo.slice(igual + 1);
+    if (same !== -1) {
+      flags[key] = body.slice(same + 1);
       continue;
     }
-    if (BANDERAS_BOOL.has(cuerpo)) {
-      flags[cuerpo] = true;
+    if (FLAGS_BOOL.has(body)) {
+      flags[body] = true;
       continue;
     }
-    const siguiente = argv[i + 1];
-    if (siguiente === undefined || siguiente.startsWith("--")) {
-      throw new ErrorDatos(`falta el valor de --${cuerpo}`);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith("--")) {
+      throw new ErrorData(`falta el valor de --${body}`);
     }
-    flags[cuerpo] = siguiente;
+    flags[body] = next;
     i += 1;
   }
   return flags;
 }
 
 /** El texto de la ayuda. */
-function textoAyuda(): string {
+function textHelp(): string {
   return [
     "instalar — instalar (o simular la instalación de) la unidad systemd de una app",
     "",
     "Uso:",
-    "  deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/instalar.ts \\",
+    "  deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/install.ts \\",
     "    --simular --app <prefijo> [--puerto <n>] [--base <ruta>] [--app-dir <ruta>] [--usuario <u>]",
     "",
     "Opciones:",
@@ -295,114 +295,114 @@ function textoAyuda(): string {
  * Instala la unidad: el usuario (si no existe), el fichero de la unidad, el
  * `daemon-reload` y el `enable` de la instancia. **No arranca** el servicio.
  */
-async function instalarUnidad(datos: Instalacion, escribir: (linea: string) => void): Promise<void> {
-  const appDirEnUnidadFinal = appDirEnUnidad(datos.appDir, datos.app);
-  const unidad = generarUnidad({
-    base: datos.base,
-    usuario: datos.usuario,
-    appDir: appDirEnUnidadFinal,
-    puerto: datos.puerto,
+async function installUnit(data: Install, write: (line: string) => void): Promise<void> {
+  const appDirEnUnitFinal = appDirEnUnit(data.appDir, data.app);
+  const unit = generarUnit({
+    base: data.base,
+    usuario: data.usuario,
+    appDir: appDirEnUnitFinal,
+    puerto: data.puerto,
   });
 
-  escribir("== Aplicando ==");
+  write("== Aplicando ==");
 
   // 1. El usuario del servicio (sin shell, sin home).
   try {
-    await ejecutarComando("id", ["-u", datos.usuario]);
+    await ejecutarComando("id", ["-u", data.usuario]);
   } catch {
-    await ejecutarComando("useradd", ["--system", "--no-create-home", "--shell", "/usr/sbin/nologin", datos.usuario]);
-    escribir(`  usuario creado: ${datos.usuario}`);
+    await ejecutarComando("useradd", ["--system", "--no-create-home", "--shell", "/usr/sbin/nologin", data.usuario]);
+    write(`  usuario creado: ${data.usuario}`);
   }
 
   // 2. El fichero de la unidad.
-  await Deno.writeTextFile(RUTA_UNIDAD, unidad, { mode: 0o644 });
-  escribir(`  unidad escrita: ${RUTA_UNIDAD}`);
+  await Deno.writeTextFile(ROUTE_UNIT, unit, { mode: 0o644 });
+  write(`  unidad escrita: ${ROUTE_UNIT}`);
 
   // 3. systemd: recargar y habilitar la instancia (arrancar, no: eso es del orquestador).
   await ejecutarComando("systemctl", ["daemon-reload"]);
-  escribir("  daemon-reload hecho");
-  await ejecutarComando("systemctl", ["enable", `muestralo-api@${datos.app}.service`]);
-  escribir(`  habilitada: muestralo-api@${datos.app}.service`);
+  write("  daemon-reload hecho");
+  await ejecutarComando("systemctl", ["enable", `muestralo-api@${data.app}.service`]);
+  write(`  habilitada: muestralo-api@${data.app}.service`);
 
-  escribir("");
-  escribir("== Arrancar (lo decide el orquestador) ==");
-  escribir(`  systemctl start 'muestralo-api@${datos.app}.service'`);
-  escribir(`  journalctl -u 'muestralo-api@${datos.app}.service' -f`);
+  write("");
+  write("== Arrancar (lo decide el orquestador) ==");
+  write(`  systemctl start 'muestralo-api@${data.app}.service'`);
+  write(`  journalctl -u 'muestralo-api@${data.app}.service' -f`);
 }
 
 /** Ejecuta la CLI. Devuelve el código de salida (0 correcto, 1 error, 2 datos inválidos). */
 export async function ejecutar(
   argv: string[],
-  { escribir = console.log, escribirError = console.error }: {
-    escribir?: (linea: string) => void;
-    escribirError?: (linea: string) => void;
+  { escribir: write = console.log, escribirError: writeError = console.error }: {
+    escribir?: (line: string) => void;
+    escribirError?: (line: string) => void;
   } = {},
 ): Promise<number> {
   try {
     const flags = parseArgs(argv);
 
     if (flags.ayuda === true || flags.help === true) {
-      escribir(textoAyuda());
+      write(textHelp());
       return 0;
     }
 
     // --- validación de los datos (código 2) ---
     const app = String(flags.app ?? "").trim();
     if (app.length === 0) {
-      throw new ErrorDatos("falta --app <prefijo de la app>");
+      throw new ErrorData("falta --app <prefijo de la app>");
     }
-    if (!REGLAS_PREFIJO.test(app)) {
-      throw new ErrorDatos(
+    if (!RULES_PREFIX.test(app)) {
+      throw new ErrorData(
         `prefijo inválido: "${app}" (solo minúsculas, dígitos y guiones; empieza y acaba en letra o dígito)`,
       );
     }
     const puerto = String(flags.puerto ?? PUERTO_POR_DEFECTO).trim();
-    if (!REGLAS_PUERTO.test(puerto) || Number(puerto) < 1 || Number(puerto) > 65535) {
-      throw new ErrorDatos(`puerto inválido: "${puerto}" (un número del 1 al 65535)`);
+    if (!RULES_PUERTO.test(puerto) || Number(puerto) < 1 || Number(puerto) > 65535) {
+      throw new ErrorData(`puerto inválido: "${puerto}" (un número del 1 al 65535)`);
     }
-    const usuario = String(flags.usuario ?? USUARIO_POR_DEFECTO).trim();
-    if (usuario.length === 0 || /\s/.test(usuario)) {
-      throw new ErrorDatos(`usuario inválido: "${usuario}" (sin espacios)`);
+    const user = String(flags.usuario ?? USER_POR_DEFECTO).trim();
+    if (user.length === 0 || /\s/.test(user)) {
+      throw new ErrorData(`usuario inválido: "${user}" (sin espacios)`);
     }
     const base = String(flags.base ?? BASE_POR_DEFECTO).trim();
     if (!base.startsWith("/")) {
-      throw new ErrorDatos(`la base debe ser una ruta absoluta: "${base}"`);
+      throw new ErrorData(`la base debe ser una ruta absoluta: "${base}"`);
     }
     const appDir = String(flags["app-dir"] ?? `/opt/muestralo/muestralo-${app}-api`).trim();
     if (!appDir.startsWith("/")) {
-      throw new ErrorDatos(`el directorio de la app debe ser una ruta absoluta: "${appDir}"`);
+      throw new ErrorData(`el directorio de la app debe ser una ruta absoluta: "${appDir}"`);
     }
 
-    const instalar = flags.instalar === true;
-    const datos: Instalacion = { app, base, appDir, puerto, usuario, instalar };
+    const install = flags.instalar === true;
+    const data: Install = { app, base, appDir, puerto, usuario: user, instalar: install };
 
     // --- el plan (no toca nada) ---
-    escribir("== Plan de instalación ==");
-    escribir(`  modo        : ${instalar ? "instalar" : "simular"}`);
-    escribir(`  app         : ${app}`);
-    escribir(`  usuario     : ${usuario}`);
-    escribir(`  base (API)  : ${base}`);
-    escribir(`  app dir     : ${appDir}`);
-    escribir(`  puerto      : ${puerto}`);
-    escribir(`  unidad      : ${RUTA_UNIDAD}`);
-    escribir(`  instancia   : muestralo-api@${app}.service`);
-    escribir(`  reinicio    : Restart=always (5 s) + WatchdogSec=60 (latido del proceso)`);
-    escribir("");
+    write("== Plan de instalación ==");
+    write(`  modo        : ${install ? "instalar" : "simular"}`);
+    write(`  app         : ${app}`);
+    write(`  usuario     : ${user}`);
+    write(`  base (API)  : ${base}`);
+    write(`  app dir     : ${appDir}`);
+    write(`  puerto      : ${puerto}`);
+    write(`  unidad      : ${ROUTE_UNIT}`);
+    write(`  instancia   : muestralo-api@${app}.service`);
+    write(`  reinicio    : Restart=always (5 s) + WatchdogSec=60 (latido del proceso)`);
+    write("");
 
-    const unidad = generarUnidad({
+    const unit = generarUnit({
       base,
-      usuario,
-      appDir: appDirEnUnidad(appDir, app),
+      usuario: user,
+      appDir: appDirEnUnit(appDir, app),
       puerto,
     });
 
-    if (!instalar) {
-      escribir("== Modo simular: no se toca nada ==");
-      escribir("  (para aplicarlo de verdad: --instalar)");
-      escribir("");
-      escribir(`== La unidad que se generaría (${RUTA_UNIDAD}) ==`);
-      escribir(unidad.trimEnd());
-      escribir("");
+    if (!install) {
+      write("== Modo simular: no se toca nada ==");
+      write("  (para aplicarlo de verdad: --instalar)");
+      write("");
+      write(`== La unidad que se generaría (${ROUTE_UNIT}) ==`);
+      write(unit.trimEnd());
+      write("");
       return 0;
     }
 
@@ -410,22 +410,22 @@ export async function ejecutar(
     if (Deno.uid() !== 0) {
       throw new ErrorEjecucion("hace falta root para instalar la unidad");
     }
-    if (!(await esDirectorio(base))) {
+    if (!(await esDirectory(base))) {
       throw new ErrorEjecucion(`no existe la base: ${base}`);
     }
-    if (!(await esDirectorio(appDir))) {
+    if (!(await esDirectory(appDir))) {
       throw new ErrorEjecucion(`no existe el directorio de la app: ${appDir}`);
     }
 
-    await instalarUnidad(datos, escribir);
+    await installUnit(data, write);
     return 0;
   } catch (error) {
-    if (error instanceof ErrorDatos) {
-      escribirError(`error: ${error.message}`);
+    if (error instanceof ErrorData) {
+      writeError(`error: ${error.message}`);
       return 2;
     }
-    const mensaje = error instanceof Error ? error.message : String(error);
-    escribirError(`error: ${mensaje}`);
+    const message = error instanceof Error ? error.message : String(error);
+    writeError(`error: ${message}`);
     return 1;
   }
 }

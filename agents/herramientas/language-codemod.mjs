@@ -63,7 +63,7 @@ export const IDENTIFICADORES = {
   configModoBase: "baseModeConfig",
   hayArchivoDeApp: "hasAppFile",
   NOMBRES_ARCHIVO_APP: "APP_FILE_NAMES",
-  definicion: "definition",
+  definition: "definition",
 };
 
 const ES_MODULO = !process.argv[1] || fileURLToPath(import.meta.url) !== process.argv[1];
@@ -123,7 +123,8 @@ export function translate(id) {
   const parts = wordsOf(id);
   if (!parts.length) return id;
   const traduce = parts.map((p) => (Object.hasOwn(DICT, p.toLowerCase()) ? DICT[p.toLowerCase()] : p));
-  if (traduce.every((p, i) => p === parts[i])) return id;
+  // La comparacion es SIN mayusculas: `__CHAT_DB__` no tiene que perder sus guiones bajos.
+  if (traduce.every((p, i) => p.toLowerCase() === parts[i].toLowerCase())) return id;
   if (/^[A-Z0-9_]+$/.test(id)) return traduce.join("_").toUpperCase();
   if (id.includes("_")) return traduce.join("_");
   if (/^[A-Z]/.test(id)) return traduce.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join("");
@@ -201,22 +202,22 @@ export function mask(txt) {
         if (txt[j] === "\\") { j += 2; continue; }
         if (txt[j] === "`") { j++; break; }
         if (txt[j] === "$" && txt[j + 1] === "{") {
-          const fin = finInterpolacion(txt, j + 2);
-          if (fin < 0) { j = txt.length; break; }
+          const end = endInterpolation(txt, j + 2);
+          if (end < 0) { j = txt.length; break; }
           // `ini` es el `$` y `fin` el indice de la `}`: las dos llaves son CODIGO y se dejan a la vista
-          interp.push([j, fin]);
-          j = fin + 1;
+          interp.push([j, end]);
+          j = end + 1;
           continue;
         }
         j++;
       }
       let pos = i;
-      for (const [ini, fin] of interp) {
+      for (const [ini, end] of interp) {
         tapar(pos, ini);
         // dentro de la interpolacion hay MAS codigo (y sus cadenas): se vuelve a enmascarar
-        const dentro = mask(txt.slice(ini + 2, fin));
-        for (let k = 0; k < fin - ini - 2 && k < dentro.length; k++) out[ini + 2 + k] = dentro[k];
-        pos = fin + 1;
+        const inside = mask(txt.slice(ini + 2, end));
+        for (let k = 0; k < end - ini - 2 && k < inside.length; k++) out[ini + 2 + k] = inside[k];
+        pos = end + 1;
       }
       tapar(pos, j);
       i = j;
@@ -225,7 +226,7 @@ export function mask(txt) {
     i++;
   }
   const final = out.join("");
-  if (!llavesCuadradas(final)) {
+  if (!squareBrackets(final)) {
     console.error(`AVISO: la mascara deja las llaves descuadradas en ${final.slice(0, 40)}...`);
   }
   return final;
@@ -237,17 +238,17 @@ export function mask(txt) {
  * @param {string} txt
  * @returns {boolean}
  */
-export function llavesCuadradas(txt) {
-  const niveles = { "{": 0, "[": 0, "(": 0 };
+export function squareBrackets(txt) {
+  const levels = { "{": 0, "[": 0, "(": 0 };
   const cierre = { "}": "{", "]": "[", ")": "(" };
   for (const c of txt) {
-    if (c in niveles) niveles[c]++;
+    if (c in levels) levels[c]++;
     else if (c in cierre) {
-      niveles[cierre[c]]--;
-      if (niveles[cierre[c]] < 0) return false;
+      levels[cierre[c]]--;
+      if (levels[cierre[c]] < 0) return false;
     }
   }
-  return Object.values(niveles).every((n) => n === 0);
+  return Object.values(levels).every((n) => n === 0);
 }
 
 /**
@@ -259,15 +260,15 @@ export function llavesCuadradas(txt) {
  * @param {number} inicio indice justo despues de `${`
  * @returns {number}
  */
-export function finInterpolacion(txt, inicio) {
+export function endInterpolation(txt, start) {
   const esRegex = (pos) => !/[A-Za-z0-9_$)\]}]\s*$/.test(txt.slice(Math.max(0, pos - 12), pos));
-  let nivel = 1;
-  let k = inicio;
+  let level = 1;
+  let k = start;
   while (k < txt.length) {
     const ch = txt[k];
     if (ch === "\\") { k += 2; continue; }
-    if (ch === "{") { nivel++; k++; continue; }
-    if (ch === "}") { nivel--; if (nivel === 0) return k; k++; continue; }
+    if (ch === "{") { level++; k++; continue; }
+    if (ch === "}") { level--; if (level === 0) return k; k++; continue; }
     if (ch === '"' || ch === "'") {
       const q = ch;
       k++;
@@ -286,7 +287,7 @@ export function finInterpolacion(txt, inicio) {
         if (txt[k] === "\\") { k += 2; continue; }
         if (txt[k] === "`") { k++; break; }
         if (txt[k] === "$" && txt[k + 1] === "{") {
-          const f = finInterpolacion(txt, k + 2);
+          const f = endInterpolation(txt, k + 2);
           if (f < 0) { k = txt.length; break; }
           k = f + 1;
           continue;
@@ -324,11 +325,11 @@ export function finInterpolacion(txt, inicio) {
  * @param {number} i
  * @returns {boolean}
  */
-export function esCuerpoTipo(masked, i) {
-  const antes = masked.slice(Math.max(0, i - 200), i);
-  if (/\b(class|interface|enum|namespace)\s+[A-Za-z_$][\w$]*(\s+extends\s+[A-Za-z_$][\w$]*)?\s*$/.test(antes)) return true;
-  if (/\btype\s+[A-Za-z_$][\w$]*\s*=\s*$/.test(antes)) return true;
-  if (/\b(implements|extends)\s+[A-Za-z_$][\w$]*(\s*,\s*[A-Za-z_$][\w$]*)*\s*$/.test(antes)) return true;
+export function isTypeBody(masked, i) {
+  const before = masked.slice(Math.max(0, i - 200), i);
+  if (/\b(class|interface|enum|namespace)\s+[A-Za-z_$][\w$]*(\s+extends\s+[A-Za-z_$][\w$]*)?\s*$/.test(before)) return true;
+  if (/\btype\s+[A-Za-z_$][\w$]*\s*=\s*$/.test(before)) return true;
+  if (/\b(implements|extends)\s+[A-Za-z_$][\w$]*(\s*,\s*[A-Za-z_$][\w$]*)*\s*$/.test(before)) return true;
   return false;
 }
 
@@ -349,9 +350,9 @@ export function isObjectLike(masked, i) {
   if (ch === ")" || ch === ";" || ch === "{" || ch === "}") return false;
   if (ch === ">" && a >= 1 && masked[a - 1] === "=") {
     // `as () => { a: string }`: el cuerpo de un TIPO (no un bloque de codigo)
-    const antes = masked.slice(Math.max(0, a - 200), a + 1);
-    if (/\bas\s*(?:<[^<>]*>\s*)?\([^()]*\)\s*=>\s*$/.test(antes)) return true;
-    if (/\bsatisfies\s*(?:<[^<>]*>\s*)?\([^()]*\)\s*=>\s*$/.test(antes)) return true;
+    const before = masked.slice(Math.max(0, a - 200), a + 1);
+    if (/\bas\s*(?:<[^<>]*>\s*)?\([^()]*\)\s*=>\s*$/.test(before)) return true;
+    if (/\bsatisfies\s*(?:<[^<>]*>\s*)?\([^()]*\)\s*=>\s*$/.test(before)) return true;
     return false;
   }
   // `Promise<{ a: string }>`: el tipo literal de un generico
@@ -359,10 +360,10 @@ export function isObjectLike(masked, i) {
   if (ch === "=" || ch === "(" || ch === "," || ch === "[") return true;
   if (ch === ":") {
     // `case 'x': { ... }` es un BLOQUE; `f(): { a: string }` es un tipo literal
-    const antes = masked.slice(Math.max(0, a - 240), a);
-    const desde = Math.max(antes.lastIndexOf(";"), antes.lastIndexOf("{"), antes.lastIndexOf("}"));
-    const trozo = antes.slice(desde + 1);
-    if (/\bcase\b/.test(trozo) || /\bdefault\b/.test(trozo)) return false;
+    const before = masked.slice(Math.max(0, a - 240), a);
+    const desde = Math.max(before.lastIndexOf(";"), before.lastIndexOf("{"), before.lastIndexOf("}"));
+    const chunk = before.slice(desde + 1);
+    if (/\bcase\b/.test(chunk) || /\bdefault\b/.test(chunk)) return false;
     return true;
   }
   // tipo literal dentro de un generico, de una union o de una interseccion
@@ -372,9 +373,9 @@ export function isObjectLike(masked, i) {
   // palabra justo antes de la llave
   let b = a;
   while (b >= 0 && /[\w$]/.test(masked[b])) b--;
-  const palabra = masked.slice(b + 1, a + 1);
+  const word = masked.slice(b + 1, a + 1);
   // desestructuracion (`const { a } = dato`), literal devuelto (`return { a }`) o asercion (`as { a: 1 }`)
-  if (["const", "let", "var", "return", "yield", "throw", "await", "as", "satisfies", "readonly", "declare"].includes(palabra)) return true;
+  if (["const", "let", "var", "return", "yield", "throw", "await", "as", "satisfies", "readonly", "declare"].includes(word)) return true;
   // cuerpo de tipo o de clase: `interface X {`, `class X {`, `enum X {`
   let c = b;
   while (c >= 0 && /\s/.test(masked[c])) c--;
@@ -396,49 +397,49 @@ export function analyze(txt) {
   /** @type {Array<{ tipo: string, objeto: boolean, clase: boolean, ini: number, fin: number }>} */
   const pila = [];
   /** @type {Array<{ tipo: string, objeto: boolean, clase: boolean, ini: number, fin: number, dinamico?: boolean }>} */
-  const grupos = [];
+  const groups = [];
   /** @type {Array<{ id: string, ini: number, fin: number, grupo: { tipo: string, objeto: boolean, clase: boolean, ini: number } | null }>} */
   const ids = [];
   let i = 0;
   while (i < masked.length) {
     const c = masked[i];
     if (c === "(" || c === "[" || c === "{") {
-      const tipo = c === "(" ? "()" : c === "[" ? "[]" : "{}";
-      const grupo = {
-        tipo,
-        objeto: c === "{" ? isObjectLike(masked, i) : false,
-        clase: c === "{" ? esCuerpoTipo(masked, i) : false,
+      const kind = c === "(" ? "()" : c === "[" ? "[]" : "{}";
+      const group = {
+        kind,
+        object: c === "{" ? isObjectLike(masked, i) : false,
+        clase: c === "{" ? isTypeBody(masked, i) : false,
         ini: i,
-        fin: -1,
+        end: -1,
       };
-      pila.push(grupo);
-      grupos.push(grupo);
+      pila.push(group);
+      groups.push(group);
       i++;
       continue;
     }
     if (c === ")" || c === "]" || c === "}") {
-      const cerrado = pila.pop();
-      if (cerrado && c === "}") cerrado.fin = i;
+      const closed = pila.pop();
+      if (closed && c === "}") closed.end = i;
       i++;
       continue;
     }
     if (/[A-Za-z_$]/.test(c)) {
       let j = i;
       while (j < masked.length && /[\w$]/.test(masked[j])) j++;
-      ids.push({ id: masked.slice(i, j), ini: i, fin: j, grupo: pila.length ? pila[pila.length - 1] : null });
+      ids.push({ id: masked.slice(i, j), ini: i, end: j, group: pila.length ? pila[pila.length - 1] : null });
       i = j;
       continue;
     }
     i++;
   }
   // `const { x } = await import("./local.ts")`: los nombres son EXPORTES de este repo: se renombran.
-  for (const g of grupos) {
-    if (g.tipo !== "{}" || g.fin < 0) continue;
-    const cola = txt.slice(g.fin + 1, g.fin + 80);
-    if (/^\s*=\s*await\s+import\(\s*["']\./.test(cola)) g.dinamico = true;
+  for (const g of groups) {
+    if (g.kind !== "{}" || g.end < 0) continue;
+    const queue = txt.slice(g.end + 1, g.end + 80);
+    if (/^\s*=\s*await\s+import\(\s*["']\./.test(queue)) g.dinamico = true;
   }
   for (const id of ids) {
-    if (id.grupo && id.grupo.dinamico) id.dinamico = true;
+    if (id.group && id.group.dinamico) id.dinamico = true;
   }
   // `import * as X from "./local.ts"`: los `X.algo` son EXPORTES de este repo: se renombran.
   const namespaces = new Set();
@@ -464,30 +465,30 @@ export function analyze(txt) {
  */
 export function clauses(masked, orig) {
   /** @type {Map<number, { relativo: boolean }>} */
-  const llaves = new Map();
+  const keys = new Map();
   const re = /\b(import|export)\s+(?:type\s+)?\{|\bimport\s+[A-Za-z_$][\w$]*\s*,\s*\{/g;
   let m;
   while ((m = re.exec(masked))) {
     const esExport = m[1] === "export";
     const abre = m[0].lastIndexOf("{") + m.index;
-    let nivel = 0;
+    let level = 0;
     let cierra = -1;
     for (let k = abre; k < masked.length; k++) {
-      if (masked[k] === "{") nivel++;
+      if (masked[k] === "{") level++;
       else if (masked[k] === "}") {
-        nivel--;
-        if (nivel === 0) { cierra = k; break; }
+        level--;
+        if (level === 0) { cierra = k; break; }
       }
     }
     // el modulo importado va despues: `from "..."`. Si es RELATIVO, el modulo es de este repo
     // y su nombre exportado tambien se renombra; si no, el nombre es de otro repo (no se toca).
-    const cola = orig.slice(cierra + 1, cierra + 300);
-    const mm = /from\s*(["'])([^"']+)\1/.exec(cola);
+    const queue = orig.slice(cierra + 1, cierra + 300);
+    const mm = /from\s*(["'])([^"']+)\1/.exec(queue);
     // `export { X }` SIN `from` es un nombre de ESTE repo: se renombra.
     const relativo = mm ? mm[2].startsWith(".") : esExport;
-    llaves.set(abre, { relativo });
+    keys.set(abre, { relativo });
   }
-  return llaves;
+  return keys;
 }
 
 /**
@@ -505,15 +506,15 @@ export function isMethod(masked, id) {
   while (a >= 0 && /\s/.test(masked[a])) a--;
   const prev = a >= 0 ? masked[a] : "";
   if (prev !== "{" && prev !== "," && prev !== ";") return false;
-  let b = id.fin;
+  let b = id.end;
   while (b < masked.length && /\s/.test(masked[b])) b++;
   if (masked[b] !== "(") return false;
-  let nivel = 0;
+  let level = 0;
   for (let k = b; k < masked.length; k++) {
-    if (masked[k] === "(") nivel++;
+    if (masked[k] === "(") level++;
     else if (masked[k] === ")") {
-      nivel--;
-      if (nivel === 0) {
+      level--;
+      if (level === 0) {
         let d = k + 1;
         while (d < masked.length && /\s/.test(masked[d])) d++;
         return masked[d] === "{" || masked[d] === ":";
@@ -533,7 +534,7 @@ export function isMethod(masked, id) {
  * @param {Set<string>} namespaces
  * @returns {boolean}
  */
-export function esAccesoNamespace(masked, id, namespaces) {
+export function isNamespaceAccess(masked, id, namespaces) {
   if (!namespaces || !namespaces.size) return false;
   let a = id.ini - 1;
   while (a >= 0 && /\s/.test(masked[a])) a--;
@@ -568,19 +569,19 @@ export function isPropertyAccess(masked, id) {
  * @param {{ ini: number, fin: number }} id
  * @returns {"clave" | "valor" | "abreviada" | "suelto"}
  */
-export function position(masked, id, grupo) {
+export function position(masked, id, group) {
   let a = id.ini - 1;
   while (a >= 0 && /\s/.test(masked[a])) a--;
   // los MODIFICADORES van delante del miembro (`async subir()`, `static tag`): el miembro
   // sigue estando en la posicion de miembro, no en la de una llamada.
   const MODIFICADORES = ["async", "static", "get", "set", "readonly", "override", "public", "private", "protected", "declare", "abstract"];
-  let finMod = a + 1;
-  while (finMod > 0 && /[\w$]/.test(masked[finMod - 1])) finMod--;
-  const mod = masked.slice(finMod, a + 1);
+  let endMod = a + 1;
+  while (endMod > 0 && /[\w$]/.test(masked[endMod - 1])) endMod--;
+  const mod = masked.slice(endMod, a + 1);
   let iniDecl = id.ini;
   if (MODIFICADORES.includes(mod)) {
-    iniDecl = finMod;
-    a = finMod - 1;
+    iniDecl = endMod;
+    a = endMod - 1;
     while (a >= 0 && /\s/.test(masked[a])) a--;
   }
   const prev = a >= 0 ? masked[a] : "";
@@ -588,14 +589,14 @@ export function position(masked, id, grupo) {
   if (prev === "#") return "suelto";
   // en el CUERPO de un tipo (clase, interface, type, enum) el miembro es la forma del dato:
   // no se renombra, para que la clase y su interface sigan casando.
-  if (grupo && grupo.clase) {
-    const despues = masked.slice(id.fin);
+  if (group && group.clase) {
+    const despues = masked.slice(id.end);
     const esMiembro = /^(\s*\??\s*[:=(;])/.test(despues) || /^\s*\(/.test(despues);
-    const linea = masked.slice(Math.max(0, iniDecl - 200), iniDecl).split("\n").pop() ?? "";
-    const enPosicion = prev === "{" || prev === "," || prev === ";" || a < 0 || /^[\s]*$/.test(linea);
-    if (esMiembro && enPosicion) return "clave";
+    const line = masked.slice(Math.max(0, iniDecl - 200), iniDecl).split("\n").pop() ?? "";
+    const inPosition = prev === "{" || prev === "," || prev === ";" || a < 0 || /^[\s]*$/.test(line);
+    if (esMiembro && inPosition) return "clave";
   }
-  let b = id.fin;
+  let b = id.end;
   while (b < masked.length && /\s/.test(masked[b])) b++;
   // el valor de una clave (`{ clave: valor }`): el valor se renombra, la clave no
   if (prev === ":") return "valor";
@@ -609,10 +610,10 @@ export function position(masked, id, grupo) {
   if (masked[b] === "=") return "porDefecto";
   // metodo: `{ metodo() {} }` o `interface X { f(): void }`. Solo en posicion de miembro:
   // una llamada (`f(x)`) no es un metodo. Un miembro puede empezar la linea.
-  let iniLinea = id.ini - 1;
-  while (iniLinea >= 0 && (masked[iniLinea] === " " || masked[iniLinea] === "\t")) iniLinea--;
-  const inicioLinea = iniLinea < 0 || masked[iniLinea] === "\n";
-  if (masked[c] === "(" && (prev === "{" || prev === "," || prev === ";" || inicioLinea)) return "clave";
+  let lineStart = id.ini - 1;
+  while (lineStart >= 0 && (masked[lineStart] === " " || masked[lineStart] === "\t")) lineStart--;
+  const isLineStart = lineStart < 0 || masked[lineStart] === "\n";
+  if (masked[c] === "(" && (prev === "{" || prev === "," || prev === ";" || isLineStart)) return "clave";
   // abreviada: la propiedad va sola (`{ a, b }`), no es una llamada (`{ f(a) }`)
   if ((masked[b] === "," || masked[b] === "}") && (prev === "{" || prev === ",")) return "abreviada";
   return "suelto";
@@ -627,66 +628,66 @@ export function position(masked, id, grupo) {
  */
 export function rename(txt, mapa) {
   const { masked, ids, namespaces } = analyze(txt);
-  const llavesClausula = clauses(masked, txt);
+  const clauseKeys = clauses(masked, txt);
   // 1.decision por nombre: si el nombre nuevo ya esta ENLAZADO en el fichero, no se renombra.
   // Solo cuentan los ENLACES (variables, funciones, parametros): una clave de objeto (`name:`) no
   // choca con una variable, asi que `nombre` -> `name` sigue siendo valido en un fichero que ya
   // tiene la clave `name`.
-  const enlaces = new Set();
+  const links = new Set();
   // nombres que vienen de OTRO repo (import no relativo): su contrato es suyo, no se renombran
-  const externos = new Set();
+  const externals = new Set();
   for (const id of ids) {
-    const g = id.grupo;
-    if (g && g.tipo === "{}" && llavesClausula.has(g.ini) && !llavesClausula.get(g.ini).relativo) externos.add(id.id);
+    const g = id.group;
+    if (g && g.kind === "{}" && clauseKeys.has(g.ini) && !clauseKeys.get(g.ini).relativo) externals.add(id.id);
   }
   for (const id of ids) {
-    if (isPropertyAccess(masked, id) && !esAccesoNamespace(masked, id, namespaces)) continue;
-    if (externos.has(id.id)) continue;
-    const g = id.grupo;
-    if (g && g.tipo === "{}" && g.objeto && !id.dinamico && position(masked, id, g) === "clave") continue;
-    enlaces.add(id.id);
+    if (isPropertyAccess(masked, id) && !isNamespaceAccess(masked, id, namespaces)) continue;
+    if (externals.has(id.id)) continue;
+    const g = id.group;
+    if (g && g.kind === "{}" && g.object && !id.dinamico && position(masked, id, g) === "clave") continue;
+    links.add(id.id);
   }
   /** @type {Map<string, string>} */
   const local = new Map();
   /** @type {string[]} */
   const omitidos = [];
-  for (const nombre of enlaces) {
-    const nuevo = mapa.get(nombre);
-    if (!nuevo || nuevo === nombre) continue;
-    if (RESERVED.has(nuevo)) continue;
-    if (enlaces.has(nuevo)) { omitidos.push(`${nombre} -> ${nuevo}`); continue; }
-    local.set(nombre, nuevo);
+  for (const name of links) {
+    const newName = mapa.get(name);
+    if (!newName || newName === name) continue;
+    if (RESERVED.has(newName)) continue;
+    if (links.has(newName)) { omitidos.push(`${name} -> ${newName}`); continue; }
+    local.set(name, newName);
   }
   // 2.cortes: cada identificador se cambia o se deja como esta
   const cortes = [];
   for (const id of ids) {
-    const nuevo = local.get(id.id);
-    if (!nuevo) continue;
-    if (isPropertyAccess(masked, id) && !esAccesoNamespace(masked, id, namespaces)) continue;
-    if (externos.has(id.id)) continue;
-    const g = id.grupo;
-    if (g && g.tipo === "{}" && (llavesClausula.has(g.ini) || id.dinamico)) {
+    const newName = local.get(id.id);
+    if (!newName) continue;
+    if (isPropertyAccess(masked, id) && !isNamespaceAccess(masked, id, namespaces)) continue;
+    if (externals.has(id.id)) continue;
+    const g = id.group;
+    if (g && g.kind === "{}" && (clauseKeys.has(g.ini) || id.dinamico)) {
       // clausula import/export (o `await import("./local.ts")`): el nombre es el EXPORTADO
-      cortes.push({ ini: id.ini, fin: id.fin, nuevo });
+      cortes.push({ ini: id.ini, end: id.end, newName });
       continue;
     }
-    if (g && g.tipo === "{}" && g.objeto) {
+    if (g && g.kind === "{}" && g.object) {
       const pos = position(masked, id, g);
       if (pos === "clave") continue;
       if (pos === "abreviada" || pos === "porDefecto") {
         // abreviada o valor por defecto: la clave se conserva y el valor local se renombra
-        cortes.push({ ini: id.ini, fin: id.fin, nuevo: `${id.id}: ${nuevo}` });
+        cortes.push({ ini: id.ini, end: id.end, newName: `${id.id}: ${newName}` });
         continue;
       }
     }
-    cortes.push({ ini: id.ini, fin: id.fin, nuevo });
+    cortes.push({ ini: id.ini, end: id.end, newName });
   }
   if (!cortes.length) return { txt, cambios: 0, omitidos };
   let output = "";
   let pos = 0;
   for (const c of cortes) {
-    output += txt.slice(pos, c.ini) + c.nuevo;
-    pos = c.fin;
+    output += txt.slice(pos, c.ini) + c.newName;
+    pos = c.end;
   }
   output += txt.slice(pos);
   return { txt: output, cambios: cortes.length, omitidos };
@@ -736,7 +737,7 @@ export function buildMap(raiz) {
   /** @type {Map<string, string>} */
   const candidatos = new Map();
   /** @type {Map<string, number>} */
-  const cuenta = new Map();
+  const count = new Map();
   /** @type {Map<string, string[]>} */
   const declarados = new Map();
   /** @type {string[]} */
@@ -746,33 +747,33 @@ export function buildMap(raiz) {
     const { ids } = analyze(txt);
     const rel = relative(raiz, f).split("\\").join("/");
     for (const id of ids) {
-      const nuevo = translate(id.id);
-      if (nuevo === id.id) continue;
-      if (RESERVED.has(nuevo)) continue;
-      if (!candidatos.has(id.id)) candidatos.set(id.id, nuevo);
-      else if (candidatos.get(id.id) !== nuevo) colisiones.push(`${id.id}: ${candidatos.get(id.id)} vs ${nuevo}`);
-      cuenta.set(id.id, (cuenta.get(id.id) ?? 0) + 1);
+      const newName = translate(id.id);
+      if (newName === id.id) continue;
+      if (RESERVED.has(newName)) continue;
+      if (!candidatos.has(id.id)) candidatos.set(id.id, newName);
+      else if (candidatos.get(id.id) !== newName) colisiones.push(`${id.id}: ${candidatos.get(id.id)} vs ${newName}`);
+      count.set(id.id, (count.get(id.id) ?? 0) + 1);
       if (!declarados.has(id.id)) declarados.set(id.id, []);
       if (declarados.get(id.id).length < 12) declarados.get(id.id).push(rel);
     }
   }
   // dos nombres distintos que dan el MISMO nombre nuevo: se queda el mas usado
   /** @type {Map<string, string[]>} */
-  const porNuevo = new Map();
-  for (const [viejo, nuevo] of candidatos) {
-    if (!porNuevo.has(nuevo)) porNuevo.set(nuevo, []);
-    porNuevo.get(nuevo).push(viejo);
+  const byNew = new Map();
+  for (const [viejo, newName] of candidatos) {
+    if (!byNew.has(newName)) byNew.set(newName, []);
+    byNew.get(newName).push(viejo);
   }
   /** @type {Map<string, string>} */
   const mapa = new Map();
-  for (const [nuevo, viejos] of porNuevo) {
+  for (const [newName, viejos] of byNew) {
     if (viejos.length === 1) {
-      mapa.set(viejos[0], nuevo);
+      mapa.set(viejos[0], newName);
       continue;
     }
-    const orden = viejos.slice().sort((a, b) => (cuenta.get(b) ?? 0) - (cuenta.get(a) ?? 0));
-    mapa.set(orden[0], nuevo);
-    for (const perdedor of orden.slice(1)) colisiones.push(`${perdedor} -> ${nuevo} (choca con ${orden[0]})`);
+    const order = viejos.slice().sort((a, b) => (count.get(b) ?? 0) - (count.get(a) ?? 0));
+    mapa.set(order[0], newName);
+    for (const perdedor of order.slice(1)) colisiones.push(`${perdedor} -> ${newName} (choca con ${order[0]})`);
   }
   return { mapa, declarados, colisiones };
 }
@@ -781,7 +782,7 @@ if (!ES_MODULO) {
   const args = process.argv.slice(2);
   const iRaiz = args.indexOf("--raiz");
   const raiz = resolve(iRaiz >= 0 ? args[iRaiz + 1] : ".");
-  const { mapa, declarados, colisiones } = buildMap(raiz);
+  const { mapa, colisiones } = buildMap(raiz);
   if (args.includes("--aplicar")) {
     const excepciones = args.includes("--excepciones")
       ? JSON.parse(readFileSync(resolve(args[args.indexOf("--excepciones") + 1]), "utf8"))
@@ -812,10 +813,10 @@ if (!ES_MODULO) {
       const noRenombrar = new Set(excepciones[rel] ?? []);
       const local = new Map([...mapa].filter(([k]) => !noRenombrar.has(k)));
       const txt = readFileSync(f, "utf8");
-      const { txt: nuevo, cambios: c, omitidos: omitidosFichero } = rename(txt, local);
+      const { txt: newName, cambios: c, omitidos: omitidosFichero } = rename(txt, local);
       for (const o of omitidosFichero) omitidos.push(`${rel}: ${o}`);
       if (!c) continue;
-      writeFileSync(f, nuevo);
+      writeFileSync(f, newName);
       tocados++;
       cambios += c;
     }

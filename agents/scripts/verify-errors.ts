@@ -1,5 +1,5 @@
 #!/usr/bin/env -S deno run -A
-// verificar-errores.ts — LOS ERRORES DE LA APP, POR CONSULTA (SOLO LECTURA).
+// verify-errors.ts — LOS ERRORES DE LA APP, POR CONSULTA (SOLO LECTURA).
 //
 // POR QUE: la tabla de errores (`ops_errores`, la de DER) se llena SOLA (cada fallo ≥ 500 del server deja su fila)
 // y NO invoca a nadie: el buzón no es un botón. Quien vigila la CONSULTA. Este script es la consulta más simple:
@@ -16,8 +16,8 @@
 //   - No invoca a nadie: ni a un admin, ni a un agente. La tabla es un buzón.
 //
 // USO:
-//   deno run -A agents/scripts/verificar-errores.ts
-//   deno run -A agents/scripts/verificar-errores.ts --app.sqlite /otra/ruta/app.sqlite
+//   deno run -A agents/scripts/verify-errors.ts
+//   deno run -A agents/scripts/verify-errors.ts --app.sqlite /otra/ruta/app.sqlite
 //
 // CODIGOS: 0 verde (consultado) · 1 error (no se pudo abrir la base).
 
@@ -25,7 +25,7 @@ import { existsSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import type { FilaError, GrupoErrores } from "./schemas.ts";
+import type { RowError, GroupErrors } from "./schemas.ts";
 
 /** La raiz de este repo (el script vive en `agents/scripts/`). */
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -34,19 +34,19 @@ const BASE_POR_DEFECTO = join(RAIZ, "root", "db", "app.sqlite");
 
 /** Los argumentos: `--json` (por defecto) y `--app.sqlite <ruta>`. */
 function argumentos(argv: string[]) {
-  const salida = { json: false, ruta: BASE_POR_DEFECTO, ayuda: false };
+  const output = { json: false, ruta: BASE_POR_DEFECTO, ayuda: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--json") salida.json = true;
-    else if (a === "--ayuda" || a === "--help" || a === "-h") salida.ayuda = true;
+    if (a === "--json") output.json = true;
+    else if (a === "--ayuda" || a === "--help" || a === "-h") output.ayuda = true;
     else if (a === "--app.sqlite") {
       const valor = argv[i + 1];
       if (!valor || valor.startsWith("--")) throw new Error("--app.sqlite necesita la ruta de la base");
       i++;
-      salida.ruta = isAbsolute(valor) ? valor : resolve(Deno.cwd(), valor);
+      output.ruta = isAbsolute(valor) ? valor : resolve(Deno.cwd(), valor);
     } else throw new Error(`Opción desconocida: ${a}`);
   }
-  return salida;
+  return output;
 }
 
 /** Una fila de la tabla, con lo justo (nada de datos de clientes ni de secretos). */
@@ -57,17 +57,17 @@ const SQL = `SELECT ierror, titulo, tipo, severidad, estado, ruta, huella, repet
 
 /** Agrupa las filas por `huella` (la misma huella es el mismo fallo: se cuenta, no se multiplica). */
 /** El texto de un valor (o `null` si no es texto): las fechas de la tabla llegan como `unknown`. */
-function textoOpcional(valor: unknown): string | null {
+function textOpcional(valor: unknown): string | null {
   return typeof valor === "string" ? valor : null;
 }
 
-function agrupar(filas: FilaError[]): GrupoErrores[] {
-  const grupos = new Map<string, GrupoErrores>();
-  for (const f of filas) {
-    const clave = String(f.huella || `id:${f.ierror}`);
-    const existente = grupos.get(clave);
-    if (!existente) {
-      grupos.set(clave, {
+function agrupar(rows: RowError[]): GroupErrors[] {
+  const groups = new Map<string, GroupErrors>();
+  for (const f of rows) {
+    const key = String(f.huella || `id:${f.ierror}`);
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, {
         huella: f.huella ?? null,
         tipo: f.tipo ?? null,
         severidad: f.severidad ?? null,
@@ -75,74 +75,74 @@ function agrupar(filas: FilaError[]): GrupoErrores[] {
         titulo: f.titulo ?? null,
         estado: f.estado ?? null,
         repeticiones: Number(f.repeticiones ?? 0),
-        fhcre: textoOpcional(f.fhcre),
+        fhcre: textOpcional(f.fhcre),
         ierror: Number(f.ierror),
         ids: [Number(f.ierror)],
       });
       continue;
     }
-    existente.repeticiones += Number(f.repeticiones ?? 0);
-    existente.ids.push(Number(f.ierror));
+    existing.repeticiones += Number(f.repeticiones ?? 0);
+    existing.ids.push(Number(f.ierror));
     // la mas vieja manda: es la que ensena cuando paso
-    const nueva = textoOpcional(f.fhcre);
-    if (existente.fhcre && nueva && nueva < existente.fhcre) existente.fhcre = nueva;
+    const nueva = textOpcional(f.fhcre);
+    if (existing.fhcre && nueva && nueva < existing.fhcre) existing.fhcre = nueva;
   }
-  return [...grupos.values()];
+  return [...groups.values()];
 }
 
-const AYUDA = `verificar-errores.ts — los errores pendientes de la app (solo lectura).
+const HELP = `verify-errors.ts — los errores pendientes de la app (solo lectura).
 
-  deno run -A agents/scripts/verificar-errores.ts [--json] [--app.sqlite <ruta>]
+  deno run -A agents/scripts/verify-errors.ts [--json] [--app.sqlite <ruta>]
 
   --json          (por defecto) imprime un JSON por stdout.
   --app.sqlite    la base que se consulta (por defecto: root/db/app.sqlite).
 `;
 
-let opciones: ReturnType<typeof argumentos>;
+let options: ReturnType<typeof argumentos>;
 try {
-  opciones = argumentos(Deno.args);
+  options = argumentos(Deno.args);
 } catch (e) {
-  console.error(`verificar-errores: ${e instanceof Error ? e.message : String(e)}`);
-  console.error(AYUDA);
+  console.error(`verify-errors: ${e instanceof Error ? e.message : String(e)}`);
+  console.error(HELP);
   Deno.exit(1);
 }
 
-if (opciones.ayuda) {
-  console.log(AYUDA);
+if (options.ayuda) {
+  console.log(HELP);
   Deno.exit(0);
 }
 
-const salida: {
+const output: {
   base: string;
   consulta: string;
   total: number;
-  errores: GrupoErrores[];
+  errores: GroupErrors[];
   nota?: string;
   mtime?: string;
-} = { base: opciones.ruta, consulta: new Date().toISOString(), total: 0, errores: [] };
+} = { base: options.ruta, consulta: new Date().toISOString(), total: 0, errores: [] };
 
-if (!existsSync(opciones.ruta)) {
+if (!existsSync(options.ruta)) {
   // no hay base todavia: no hay errores que ver
-  salida.nota = `aun no hay base en ${opciones.ruta}`;
-  console.log(JSON.stringify(salida, null, 2));
+  output.nota = `aun no hay base en ${options.ruta}`;
+  console.log(JSON.stringify(output, null, 2));
   Deno.exit(0);
 }
 
 let db: DatabaseSync | null = null;
 try {
-  db = new DatabaseSync(opciones.ruta, { readOnly: true });
-  const filas: FilaError[] = db.prepare(SQL).all();
-  salida.errores = agrupar(filas);
-  salida.total = salida.errores.length;
+  db = new DatabaseSync(options.ruta, { readOnly: true });
+  const rows: RowError[] = db.prepare(SQL).all();
+  output.errores = agrupar(rows);
+  output.total = output.errores.length;
 } catch (e) {
-  const mensaje = e instanceof Error ? e.message : String(e);
-  if (/no such table|ops_errores/i.test(mensaje)) {
+  const message = e instanceof Error ? e.message : String(e);
+  if (/no such table|ops_errores/i.test(message)) {
     // la app aun no ha sembrado la tabla: no hay errores
-    salida.nota = `la tabla de errores aun no existe en ${opciones.ruta}`;
-    console.log(JSON.stringify(salida, null, 2));
+    output.nota = `la tabla de errores aun no existe en ${options.ruta}`;
+    console.log(JSON.stringify(output, null, 2));
     Deno.exit(0);
   }
-  console.error(`verificar-errores: no se pudo leer ${opciones.ruta}: ${mensaje}`);
+  console.error(`verify-errors: no se pudo leer ${options.ruta}: ${message}`);
   Deno.exit(1);
 } finally {
   try {
@@ -154,9 +154,9 @@ try {
 
 // El mtime de la base: prueba de que este script NO la toca.
 try {
-  salida.mtime = statSync(opciones.ruta).mtime.toISOString();
+  output.mtime = statSync(options.ruta).mtime.toISOString();
 } catch {
   // nada que hacer
 }
 
-console.log(JSON.stringify(salida, null, 2));
+console.log(JSON.stringify(output, null, 2));

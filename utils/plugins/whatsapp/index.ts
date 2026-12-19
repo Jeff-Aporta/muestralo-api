@@ -27,14 +27,14 @@ import { listar, pk, security, unique } from "@Jeff-Aporta/DER/src/00-common/ban
 import type { ClientPlugin } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import type { PluginJson } from "../schemas.ts";
 import {
-  ESTADOS_WA,
-  type QueryConversaciones,
-  type QueryHistorial,
-  type WaConversacion,
-  type WaNumero,
-  type WaNumeroInput,
-  type WaTurno,
-  ZWaNumero,
+  STATES_WA,
+  type ConversationsQuery,
+  type QueryHistory,
+  type WaConversation,
+  type WaNumber,
+  type WaNumberInput,
+  type WaTurn,
+  ZWaNumber,
 } from "./schemas.ts";
 
 export * from "./schemas.ts";
@@ -138,7 +138,7 @@ export const whatsappPlugin: PluginJson = {
           direccion: { type: "string", enum: ["entrante", "saliente"], nullable: false, listar },
           tipo: { type: "string", length: 40, default: "text", listar },
           texto: { type: "text" },
-          estado: { type: "string", enum: ESTADOS_WA, default: "recibido", listar },
+          estado: { type: "string", enum: STATES_WA, default: "recibido", listar },
           error: { type: "text" },
           jpayload: { type: "json" },
           fhcre: { type: "datetime", nullable: false, listar },
@@ -171,8 +171,8 @@ export const whatsappPlugin: PluginJson = {
       returns: "json",
       ops: {
         /** `GET whatsapp/conversaciones?iphone=&limite=`: las últimas conversaciones (de un número o de todos). */
-        conversaciones(this: ClientPlugin, query: QueryConversaciones = {}): Promise<WaConversacion[]> {
-          return this.call<WaConversacion[]>("conversaciones", query);
+        conversaciones(this: ClientPlugin, query: ConversationsQuery = {}): Promise<WaConversation[]> {
+          return this.call<WaConversation[]>("conversaciones", query);
         },
       },
     },
@@ -183,8 +183,8 @@ export const whatsappPlugin: PluginJson = {
       returns: "json",
       ops: {
         /** `GET whatsapp/historial?iconversacion=&max=`: los turnos de una conversación en orden cronológico. */
-        historial(this: ClientPlugin, query: QueryHistorial): Promise<WaTurno[]> {
-          return this.call<WaTurno[]>("historial", query);
+        historial(this: ClientPlugin, query: QueryHistory): Promise<WaTurn[]> {
+          return this.call<WaTurn[]>("historial", query);
         },
       },
     },
@@ -192,12 +192,12 @@ export const whatsappPlugin: PluginJson = {
       method: "POST",
       path: "whatsapp/vincular",
       security: "protected",
-      zod: ZWaNumero,
+      zod: ZWaNumber,
       returns: "json",
       ops: {
         /** `POST whatsapp/vincular`: vincula (o mueve) un número a una app existente. */
-        vincular(this: ClientPlugin, input: WaNumeroInput): Promise<WaNumero> {
-          return this.call<WaNumero>("vincular", input);
+        vincular(this: ClientPlugin, input: WaNumberInput): Promise<WaNumber> {
+          return this.call<WaNumber>("vincular", input);
         },
       },
     },

@@ -101,7 +101,7 @@ Cada plugin queda registrado con **su definición** (sus tipos y su JSON de esqu
 ### Otra app que quiera interactuar
 
 El **punto de acceso único** es [`src/index.ts`](src/index.ts) (la API pública del paquete es `mod.ts`, que solo
-re-exporta el index). Ahí está el init (`armarPlugins`), los controllers del server (`controllersDe`) y las
+re-exporta el index). Ahí está el init (`assemblePlugins`), los controllers del server (`controllersOf`) y las
 **definiciones de una vez** (`definiciones`: los plugins, sus definiciones, sus controllers y el catálogo).
 
 ```ts
@@ -115,7 +115,7 @@ const listado = await productos?.list();
 
 **Ninguna app toca la base de datos por su cuenta**: la base no se expone (ni se abre) desde el index; todo pasa por
 los controllers de DER. El ejemplo real, que arranca la app y llama a un controller, está en
-[`docs/999-Adjuntos/otra-app-por-el-index.ts`](docs/999-Adjuntos/otra-app-por-el-index.ts) (`deno task ejemplo`).
+[`docs/999-Attachments/other-app-via-index.ts`](docs/999-Attachments/other-app-via-index.ts) (`deno task example`).
 
 **3. Arrancar**:
 
@@ -167,7 +167,7 @@ El detalle está en [`agents/specs/root.md`](agents/specs/root.md).
 
 Se arman en [`src/plugins.ts`](src/plugins.ts) (el init, que además monta los transversales y el plugin de la app). Lo
 que **no** está aquí (catálogos, textos, precios, flujos de negocio) está en
-[`agents/specs/limites.md`](agents/specs/limites.md), con su origen.
+[`agents/specs/limits.md`](agents/specs/limits.md), con su origen.
 
 Los **transversales** (los que usan más de una app y son iguales en todas: hoy, el canal de WhatsApp, los clientes y
 la vista del agente administrador) viven en [`utils/`](utils/) —la carpeta de los plugins DER transversales, que antes
@@ -178,12 +178,12 @@ app los pide por su clave (`transversales`).
 
 La tabla `ops_errores` (la del plugin `errores` de DER) **se llena sola**: el `onError` del router es el del plugin
 (`onErrorRegistrando`), así que cada fallo ≥ 500 del server deja su fila con su `huella` y su contador de `repeticiones`;
-las tareas que fallan y las promesas sin capturar también dejan la suya (ver [`src/errores.ts`](src/errores.ts)). Los
+las tareas que fallan y las promesas sin capturar también dejan la suya (ver [`src/errors.ts`](src/errors.ts)). Los
 4xx no entran (son de quien llama).
 
 Y la bandeja **no invoca a nadie**: en esta base no hay triggers ni lanzadores de admins. La consulta es de quien
 vigila, y tiene dos formas: por el controller del servidor (`GET /api/errores/cola`, con sesión) o con el script de
-solo lectura ([`agents/scripts/verificar-errores.ts`](agents/scripts/verificar-errores.ts)). El turno de quien la
+solo lectura ([`agents/scripts/verify-errors.ts`](agents/scripts/verify-errors.ts)). El turno de quien la
 consulta está en [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md).
 
 ## 5. Los controllers de cliente: un solo endpoint
@@ -229,9 +229,9 @@ El detalle está en [`agents/specs/worker.md`](agents/specs/worker.md).
 deno task check     # comprueba los tipos de todo (main, mod, src, tests, utils, adjuntos, raíces)
 deno task test      # humo: sin red, con SQLite en memoria (y las pruebas de las raíces)
 deno task serve     # arranca el proceso (HTTP + worker)
-deno task ejemplo   # el ejemplo real: arranca la app y llama a un controller por el index
+deno task example   # el ejemplo real: arranca la app y llama a un controller por el index
 deno task pin:der   # el SHA de DER es el MISMO en todos los deno.json del repo
-deno task check:tipado # el detector del estándar de tipado fuerte (sobre utils/)
+deno task check:typing # el detector del estándar de tipado fuerte (sobre utils/)
 deno task test:all  # check + lint + check:tipado + test + pin:der
 ```
 
@@ -269,15 +269,15 @@ desincronizar.
 
 ```bash
 # simular (no toca nada): es el modo de fábrica
-deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/instalar.ts \
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/install.ts \
   --simular --app <prefijo> --puerto <puerto>
 
 # instalar de verdad (lo hace el orquestador): instala y habilita la unidad
-deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/instalar.ts \
+deno run -A https://cdn.jsdelivr.net/gh/Jeff-Aporta/muestralo-api@<sha>/agents/scripts/install.ts \
   --instalar --app <prefijo> --puerto <puerto>
 ```
 
-- [`agents/scripts/instalar.ts`](agents/scripts/instalar.ts): genera la unidad de plantilla `muestralo-api@.service`
+- [`agents/scripts/install.ts`](agents/scripts/install.ts): genera la unidad de plantilla `muestralo-api@.service`
   (una instancia por app: `%i` es el prefijo) **de forma determinista**: la plantilla va **quemada** en el script, así
   que las mismas opciones producen el mismo fichero, byte a byte.
 - **Sin `--instalar` no se toca nada** (el script imprime el plan y la unidad que se generaría). Y **no arranca** el
@@ -309,12 +309,12 @@ muestralo-api/
     extension.ts       el punto de extensión de la app
     plugins.ts         el init: los plugins genéricos, los transversales y el de la propia app
     public-controllers.ts  el endpoint único de los controllers de cliente (el manifiesto, el núcleo y los módulos)
-    servicio.ts        el servicio: la salud, las tareas y el latido
+    service.ts        el servicio: la salud, las tareas y el latido
   utils/               los plugins DER TRANSVERSALES (los que usa más de una app): whatsapp, clientes, admin
     plugins/           un plugin transversal por carpeta (index.ts, schemas.ts, server.ts y su README)
     scripts/           el detector del estándar de tipado fuerte
     tests/             las pruebas de los transversales
-  docs/                el libro de la documentación (hojas en 010-General/ y adjuntos en 999-Adjuntos/)
+  docs/                el libro de la documentación (hojas en 010-General/ y adjuntos en 999-Attachments/)
   tests/               el humo (sin red, SQLite en memoria)
   agents/              el material de los agentes (specs, runbooks, scripts y las raíces)
     specs/             el QUÉ (root, extensión, worker, límites, raíz de una app)
@@ -362,9 +362,9 @@ La **raíz** de una app es la carpeta que el bot (`muestralo-wpp`) monta en solo
 agente, sus datos y las herramientas que le dejan consultar precios y productos.
 
 **En esta base no hay ninguna raíz**: la raíz es de **una** app y vive en el repo de la API privada de esa app (su
-`root/`). Aquí quedan el **contrato** ([`agents/specs/raiz-de-app.md`](agents/specs/raiz-de-app.md)) y los
-**procedimientos** ([`agents/runbooks/raiz-de-app-para-el-bot.md`](agents/runbooks/raiz-de-app-para-el-bot.md) ·
-[`agents/runbooks/catalogo-de-la-raiz.md`](agents/runbooks/catalogo-de-la-raiz.md)).
+`root/`). Aquí quedan el **contrato** ([`agents/specs/app-root.md`](agents/specs/app-root.md)) y los
+**procedimientos** ([`agents/runbooks/app-root-for-the-bot.md`](agents/runbooks/app-root-for-the-bot.md) ·
+[`agents/runbooks/root-catalog.md`](agents/runbooks/root-catalog.md)).
 
 ## 12. Licencia
 

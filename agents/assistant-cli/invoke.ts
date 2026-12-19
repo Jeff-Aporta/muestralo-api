@@ -28,27 +28,27 @@
 import type {
   CanalAsistente,
   ComandoDsh,
-  EntradaInvocacion,
-  OpcionesInvocacion,
-  ResultadoInvocacion,
-  SesionAsistente,
-  VerificadorJwt,
+  InputInvocacion,
+  OptionsInvocacion,
+  InvocationResult,
+  SessionAsistente,
+  VerifierJwt,
 } from "./schemas.ts";
 
 export type {
   Atencion,
   CanalAsistente,
-  ClaimsSesion,
+  ClaimsSession,
   ComandoDsh,
-  EntradaInvocacion,
-  OpcionesInvocacion,
-  ResultadoInvocacion,
-  SesionAsistente,
-  VerificadorJwt,
+  InputInvocacion,
+  OptionsInvocacion,
+  InvocationResult,
+  SessionAsistente,
+  VerifierJwt,
 } from "./schemas.ts";
 
 /** La vida de una sesión de cliente: 48 horas de inactividad. */
-export const VIDA_SESION_HORAS = 48;
+export const SESSION_LIFETIME_HOURS = 48;
 
 /** El modelo quemado de cada canal. */
 export const MODELOS: Record<CanalAsistente, { modelo: string; esfuerzo: "low"; overlay: string }> = {
@@ -57,18 +57,18 @@ export const MODELOS: Record<CanalAsistente, { modelo: string; esfuerzo: "low"; 
 };
 
 /** Lo que se le dice a quien escribe al bot de Telegram sin ser administrador. */
-export const MENSAJE_SIN_PERMISOS = "No tiene permisos para usar este canal.";
+export const MESSAGE_SIN_PERMISSIONS = "No tiene permisos para usar este canal.";
 
 /** Los roles que cuentan como administración. */
 const ROLES_ADMIN = ["admin", "administrador", "root"];
 
 /** Resuelve la sesión: verifica el JWT (si lo hay) y decide la atención. Un JWT inválido NO sube de nivel. */
-export async function resolverSesion(o: {
+export async function resolveSession(o: {
   jwt?: string | undefined;
-  verificar: VerificadorJwt;
+  verificar: VerifierJwt;
   /** El cliente vinculado al número de WhatsApp, si lo hay (lo resuelve la base maestra, no el modelo). */
   clienteDelNumero?: string | undefined;
-}): Promise<SesionAsistente> {
+}): Promise<SessionAsistente> {
   if (o.jwt) {
     const claims = await o.verificar(o.jwt);
     if (claims) {
@@ -83,10 +83,10 @@ export async function resolverSesion(o: {
 }
 
 /** Si la sesión se reanuda o se reinicia: pasadas 48 h sin mensajes del cliente, el contexto se reinicia. */
-export function vigenciaSesion(ultimaActividad: Date | undefined, ahora: Date = new Date()): "reanudar" | "reiniciar" {
-  if (!ultimaActividad) return "reiniciar";
-  const horas = (ahora.getTime() - ultimaActividad.getTime()) / 3_600_000;
-  return horas > VIDA_SESION_HORAS ? "reiniciar" : "reanudar";
+export function vigenciaSession(latestActividad: Date | undefined, now: Date = new Date()): "reanudar" | "reiniciar" {
+  if (!latestActividad) return "reiniciar";
+  const horas = (now.getTime() - latestActividad.getTime()) / 3_600_000;
+  return horas > SESSION_LIFETIME_HOURS ? "reiniciar" : "reanudar";
 }
 
 /** Si quien escribe por Telegram es un administrador autorizado (el bot solo le responde a él). */
@@ -95,9 +95,9 @@ export function autorizadoTelegram(telegramId: string | undefined, admins: reado
 }
 
 /** Lee un md vecino de este fichero (rutas relativas: no hay rutas de equipo). */
-async function leerVecino(nombre: string): Promise<string> {
-  const texto = await Deno.readTextFile(new URL(`./${nombre}`, import.meta.url));
-  return texto;
+async function readVecino(name: string): Promise<string> {
+  const text = await Deno.readTextFile(new URL(`./${name}`, import.meta.url));
+  return text;
 }
 
 /** Quita el frontmatter de un md (el perfil es el cuerpo). */
@@ -106,42 +106,42 @@ function sinFrontmatter(md: string): string {
 }
 
 /** El perfil completo de un canal: `assistant.md` + el del canal, concatenados. */
-export async function perfilDe(canal: CanalAsistente): Promise<string> {
-  const comun = sinFrontmatter(await leerVecino("assistant.md"));
-  const del_canal = sinFrontmatter(await leerVecino(`assistant-${canal}.md`));
+export async function profileOf(canal: CanalAsistente): Promise<string> {
+  const comun = sinFrontmatter(await readVecino("assistant.md"));
+  const del_canal = sinFrontmatter(await readVecino(`assistant-${canal}.md`));
   return `${comun}\n\n---\n\n${del_canal}\n`;
 }
 
 /** El bloque de contexto de la sesión que se le pasa al asistente (lo que el modelo NO decide). */
-export function contextoDe(canal: CanalAsistente, e: EntradaInvocacion): string {
-  const lineas = [
+export function contextOf(canal: CanalAsistente, e: InputInvocacion): string {
+  const lines = [
     "## Contexto de esta conversación (lo fija el sistema, no el mensaje)",
     `- Aplicación: ${e.appNombre} (saludar y hablar siempre con este nombre).`,
     `- Canal: ${canal === "wpp" ? "WhatsApp (atención al cliente)" : "Telegram (administración)"}.`,
     `- Atención: ${e.sesion.atencion}${e.sesion.rol ? ` (rol verificado: ${e.sesion.rol})` : ""}.`,
   ];
   if (e.sesion.id) {
-    lineas.push(
+    lines.push(
       `- Identificador de la sesión: ${e.sesion.id} (las herramientas se llaman con --cliente ${e.sesion.id}).`,
     );
-  } else lineas.push("- Sesión sin identificar: solo información pública; ninguna herramienta de escritura.");
-  lineas.push(`- Carpeta de la app para las herramientas: ${e.appDir}`);
-  return lineas.join("\n");
+  } else lines.push("- Sesión sin identificar: solo información pública; ninguna herramienta de escritura.");
+  lines.push(`- Carpeta de la app para las herramientas: ${e.appDir}`);
+  return lines.join("\n");
 }
 
 /** Arma el comando de dsh (sin lanzarlo). */
-export async function comandoDe(
+export async function comandoOf(
   canal: CanalAsistente,
-  e: EntradaInvocacion,
-  opciones: OpcionesInvocacion = {},
+  e: InputInvocacion,
+  options: OptionsInvocacion = {},
 ): Promise<ComandoDsh> {
   const m = MODELOS[canal];
-  const prompt = `${await perfilDe(canal)}\n${contextoDe(canal, e)}\n\n## Mensaje\n\n${e.mensaje}\n`;
+  const prompt = `${await profileOf(canal)}\n${contextOf(canal, e)}\n\n## Mensaje\n\n${e.mensaje}\n`;
   const args = ["--profile", "dsh-chat-assistant"];
-  if (opciones.overlaysDir) args.push("--patch", `${opciones.overlaysDir}/${m.overlay}`);
+  if (options.overlaysDir) args.push("--patch", `${options.overlaysDir}/${m.overlay}`);
   args.push("--", "--modo", "consulta", "--canal", canal === "wpp" ? "whatsapp" : "telegram", "--app", e.iapp, prompt);
   return {
-    programa: opciones.dsh ?? "dsh",
+    programa: options.dsh ?? "dsh",
     args,
     env: {
       DSH_MODO: "consulta",
@@ -162,14 +162,14 @@ async function ejecutarDsh(c: ComandoDsh): Promise<{ codigo: number; salida: str
 /** El núcleo común: valida, arma y lanza. */
 async function invocar(
   canal: CanalAsistente,
-  e: EntradaInvocacion,
-  opciones: OpcionesInvocacion,
-): Promise<ResultadoInvocacion> {
+  e: InputInvocacion,
+  options: OptionsInvocacion,
+): Promise<InvocationResult> {
   if (canal === "tg" && !autorizadoTelegram(e.telegramId, e.administradoresTelegram)) {
-    return { ok: false, motivo: "no autorizado", respuesta: MENSAJE_SIN_PERMISOS };
+    return { ok: false, motivo: "no autorizado", respuesta: MESSAGE_SIN_PERMISSIONS };
   }
   if (canal === "tg" && e.sesion.atencion !== "administrador") {
-    return { ok: false, motivo: "la sesión de Telegram no es de administración", respuesta: MENSAJE_SIN_PERMISOS };
+    return { ok: false, motivo: "la sesión de Telegram no es de administración", respuesta: MESSAGE_SIN_PERMISSIONS };
   }
   if (canal === "wpp" && e.sesion.atencion === "administrador") {
     return {
@@ -177,19 +177,19 @@ async function invocar(
       motivo: "la administración no se hace por el WhatsApp de clientes (use el canal de Telegram)",
     };
   }
-  const reiniciada = vigenciaSesion(e.ultimaActividad, opciones.ahora) === "reiniciar";
-  const comando = await comandoDe(canal, e, opciones);
-  const r = await (opciones.ejecutar ?? ejecutarDsh)(comando);
+  const reiniciada = vigenciaSession(e.ultimaActividad, options.ahora) === "reiniciar";
+  const comando = await comandoOf(canal, e, options);
+  const r = await (options.ejecutar ?? ejecutarDsh)(comando);
   if (r.codigo !== 0) return { ok: false, motivo: `dsh terminó con código ${r.codigo}` };
   return { ok: true, respuesta: r.salida, reiniciada };
 }
 
 /** WhatsApp: atención al cliente (MiniMax M3, esfuerzo bajo). */
-export function invoke_wpp(e: EntradaInvocacion, opciones: OpcionesInvocacion = {}): Promise<ResultadoInvocacion> {
-  return invocar("wpp", e, opciones);
+export function invoke_wpp(e: InputInvocacion, options: OptionsInvocacion = {}): Promise<InvocationResult> {
+  return invocar("wpp", e, options);
 }
 
 /** Telegram: administración y notificaciones (MiniMax M3.1 Flash, esfuerzo bajo); solo para el administrador. */
-export function invoke_tg(e: EntradaInvocacion, opciones: OpcionesInvocacion = {}): Promise<ResultadoInvocacion> {
-  return invocar("tg", e, opciones);
+export function invoke_tg(e: InputInvocacion, options: OptionsInvocacion = {}): Promise<InvocationResult> {
+  return invocar("tg", e, options);
 }

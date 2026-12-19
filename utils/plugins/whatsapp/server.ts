@@ -29,84 +29,84 @@ import type {
   ServerPluginRuntime,
 } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import { ahora, ctrl, idNuevo, ms, validado } from "@Jeff-Aporta/DER/src/03-plugins/common/tablas.ts";
-import { filaPorPk, filasDe, guardarFila } from "../tables.ts";
+import { rowPorPk, rowsOf, saveRow } from "../tables.ts";
 import { whatsappPlugin } from "./index.ts";
 import {
-  ESTADOS_META,
-  type MetaMensaje,
+  STATES_META,
+  type MetaMessage,
   type MetaValue,
-  ORDEN_ESTADOS,
-  VENTANA_HORAS,
-  type VerbosWhatsapp,
+  ORDER_STATES,
+  WINDOW_HOURS,
+  type WhatsappVerbs,
   type WaApp,
   type WaAppInput,
-  type WaAsignacionInput,
-  type WaContacto,
-  type WaConversacion,
-  type WaEntrante,
-  type WaEntranteInput,
-  type WaEstadoInput,
-  type WaEvento,
-  type WaMensaje,
-  type WaNumero,
-  type WaNumeroInput,
-  type WaSalienteInput,
-  type WaTurno,
+  type WaAssignmentInput,
+  type WaContact,
+  type WaConversation,
+  type WaIncoming,
+  type WaIncomingInput,
+  type WaStateInput,
+  type WaEvent,
+  type WaMessage,
+  type WaNumber,
+  type WaNumberInput,
+  type WaOutgoingInput,
+  type WaTurn,
   type WaWebhook,
   type WhatsappConfig,
   ZMetaWebhook,
   ZWaApp,
-  ZWaAppFila,
-  ZWaAsignacion,
-  ZWaContactoFila,
-  ZWaConversacionFila,
-  ZWaEntrante,
-  ZWaEstado,
-  ZWaMensajeFila,
-  ZWaNumero,
-  ZWaNumeroFila,
-  ZWaSaliente,
+  ZWaAppRow,
+  ZWaAssignment,
+  ZWaContactRow,
+  ZWaConversationRow,
+  ZWaIncoming,
+  ZWaState,
+  ZWaMessageRow,
+  ZWaNumber,
+  ZWaNumberRow,
+  ZWaOutgoing,
   ZWhatsappConfig,
 } from "./schemas.ts";
 
 export * from "./index.ts";
 
 /** La configuración del plugin, ya validada (la del runtime, con los valores por defecto del Zod). */
-const cfgDe = (plugin: ServerPlugin): WhatsappConfig => ZWhatsappConfig.parse(plugin.cfg ?? {});
+const cfgOf = (plugin: ServerPlugin): WhatsappConfig => ZWhatsappConfig.parse(plugin.cfg ?? {});
 
 /** Alta o cambio de una app (contrato, perfil del bot, autorespuesta). */
 async function vincularApp(plugin: ServerPlugin, input: WaAppInput): Promise<WaApp> {
   const d = validado(ZWaApp, input);
-  const previa = await filaPorPk(plugin, "apps", { slug: d.slug }, ZWaAppFila);
-  const datos: Record<string, unknown> = {
+  const previa = await rowPorPk(plugin, "apps", { slug: d.slug }, ZWaAppRow);
+  const data: Record<string, unknown> = {
     nombre: d.nombre ?? previa?.nombre ?? d.slug,
     fhcre: previa?.fhcre ?? ahora(),
   };
-  if (d.perfil !== undefined) datos["perfil"] = d.perfil;
-  if (d.contrato !== undefined) datos["contrato"] = d.contrato;
-  if (d.jconfig !== undefined) datos["jconfig"] = d.jconfig;
-  if (d.bautorespuesta !== undefined) datos["bautorespuesta"] = d.bautorespuesta;
-  if (d.bactivo !== undefined) datos["bactivo"] = d.bactivo;
-  if (!previa) datos["bautorespuesta"] ??= true;
-  if (!previa) datos["bactivo"] ??= true;
-  return guardarFila(plugin, "apps", { slug: d.slug }, datos, ZWaAppFila);
+  if (d.perfil !== undefined) data["perfil"] = d.perfil;
+  if (d.contrato !== undefined) data["contrato"] = d.contrato;
+  if (d.jconfig !== undefined) data["jconfig"] = d.jconfig;
+  if (d.bautorespuesta !== undefined) data["bautorespuesta"] = d.bautorespuesta;
+  if (d.bactivo !== undefined) data["bactivo"] = d.bactivo;
+  if (!previa) data["bautorespuesta"] ??= true;
+  if (!previa) data["bactivo"] ??= true;
+  return saveRow(plugin, "apps", { slug: d.slug }, data, ZWaAppRow);
 }
 
 /** Vincula (o mueve) un número a una app existente: vincular otro número es solo esto. */
-async function vincularNumero(plugin: ServerPlugin, input: WaNumeroInput): Promise<WaNumero> {
-  const d = validado(ZWaNumero, input);
-  if (!(await filaPorPk(plugin, "apps", { slug: d.app }, ZWaAppFila))) {
+async function vincularNumber(plugin: ServerPlugin, input: WaNumberInput): Promise<WaNumber> {
+  const d = validado(ZWaNumber, input);
+  if (!(await rowPorPk(plugin, "apps", { slug: d.app }, ZWaAppRow))) {
     throw new ValidationError(`La app "${d.app}" no existe: créala antes de vincularle un número`);
   }
-  const previo = await filaPorPk(plugin, "numeros", { iphone: d.iphone }, ZWaNumeroFila);
-  const datos: Record<string, unknown> = { app: d.app, fhcre: previo?.fhcre ?? ahora() };
-  if (d.display !== undefined) datos["display"] = d.display;
-  if (d.nombre !== undefined) datos["nombre"] = d.nombre;
-  if (d.tipo !== undefined) datos["tipo"] = d.tipo;
-  if (d.bactivo !== undefined) datos["bactivo"] = d.bactivo;
-  if (!previo) datos["tipo"] ??= "prueba";
-  if (!previo) datos["bactivo"] ??= true;
-  return guardarFila(plugin, "numeros", { iphone: d.iphone }, datos, ZWaNumeroFila);
+  const previo = await rowPorPk(plugin, "numeros", { iphone: d.iphone }, ZWaNumberRow);
+  const data: Record<string, unknown> = { app: d.app, fhcre: previo?.fhcre ?? ahora() };
+  if (d.display !== undefined) data["display"] = d.display;
+  if (d.nombre !== undefined) data["nombre"] = d.nombre;
+  if (d.tipo !== undefined) data["tipo"] = d.tipo;
+  if (d.bactivo !== undefined) data["bactivo"] = d.bactivo;
+  if (!previo) data["tipo"] ??= "prueba";
+  if (!previo) data["bactivo"] ??= true;
+  return saveRow(plugin, "numeros", { iphone: d.iphone }, data, ZWaNumberRow);
 }
 
 /**
@@ -116,17 +116,17 @@ async function vincularNumero(plugin: ServerPlugin, input: WaNumeroInput): Promi
  * ya existe, su app se respeta: un `app.yml` que declara el número NO pisa lo que ya se cambió en caliente. Solo se
  * rellenan los datos que faltaban (el teléfono visible y el nombre).
  */
-async function sembrarNumero(plugin: ServerPlugin, input: WaNumeroInput): Promise<WaNumero> {
-  const d = validado(ZWaNumero, input);
-  const previo = await filaPorPk(plugin, "numeros", { iphone: d.iphone }, ZWaNumeroFila);
-  if (!previo) return vincularNumero(plugin, d);
-  const datos: Record<string, unknown> = {};
-  if (!previo.display && d.display) datos["display"] = d.display;
-  if (!previo.nombre && d.nombre) datos["nombre"] = d.nombre;
+async function sembrarNumber(plugin: ServerPlugin, input: WaNumberInput): Promise<WaNumber> {
+  const d = validado(ZWaNumber, input);
+  const previo = await rowPorPk(plugin, "numeros", { iphone: d.iphone }, ZWaNumberRow);
+  if (!previo) return vincularNumber(plugin, d);
+  const data: Record<string, unknown> = {};
+  if (!previo.display && d.display) data["display"] = d.display;
+  if (!previo.nombre && d.nombre) data["nombre"] = d.nombre;
   // El tipo solo sube (prueba → producción): el `secrets.json` es la autoridad de qué es de producción.
-  if (d.tipo === "produccion" && previo.tipo !== "produccion") datos["tipo"] = "produccion";
-  if (!Object.keys(datos).length) return previo;
-  return guardarFila(plugin, "numeros", { iphone: d.iphone }, datos, ZWaNumeroFila);
+  if (d.tipo === "produccion" && previo.tipo !== "produccion") data["tipo"] = "produccion";
+  if (!Object.keys(data).length) return previo;
+  return saveRow(plugin, "numeros", { iphone: d.iphone }, data, ZWaNumberRow);
 }
 
 /**
@@ -135,70 +135,70 @@ async function sembrarNumero(plugin: ServerPlugin, input: WaNumeroInput): Promis
  * - La app tiene que existir: si no, se rechaza (no se guarda una asignación imposible).
  * - No toca el resto de los datos del número (teléfono visible, nombre, tipo).
  */
-async function asignarNumero(plugin: ServerPlugin, input: WaAsignacionInput): Promise<WaNumero> {
-  const d = validado(ZWaAsignacion, input);
+async function asignarNumber(plugin: ServerPlugin, input: WaAssignmentInput): Promise<WaNumber> {
+  const d = validado(ZWaAssignment, input);
   const app = d.app.trim();
   if (!app) throw new ValidationError("Hace falta la app del número (la genérica, si se deja sin app asignada)");
-  if (!(await filaPorPk(plugin, "apps", { slug: app }, ZWaAppFila))) {
+  if (!(await rowPorPk(plugin, "apps", { slug: app }, ZWaAppRow))) {
     throw new ValidationError(`La app "${app}" no existe: no se puede asignar`);
   }
-  const previo = await filaPorPk(plugin, "numeros", { iphone: d.iphone }, ZWaNumeroFila);
-  const datos: Record<string, unknown> = { app, fhcre: previo?.fhcre ?? ahora() };
-  if (d.display !== undefined) datos["display"] = d.display;
-  if (d.nombre !== undefined) datos["nombre"] = d.nombre;
-  if (d.tipo !== undefined) datos["tipo"] = d.tipo;
-  if (d.activa !== undefined) datos["bactivo"] = d.activa;
-  if (!previo) datos["tipo"] ??= "prueba";
-  if (!previo) datos["bactivo"] ??= true;
-  return guardarFila(plugin, "numeros", { iphone: d.iphone }, datos, ZWaNumeroFila);
+  const previo = await rowPorPk(plugin, "numeros", { iphone: d.iphone }, ZWaNumberRow);
+  const data: Record<string, unknown> = { app, fhcre: previo?.fhcre ?? ahora() };
+  if (d.display !== undefined) data["display"] = d.display;
+  if (d.nombre !== undefined) data["nombre"] = d.nombre;
+  if (d.tipo !== undefined) data["tipo"] = d.tipo;
+  if (d.activa !== undefined) data["bactivo"] = d.activa;
+  if (!previo) data["tipo"] ??= "prueba";
+  if (!previo) data["bactivo"] ??= true;
+  return saveRow(plugin, "numeros", { iphone: d.iphone }, data, ZWaNumberRow);
 }
 
 /** Los números activos. */
-function numeros(plugin: ServerPlugin): Promise<WaNumero[]> {
-  const consulta: QuerySpec<WaNumero> = { where: { bactivo: true }, orderBy: ["iphone"] };
-  return filasDe(plugin, "numeros", consulta, ZWaNumeroFila);
+function numbers(plugin: ServerPlugin): Promise<WaNumber[]> {
+  const query: QuerySpec<WaNumber> = { where: { bactivo: true }, orderBy: ["iphone"] };
+  return rowsOf(plugin, "numeros", query, ZWaNumberRow);
 }
 
 /** TODOS los números (también los desactivados): la tabla de asignación completa. */
-function numerosTodos(plugin: ServerPlugin): Promise<WaNumero[]> {
-  const consulta: QuerySpec<WaNumero> = { orderBy: ["iphone"] };
-  return filasDe(plugin, "numeros", consulta, ZWaNumeroFila);
+function numbersAll(plugin: ServerPlugin): Promise<WaNumber[]> {
+  const query: QuerySpec<WaNumber> = { orderBy: ["iphone"] };
+  return rowsOf(plugin, "numeros", query, ZWaNumberRow);
 }
 
 /** La fila de un número (su asignación), esté activa o no. */
-function numero(plugin: ServerPlugin, iphone: string): Promise<WaNumero | null> {
-  return filaPorPk(plugin, "numeros", { iphone }, ZWaNumeroFila);
+function numero(plugin: ServerPlugin, iphone: string): Promise<WaNumber | null> {
+  return rowPorPk(plugin, "numeros", { iphone }, ZWaNumberRow);
 }
 
 /** La app con ese slug (la fila, esté activa o no; `null` si no existe). */
 function app(plugin: ServerPlugin, slug: string): Promise<WaApp | null> {
-  return filaPorPk(plugin, "apps", { slug }, ZWaAppFila);
+  return rowPorPk(plugin, "apps", { slug }, ZWaAppRow);
 }
 
 /** La app activa que atiende un número (null si el número no está vinculado o su app está inactiva). */
-async function appDeNumero(plugin: ServerPlugin, iphone: string): Promise<WaApp | null> {
-  const n = await filaPorPk(plugin, "numeros", { iphone }, ZWaNumeroFila);
+async function appOfNumber(plugin: ServerPlugin, iphone: string): Promise<WaApp | null> {
+  const n = await rowPorPk(plugin, "numeros", { iphone }, ZWaNumberRow);
   if (!n || !n.bactivo || !n.app) return null;
-  const a = await filaPorPk(plugin, "apps", { slug: n.app }, ZWaAppFila);
+  const a = await rowPorPk(plugin, "apps", { slug: n.app }, ZWaAppRow);
   return a && a.bactivo ? a : null;
 }
 
 /** El contacto de un `wa_id` (lo crea si no existe; refresca nombre y última actividad). */
-async function contactoDe(
+async function contactOf(
   plugin: ServerPlugin,
   waid: string,
-  nombre: string | null | undefined,
+  name: string | null | undefined,
   fh: string,
-): Promise<WaContacto> {
+): Promise<WaContact> {
   const c = ctrl(plugin, "contactos");
-  const consulta: QuerySpec<WaContacto> = { where: { waid }, pageSize: 1 };
-  const [previo] = await filasDe(plugin, "contactos", consulta, ZWaContactoFila);
+  const query: QuerySpec<WaContact> = { where: { waid }, pageSize: 1 };
+  const [previo] = await rowsOf(plugin, "contactos", query, ZWaContactRow);
   if (!previo) {
-    const nuevo: WaContacto = { id: idNuevo(), waid, nombre: nombre ?? null, fhcre: fh, fhult: fh };
-    await c.post(c.pojo(nuevo));
-    return nuevo;
+    const created: WaContact = { id: idNuevo(), waid, nombre: name ?? null, fhcre: fh, fhult: fh };
+    await c.post(c.pojo(created));
+    return created;
   }
-  const cambio: WaContacto = { ...previo, nombre: nombre ?? previo.nombre, fhult: fh };
+  const cambio: WaContact = { ...previo, nombre: name ?? previo.nombre, fhult: fh };
   await c.put(c.pojo(cambio));
   return cambio;
 }
@@ -208,63 +208,63 @@ async function abrirConversacion(
   plugin: ServerPlugin,
   icontacto: string,
   iphone: string,
-  entrante = true,
+  incoming = true,
   fh?: string,
-): Promise<WaConversacion> {
+): Promise<WaConversation> {
   const c = ctrl(plugin, "conversaciones");
-  const ahoraMs = fh ? ms(fh) : Date.now();
-  const ventana = (cfgDe(plugin).ventanaHoras ?? VENTANA_HORAS) * 3600_000;
-  const consulta: QuerySpec<WaConversacion> = {
+  const nowMs = fh ? ms(fh) : Date.now();
+  const window = (cfgOf(plugin).ventanaHoras ?? WINDOW_HOURS) * 3600_000;
+  const query: QuerySpec<WaConversation> = {
     where: { icontacto, iphone, estado: "abierta" },
     orderBy: ["-id"],
     pageSize: 1,
   };
-  const [actual] = await filasDe(plugin, "conversaciones", consulta, ZWaConversacionFila);
-  const vigente = !!actual?.fhventana && ms(actual.fhventana) > ahoraMs;
-  if (actual && (vigente || !entrante || !actual.fhventana)) {
-    if (!entrante) return actual;
-    const hasta = Math.max(actual.fhventana ? ms(actual.fhventana) : 0, ahoraMs + ventana);
-    const cambio: WaConversacion = {
-      ...actual,
-      fhventana: new Date(hasta).toISOString(),
-      fhult: new Date(Math.max(ahoraMs, actual.fhult ? ms(actual.fhult) : 0)).toISOString(),
+  const [current] = await rowsOf(plugin, "conversaciones", query, ZWaConversationRow);
+  const vigente = !!current?.fhventana && ms(current.fhventana) > nowMs;
+  if (current && (vigente || !incoming || !current.fhventana)) {
+    if (!incoming) return current;
+    const until = Math.max(current.fhventana ? ms(current.fhventana) : 0, nowMs + window);
+    const cambio: WaConversation = {
+      ...current,
+      fhventana: new Date(until).toISOString(),
+      fhult: new Date(Math.max(nowMs, current.fhult ? ms(current.fhult) : 0)).toISOString(),
     };
     await c.put(c.pojo(cambio));
     return cambio;
   }
-  if (actual) await c.put(c.pojo({ ...actual, estado: "cerrada" }));
-  const numero = await filaPorPk(plugin, "numeros", { iphone }, ZWaNumeroFila);
-  const nueva: WaConversacion = {
+  if (current) await c.put(c.pojo({ ...current, estado: "cerrada" }));
+  const numero = await rowPorPk(plugin, "numeros", { iphone }, ZWaNumberRow);
+  const nueva: WaConversation = {
     id: idNuevo(),
     icontacto,
     iphone,
     app: numero?.app || null,
     estado: "abierta",
-    fhventana: entrante ? new Date(ahoraMs + ventana).toISOString() : null,
-    fhabierta: new Date(ahoraMs).toISOString(),
-    fhult: new Date(ahoraMs).toISOString(),
+    fhventana: incoming ? new Date(nowMs + window).toISOString() : null,
+    fhabierta: new Date(nowMs).toISOString(),
+    fhult: new Date(nowMs).toISOString(),
   };
   await c.post(c.pojo(nueva));
   return nueva;
 }
 
 /** Un mensaje por su `wamid` (o null). */
-async function porWamid(plugin: ServerPlugin, wamid: string): Promise<WaMensaje | null> {
-  const consulta: QuerySpec<WaMensaje> = { where: { wamid }, pageSize: 1 };
-  const [m] = await filasDe(plugin, "mensajes", consulta, ZWaMensajeFila);
+async function porWamid(plugin: ServerPlugin, wamid: string): Promise<WaMessage | null> {
+  const query: QuerySpec<WaMessage> = { where: { wamid }, pageSize: 1 };
+  const [m] = await rowsOf(plugin, "mensajes", query, ZWaMessageRow);
   return m ?? null;
 }
 
 /** El resultado de un entrante ya guardado (reintento de Meta): mismas filas, `nuevo: false`. */
-async function repetido(plugin: ServerPlugin, mensaje: WaMensaje): Promise<WaEntrante> {
-  const conversacion = await filaPorPk(plugin, "conversaciones", { id: mensaje.iconversacion }, ZWaConversacionFila);
+async function repetido(plugin: ServerPlugin, message: WaMessage): Promise<WaIncoming> {
+  const conversacion = await rowPorPk(plugin, "conversaciones", { id: message.iconversacion }, ZWaConversationRow);
   if (!conversacion) {
-    throw new Error(`El mensaje repetido "${mensaje.wamid}" apunta a una conversación que no existe`);
+    throw new Error(`El mensaje repetido "${message.wamid}" apunta a una conversación que no existe`);
   }
-  const contacto = await filaPorPk(plugin, "contactos", { id: conversacion.icontacto }, ZWaContactoFila);
-  if (!contacto) throw new Error(`La conversación "${conversacion.id}" apunta a un contacto que no existe`);
-  const app = await appDeNumero(plugin, conversacion.iphone);
-  return { nuevo: false, mensaje, conversacion, contacto, app };
+  const contact = await rowPorPk(plugin, "contactos", { id: conversacion.icontacto }, ZWaContactRow);
+  if (!contact) throw new Error(`La conversación "${conversacion.id}" apunta a un contacto que no existe`);
+  const app = await appOfNumber(plugin, conversacion.iphone);
+  return { nuevo: false, mensaje: message, conversacion, contacto: contact, app };
 }
 
 /**
@@ -283,36 +283,36 @@ async function repetido(plugin: ServerPlugin, mensaje: WaMensaje): Promise<WaEnt
 async function anotarDisplay(plugin: ServerPlugin, iphone: string, display: string | undefined | null): Promise<void> {
   try {
     const tel = String(display ?? "").trim().slice(0, 40);
-    const n = await filaPorPk(plugin, "numeros", { iphone }, ZWaNumeroFila);
+    const n = await rowPorPk(plugin, "numeros", { iphone }, ZWaNumberRow);
     if (n) {
-      if (tel && !n.display) await guardarFila(plugin, "numeros", { iphone }, { display: tel }, ZWaNumeroFila);
+      if (tel && !n.display) await saveRow(plugin, "numeros", { iphone }, { display: tel }, ZWaNumberRow);
       return;
     }
-    const generica = String(cfgDe(plugin).appGenerica ?? "").trim();
-    if (!generica) return;
-    if (!(await filaPorPk(plugin, "apps", { slug: generica }, ZWaAppFila))) return;
-    await guardarFila(plugin, "numeros", { iphone }, {
-      app: generica,
+    const generic = String(cfgOf(plugin).appGenerica ?? "").trim();
+    if (!generic) return;
+    if (!(await rowPorPk(plugin, "apps", { slug: generic }, ZWaAppRow))) return;
+    await saveRow(plugin, "numeros", { iphone }, {
+      app: generic,
       display: tel || null,
       tipo: "prueba",
       bactivo: true,
       fhcre: ahora(),
-    }, ZWaNumeroFila);
+    }, ZWaNumberRow);
   } catch {
     // El registro del número es un extra: si falla, el mensaje sigue su camino (nadie se queda mudo).
   }
 }
 
 /** Guarda un entrante UNA sola vez por `wamid`; abre o reusa la conversación y extiende su ventana. */
-async function registrarEntrante(plugin: ServerPlugin, input: WaEntranteInput): Promise<WaEntrante> {
-  const d = validado(ZWaEntrante, input);
+async function registrarIncoming(plugin: ServerPlugin, input: WaIncomingInput): Promise<WaIncoming> {
+  const d = validado(ZWaIncoming, input);
   const fh = d.fh ?? ahora();
   const previo = await porWamid(plugin, d.wamid);
   if (previo) return repetido(plugin, previo);
-  const contacto = await contactoDe(plugin, d.waid, d.nombre, fh);
+  const contact = await contactOf(plugin, d.waid, d.nombre, fh);
   await anotarDisplay(plugin, d.iphone, d.display);
-  const conversacion = await abrirConversacion(plugin, contacto.id, d.iphone, true, fh);
-  const mensaje: WaMensaje = {
+  const conversacion = await abrirConversacion(plugin, contact.id, d.iphone, true, fh);
+  const message: WaMessage = {
     id: idNuevo(),
     wamid: d.wamid,
     iconversacion: conversacion.id,
@@ -327,28 +327,28 @@ async function registrarEntrante(plugin: ServerPlugin, input: WaEntranteInput): 
   };
   const c = ctrl(plugin, "mensajes");
   try {
-    await c.post(c.pojo(mensaje));
+    await c.post(c.pojo(message));
   } catch (e) {
     // Dos entregas simultáneas del mismo wamid: la segunda choca con el UNIQUE y se trata como repetida.
     const ya = await porWamid(plugin, d.wamid);
     if (ya) return repetido(plugin, ya);
     throw e;
   }
-  const app = await appDeNumero(plugin, d.iphone);
-  return { nuevo: true, mensaje, conversacion, contacto, app };
+  const app = await appOfNumber(plugin, d.iphone);
+  return { nuevo: true, mensaje: message, conversacion, contacto: contact, app };
 }
 
 /** Guarda un saliente (enviado con `wamid`, `pendiente` sin él, o `fallido` con su `error`). Idempotente por `wamid`. */
-async function guardarSaliente(plugin: ServerPlugin, input: WaSalienteInput): Promise<WaMensaje> {
-  const d = validado(ZWaSaliente, input);
+async function saveOutgoing(plugin: ServerPlugin, input: WaOutgoingInput): Promise<WaMessage> {
+  const d = validado(ZWaOutgoing, input);
   if (d.wamid) {
     const ya = await porWamid(plugin, d.wamid);
     if (ya) return ya;
   }
-  const conv = await filaPorPk(plugin, "conversaciones", { id: d.iconversacion }, ZWaConversacionFila);
+  const conv = await rowPorPk(plugin, "conversaciones", { id: d.iconversacion }, ZWaConversationRow);
   if (!conv) throw new ValidationError(`La conversación "${d.iconversacion}" no existe`);
   const fh = ahora();
-  const mensaje: WaMensaje = {
+  const message: WaMessage = {
     id: idNuevo(),
     wamid: d.wamid ?? null,
     iconversacion: d.iconversacion,
@@ -362,10 +362,10 @@ async function guardarSaliente(plugin: ServerPlugin, input: WaSalienteInput): Pr
     fhestado: fh,
   };
   const c = ctrl(plugin, "mensajes");
-  await c.post(c.pojo(mensaje));
+  await c.post(c.pojo(message));
   const cc = ctrl(plugin, "conversaciones");
   await cc.put(cc.pojo({ ...conv, fhult: fh }));
-  return mensaje;
+  return message;
 }
 
 /**
@@ -377,36 +377,36 @@ async function guardarSaliente(plugin: ServerPlugin, input: WaSalienteInput): Pr
  * NO TOCA NADA MÁS: el tipo sigue siendo el del medio (`audio`) y el JSON crudo se queda: el historial ya
  * tiene el texto y el tipo dice de dónde salió.
  */
-async function anotarTranscripcion(plugin: ServerPlugin, id: string, texto: string): Promise<WaMensaje | null> {
-  const t = String(texto ?? "").trim();
+async function anotarTranscripcion(plugin: ServerPlugin, id: string, text: string): Promise<WaMessage | null> {
+  const t = String(text ?? "").trim();
   if (!id || !t) return null;
-  const m = await filaPorPk(plugin, "mensajes", { id }, ZWaMensajeFila);
+  const m = await rowPorPk(plugin, "mensajes", { id }, ZWaMessageRow);
   if (!m) return null;
-  const cambio: WaMensaje = { ...m, texto: t };
+  const cambio: WaMessage = { ...m, texto: t };
   const c = ctrl(plugin, "mensajes");
   await c.put(c.pojo(cambio));
   return cambio;
 }
 
 /** Traduce el estado de Meta y lo aplica sin retroceder; null si el `wamid` no es nuestro. */
-async function actualizarEstado(plugin: ServerPlugin, input: WaEstadoInput): Promise<WaMensaje | null> {
-  const d = validado(ZWaEstado, input);
+async function actualizarState(plugin: ServerPlugin, input: WaStateInput): Promise<WaMessage | null> {
+  const d = validado(ZWaState, input);
   const m = await porWamid(plugin, d.wamid);
   if (!m) return null;
-  const estado = ESTADOS_META[d.status] ?? "fallido";
-  if (ORDEN_ESTADOS[estado] < ORDEN_ESTADOS[m.estado]) return m;
-  const cambio: WaMensaje = { ...m, estado, error: d.error ?? m.error, fhestado: d.fh ?? ahora() };
+  const state = STATES_META[d.status] ?? "fallido";
+  if (ORDER_STATES[state] < ORDER_STATES[m.estado]) return m;
+  const cambio: WaMessage = { ...m, estado: state, error: d.error ?? m.error, fhestado: d.fh ?? ahora() };
   const c = ctrl(plugin, "mensajes");
   await c.put(c.pojo(cambio));
   return cambio;
 }
 
 /** Los últimos `max` turnos con texto de una conversación, en orden cronológico (entrante = user). */
-async function historial(plugin: ServerPlugin, iconversacion: string, max?: number): Promise<WaTurno[]> {
-  const tope = Math.min(Math.max(max ?? cfgDe(plugin).historial ?? 20, 1), 200);
-  const consulta: QuerySpec<WaMensaje> = { where: { iconversacion }, orderBy: ["-id"], pageSize: tope };
-  const filas = await filasDe(plugin, "mensajes", consulta, ZWaMensajeFila);
-  return filas.filter((m) => m.texto).reverse().map((m) => ({
+async function history(plugin: ServerPlugin, iconversacion: string, max?: number): Promise<WaTurn[]> {
+  const tope = Math.min(Math.max(max ?? cfgOf(plugin).historial ?? 20, 1), 200);
+  const query: QuerySpec<WaMessage> = { where: { iconversacion }, orderBy: ["-id"], pageSize: tope };
+  const rows = await rowsOf(plugin, "mensajes", query, ZWaMessageRow);
+  return rows.filter((m) => m.texto).reverse().map((m) => ({
     role: m.direccion === "entrante" ? "user" : "assistant",
     content: String(m.texto),
     fh: m.fhcre,
@@ -414,24 +414,24 @@ async function historial(plugin: ServerPlugin, iconversacion: string, max?: numb
 }
 
 /** ¿Se puede mandar texto libre? (ventana de servicio vigente). Fuera de ella solo van plantillas. */
-async function ventanaAbierta(plugin: ServerPlugin, iconversacion: string, fh?: string): Promise<boolean> {
-  const conv = await filaPorPk(plugin, "conversaciones", { id: iconversacion }, ZWaConversacionFila);
+async function windowOpen(plugin: ServerPlugin, iconversacion: string, fh?: string): Promise<boolean> {
+  const conv = await rowPorPk(plugin, "conversaciones", { id: iconversacion }, ZWaConversationRow);
   if (!conv?.fhventana || conv.estado !== "abierta") return false;
   return ms(conv.fhventana) > (fh ? ms(fh) : Date.now());
 }
 
 /** Guarda el evento crudo del webhook (todo lo que llega, para auditar y reprocesar). */
-async function registrarEvento(
+async function registrarEvent(
   plugin: ServerPlugin,
-  campo: string,
+  field: string,
   payload: unknown,
   iphone?: string | null,
-): Promise<WaEvento> {
+): Promise<WaEvent> {
   const c = ctrl(plugin, "eventos");
-  const e: WaEvento = {
+  const e: WaEvent = {
     id: idNuevo(),
     iphone: iphone ?? null,
-    campo: String(campo || "desconocido").slice(0, 60),
+    campo: String(field || "desconocido").slice(0, 60),
     jpayload: payload ?? null,
     fhcre: ahora(),
   };
@@ -440,14 +440,14 @@ async function registrarEvento(
 }
 
 /** El texto legible de un mensaje de Meta (texto, botón, lista, pie de foto, reacción o ubicación). */
-function textoDe(m: MetaMensaje): string | null {
+function textOf(m: MetaMessage): string | null {
   const t = m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ??
     m.image?.caption ?? m.video?.caption ?? m.document?.caption ?? m.reaction?.emoji ?? m.location?.name ?? null;
   return t ?? null;
 }
 
 /** Fecha ISO de un `timestamp` de Meta (segundos); ahora si no viene o no es válido. */
-function fhDe(ts: string | number | null | undefined): string {
+function fhOf(ts: string | number | null | undefined): string {
   const n = Number(ts);
   return Number.isFinite(n) && n > 0 ? new Date(n * 1000).toISOString() : ahora();
 }
@@ -465,21 +465,21 @@ async function procesarWebhook(plugin: ServerPlugin, payload: unknown): Promise<
     for (const change of entry.changes ?? []) {
       const valor: MetaValue = change.value ?? {};
       const iphone = valor.metadata?.phone_number_id ? String(valor.metadata.phone_number_id) : null;
-      await registrarEvento(plugin, String(change.field ?? "desconocido"), valor, iphone);
+      await registrarEvent(plugin, String(change.field ?? "desconocido"), valor, iphone);
       r.eventos++;
-      const contactos = valor.contacts ?? [];
+      const contacts = valor.contacts ?? [];
       for (const m of valor.messages ?? []) {
         if (!iphone || !m.from || !m.id) continue;
-        const contacto = contactos.find((x) => x.wa_id === m.from) ?? contactos[0];
-        const e = await registrarEntrante(plugin, {
+        const contact = contacts.find((x) => x.wa_id === m.from) ?? contacts[0];
+        const e = await registrarIncoming(plugin, {
           iphone,
           waid: m.from,
           wamid: m.id,
-          nombre: contacto?.profile?.name ?? null,
+          nombre: contact?.profile?.name ?? null,
           tipo: m.type ?? "text",
-          texto: textoDe(m),
+          texto: textOf(m),
           payload: m,
-          fh: fhDe(m.timestamp),
+          fh: fhOf(m.timestamp),
           display: valor.metadata?.display_phone_number ?? null,
         });
         r.entrantes++;
@@ -489,7 +489,7 @@ async function procesarWebhook(plugin: ServerPlugin, payload: unknown): Promise<
         if (!s.id || !s.status) continue;
         const err = s.errors?.[0];
         const error = err ? `${err.code ?? ""} ${err.title ?? err.message ?? ""}`.trim() : null;
-        await actualizarEstado(plugin, { wamid: s.id, status: s.status, error, fh: fhDe(s.timestamp) });
+        await actualizarState(plugin, { wamid: s.id, status: s.status, error, fh: fhOf(s.timestamp) });
         r.estados++;
       }
     }
@@ -498,33 +498,33 @@ async function procesarWebhook(plugin: ServerPlugin, payload: unknown): Promise<
 }
 
 /** Las últimas conversaciones (de un número o de todos), por última actividad. */
-function conversaciones(plugin: ServerPlugin, iphone?: string, limite = 50): Promise<WaConversacion[]> {
+function conversaciones(plugin: ServerPlugin, iphone?: string, limite = 50): Promise<WaConversation[]> {
   const tope = Math.min(Math.max(limite, 1), 200);
-  const consulta: QuerySpec<WaConversacion> = iphone
+  const query: QuerySpec<WaConversation> = iphone
     ? { where: { iphone }, orderBy: ["-fhult"], pageSize: tope }
     : { orderBy: ["-fhult"], pageSize: tope };
-  return filasDe(plugin, "conversaciones", consulta, ZWaConversacionFila);
+  return rowsOf(plugin, "conversaciones", query, ZWaConversationRow);
 }
 
 /** Los verbos del plugin, atados a un plugin armado (lo que `setup` y `crearWhatsapp` le cuelgan). */
-function verbosDe(plugin: ServerPlugin): VerbosWhatsapp {
+function verbosOf(plugin: ServerPlugin): WhatsappVerbs {
   return {
     vincularApp: (input) => vincularApp(plugin, input),
-    vincularNumero: (input) => vincularNumero(plugin, input),
-    numeros: () => numeros(plugin),
-    numerosTodos: () => numerosTodos(plugin),
+    vincularNumero: (input) => vincularNumber(plugin, input),
+    numeros: () => numbers(plugin),
+    numerosTodos: () => numbersAll(plugin),
     numero: (iphone) => numero(plugin, iphone),
     app: (slug) => app(plugin, slug),
-    asignarNumero: (input) => asignarNumero(plugin, input),
-    appDeNumero: (iphone) => appDeNumero(plugin, iphone),
-    registrarEntrante: (input) => registrarEntrante(plugin, input),
-    abrirConversacion: (icontacto, iphone, entrante, fh) => abrirConversacion(plugin, icontacto, iphone, entrante, fh),
-    guardarSaliente: (input) => guardarSaliente(plugin, input),
-    anotarTranscripcion: (id, texto) => anotarTranscripcion(plugin, id, texto),
-    actualizarEstado: (input) => actualizarEstado(plugin, input),
-    historial: (iconversacion, max) => historial(plugin, iconversacion, max),
-    ventanaAbierta: (iconversacion, fh) => ventanaAbierta(plugin, iconversacion, fh),
-    registrarEvento: (campo, payload, iphone) => registrarEvento(plugin, campo, payload, iphone),
+    asignarNumero: (input) => asignarNumber(plugin, input),
+    appDeNumero: (iphone) => appOfNumber(plugin, iphone),
+    registrarEntrante: (input) => registrarIncoming(plugin, input),
+    abrirConversacion: (icontacto, iphone, incoming, fh) => abrirConversacion(plugin, icontacto, iphone, incoming, fh),
+    guardarSaliente: (input) => saveOutgoing(plugin, input),
+    anotarTranscripcion: (id, text) => anotarTranscripcion(plugin, id, text),
+    actualizarEstado: (input) => actualizarState(plugin, input),
+    historial: (iconversacion, max) => history(plugin, iconversacion, max),
+    ventanaAbierta: (iconversacion, fh) => windowOpen(plugin, iconversacion, fh),
+    registrarEvento: (field, payload, iphone) => registrarEvent(plugin, field, payload, iphone),
     procesarWebhook: (payload) => procesarWebhook(plugin, payload),
     conversaciones: (iphone, limite) => conversaciones(plugin, iphone, limite),
   };
@@ -541,26 +541,26 @@ export const whatsappServer: ServerPluginDef = Obj.insert(whatsappPlugin, {
   },
   irregularPaths: {
     conversaciones: {
-      handler(this: ServerPlugin, i: ExtraRouteInput): Promise<WaConversacion[]> {
+      handler(this: ServerPlugin, i: ExtraRouteInput): Promise<WaConversation[]> {
         return conversaciones(this, i.query.get("iphone") ?? undefined, Number(i.query.get("limite") ?? 50) || 50);
       },
     },
     historial: {
-      handler(this: ServerPlugin, i: ExtraRouteInput): Promise<WaTurno[]> {
+      handler(this: ServerPlugin, i: ExtraRouteInput): Promise<WaTurn[]> {
         const iconversacion = i.query.get("iconversacion");
         if (!iconversacion) throw new ValidationError("Falta `iconversacion`");
-        return historial(this, iconversacion, Number(i.query.get("max") ?? 0) || undefined);
+        return history(this, iconversacion, Number(i.query.get("max") ?? 0) || undefined);
       },
     },
     vincular: {
-      handler(this: ServerPlugin, i: ExtraRouteInput): Promise<WaNumero> {
-        return vincularNumero(this, validado(ZWaNumero, i.body));
+      handler(this: ServerPlugin, i: ExtraRouteInput): Promise<WaNumber> {
+        return vincularNumber(this, validado(ZWaNumber, i.body));
       },
     },
   },
   /** En el server, los verbos son métodos directos (sin HTTP): sustituyen a los `ops` de cliente. */
   setup(this: ServerPlugin) {
-    Object.assign(this, verbosDe(this));
+    Object.assign(this, verbosOf(this));
   },
   /** Crea sus tablas (y les suma columnas nuevas) en cualquier motor y deja creadas las apps y números de `cfg`. */
   async seed(this: ServerPlugin) {
@@ -568,15 +568,15 @@ export const whatsappServer: ServerPluginDef = Obj.insert(whatsappPlugin, {
       await c.seed();
       await c.syncSchema({ keepExtra: true });
     }
-    const cfg = cfgDe(this);
+    const cfg = cfgOf(this);
     for (const a of cfg.apps ?? []) await vincularApp(this, a);
     // La siembra RESPETA la asignación que ya está en caliente: un app.yml que declara el número no lo pisa.
-    for (const n of cfg.numeros ?? []) await sembrarNumero(this, n);
+    for (const n of cfg.numeros ?? []) await sembrarNumber(this, n);
   },
 });
 
 /** `createServer(whatsappServer, runtime)` con los verbos tipados. */
-export function crearWhatsapp(runtime: ServerPluginRuntime): ServerPlugin & VerbosWhatsapp {
+export function createWhatsapp(runtime: ServerPluginRuntime): ServerPlugin & WhatsappVerbs {
   const plugin = createServer(whatsappServer, runtime);
-  return Object.assign(plugin, verbosDe(plugin));
+  return Object.assign(plugin, verbosOf(plugin));
 }

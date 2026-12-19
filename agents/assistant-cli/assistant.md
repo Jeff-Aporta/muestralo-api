@@ -8,8 +8,8 @@ aliases: [assistant, personalidad, reglas comunes]
 # La personalidad común de los asistentes
 
 > Este fichero (con `assistant-wpp.md` y `assistant-tg.md`) es la **fuente de verdad de la personalidad** de los bots
-> de mensajería. El código **no** lleva la personalidad escrita: la **lee de aquí** (`src/personalidad.ts` de cada bot,
-> en `agents/scripts/mensajeria/`). Cambiar el tono, las reglas o los límites es **editar este fichero**: no es tocar
+> de mensajería. El código **no** lleva la personalidad escrita: la **lee de aquí** (`src/personality.ts` de cada bot,
+> en `agents/scripts/messaging/`). Cambiar el tono, las reglas o los límites es **editar este fichero**: no es tocar
 > código ni recompilar nada.
 >
 > Lo que hay aquí es **lo de los dos canales**. Lo que es de un canal (WhatsApp o Telegram) va en su fichero.
@@ -79,4 +79,4 @@ detectores.
 | Las reglas del canal de Telegram | [`assistant-tg.md`](assistant-tg.md) |
 | El patrón del perfil de asistente de una app | [`assistant-app.md`](assistant-app.md) |
 | Los procedimientos (CÓMO) | [`../runbooks/`](../runbooks/) |
-| Los intermediarios de mensajería (el código) | [`../scripts/mensajeria/`](../scripts/mensajeria/) |
+| Los intermediarios de mensajería (el código) | [`../scripts/messaging/`](../scripts/messaging/) |

@@ -13,58 +13,58 @@
  * cuelga, el watchdog del sistema lo mata y lo vuelve a levantar; si muere del todo, systemd lo levanta también.
  */
 
-import { construirApi } from "./src/api.ts";
-import { cargarApp, carpetaDeApp, configModoBase, hayArchivoDeApp } from "./src/config.ts";
-import { falloDeSistema, registrarFallo } from "./src/errors.ts";
-import type { AppCargada } from "./src/schemas.ts";
-import { arrancarLatido, crearNotificador } from "./src/service.ts";
+import { buildApi } from "./src/api.ts";
+import { loadApp, appFolder, baseModeConfig, hasAppFile } from "./src/config.ts";
+import { failureOfSystem, registrarFailure } from "./src/errors.ts";
+import type { AppLoaded } from "./src/schemas.ts";
+import { startHeartbeat, createNotifier } from "./src/service.ts";
 
 /** Qué app se sirve: la del entorno, la de este directorio o la base pelada. */
-async function appDelProceso(): Promise<AppCargada> {
-  const dir = carpetaDeApp();
-  if (dir) return cargarApp(dir);
+async function appDelProceso(): Promise<AppLoaded> {
+  const dir = appFolder();
+  if (dir) return loadApp(dir);
   const aqui = Deno.cwd();
-  if (await hayArchivoDeApp(aqui)) return cargarApp(aqui);
-  return { config: configModoBase(), extension: {}, dir: aqui, modoBase: true };
+  if (await hasAppFile(aqui)) return loadApp(aqui);
+  return { config: baseModeConfig(), extension: {}, dir: aqui, modoBase: true };
 }
 
 /** El proceso. */
-async function principal(): Promise<void> {
+async function main(): Promise<void> {
   const app = await appDelProceso();
-  const api = await construirApi({ config: app.config, extension: app.extension, base: app.dir });
+  const api = await buildApi({ config: app.config, extension: app.extension, base: app.dir });
   await api.seed();
   api.supervisor.iniciar();
 
-  const notificador = crearNotificador();
+  const notificador = createNotifier();
   notificador.avisar("READY");
   notificador.avisar("STATUS", `${app.config.nombre} lista`);
-  const pararLatido = arrancarLatido(20, notificador.avisar);
+  const pararLatido = startHeartbeat(20, notificador.avisar);
 
   // Una promesa suelta sin capturar se anota (y Deno termina el proceso: systemd lo vuelve a levantar).
   // Además queda en la tabla de errores: el fallo no se pierde en silencio (la bandeja no invoca a nadie).
   globalThis.addEventListener("unhandledrejection", (e: PromiseRejectionEvent) => {
-    const mensaje = e.reason instanceof Error ? e.reason.message : String(e.reason);
+    const message = e.reason instanceof Error ? e.reason.message : String(e.reason);
     console.error(JSON.stringify({
       evento: "promesa_sin_capturar",
       app: app.config.prefijo,
-      mensaje,
+      mensaje: message,
     }));
-    void registrarFallo(
+    void registrarFailure(
       api.plugins,
-      falloDeSistema("proceso", mensaje, app.config.prefijo, { ruta: "promesa_sin_capturar" }),
+      failureOfSystem("proceso", message, app.config.prefijo, { ruta: "promesa_sin_capturar" }),
     );
   });
   globalThis.addEventListener("error", (e: ErrorEvent) => {
     const error: unknown = e.error;
-    const mensaje = error instanceof Error ? error.message : String(error);
+    const message = error instanceof Error ? error.message : String(error);
     console.error(JSON.stringify({
       evento: "excepcion_sin_capturar",
       app: app.config.prefijo,
-      mensaje,
+      mensaje: message,
     }));
-    void registrarFallo(
+    void registrarFailure(
       api.plugins,
-      falloDeSistema("proceso", mensaje, app.config.prefijo, { ruta: "excepcion_sin_capturar" }),
+      failureOfSystem("proceso", message, app.config.prefijo, { ruta: "excepcion_sin_capturar" }),
     );
   });
 
@@ -82,7 +82,7 @@ async function principal(): Promise<void> {
     watchdog: notificador.activo,
   }));
 
-  const apagar = () => {
+  const turnoff = () => {
     pararLatido();
     notificador.avisar("STOPPING");
     notificador.cerrar();
@@ -90,8 +90,8 @@ async function principal(): Promise<void> {
     void servidor.shutdown();
   };
   try {
-    Deno.addSignalListener("SIGTERM", apagar);
-    Deno.addSignalListener("SIGINT", apagar);
+    Deno.addSignalListener("SIGTERM", turnoff);
+    Deno.addSignalListener("SIGINT", turnoff);
   } catch {
     // si este runtime no avisa de señales, el apagado por defecto del sistema sirve igual
   }
@@ -99,7 +99,7 @@ async function principal(): Promise<void> {
 
 if (import.meta.main) {
   try {
-    await principal();
+    await main();
   } catch (e) {
     // Un arranque fallido tiene que decir POR QUÉ y dejar código de salida ≠ 0 (así systemd lo sabe).
     console.error(JSON.stringify({

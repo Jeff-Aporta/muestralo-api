@@ -8,7 +8,7 @@
  *   deno task test
  */
 import { assertEquals } from "@std/assert";
-import { verificarTipado } from "../scripts/verify-typing.ts";
+import { verifyTyping } from "../scripts/verify-typing.ts";
 
 /** La raíz del repo como ruta del sistema (en Windows sin la barra delante de la unidad: `/D:/…` → `D:/…`). */
 const RAIZ = decodeURIComponent(new URL("..", import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, "$1");
@@ -18,10 +18,10 @@ const UNKNOWN = "un" + "known";
 const IGNORE = "@ts-" + "ignore";
 const AWAIT = "aw" + "ait";
 const CONST = "con" + "st";
-const TIPO = "Tip" + "o";
+const TYPE = "Tip" + "o";
 
 Deno.test("tipado: el repo no tiene ningún hallazgo del estándar", async () => {
-  assertEquals(await verificarTipado(RAIZ), []);
+  assertEquals(await verifyTyping(RAIZ), []);
 });
 
 Deno.test("tipado: el detector ve cada cosa que el estándar prohíbe", async () => {
@@ -44,19 +44,19 @@ Deno.test("tipado: el detector ve cada cosa que el estándar prohíbe", async ()
         `async function f() { return ${AWAIT} promesa(); }`,
         "type Fuera = { a: string };",
         `const c = 1; ${CONST} d = 2;`,
-        `const e = valor as ${TIPO};`,
+        `const e = valor as ${TYPE};`,
         "// un comentario que habla de cualquier cosa no cuenta",
       ].join("\n"),
     );
-    const reglas = (await verificarTipado(dir)).map((h) => h.regla).sort();
-    assertEquals(reglas, [
+    const rules = (await verifyTyping(dir)).map((h) => h.rule).sort();
+    assertEquals(rules, [
       ANY,
-      "as-prohibido",
+      "as-forbidden",
       "cast",
-      "directiva-ts",
+      "multiple-statements",
       "return-await",
-      "tipo-fuera-de-schemas",
-      "varias-sentencias",
+      "ts-directive",
+      "type-outside-schemas",
     ]);
   } finally {
     await Deno.remove(dir, { recursive: true });

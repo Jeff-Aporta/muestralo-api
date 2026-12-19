@@ -11,7 +11,7 @@ import { assert, assertEquals, assertRejects } from "@std/assert";
 import { ValidationError } from "@Jeff-Aporta/DER/src/00-common/base.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import { fila } from "@Jeff-Aporta/DER/src/03-plugins/common/tablas.ts";
-import { crearWhatsapp } from "../plugins/whatsapp/server.ts";
+import { createWhatsapp } from "../plugins/whatsapp/server.ts";
 
 /** El número de la app de prueba (un ejemplo, no un número real). */
 const PH = "1522115044307992";
@@ -23,7 +23,7 @@ const WAID = "573001234567";
 /** Monta el plugin sobre una base en memoria, con una app y un número ya sembrados. */
 async function montar() {
   const db = sqliteDatabase();
-  const wa = crearWhatsapp({
+  const wa = createWhatsapp({
     db,
     cfg: {
       apps: [{ slug: "miapp", nombre: "Mi app", perfil: "dsh-chat-assistant", contrato: "# Contrato" }],
@@ -35,20 +35,20 @@ async function montar() {
 }
 
 /** Las filas de una entidad, como objetos planos. */
-async function filas(
+async function rows(
   wa: Awaited<ReturnType<typeof montar>>["wa"],
-  entidad: string,
+  entity: string,
 ): Promise<Record<string, unknown>[]> {
-  const c = wa.controllers[entidad];
-  assert(c, `el plugin trae la entidad ${entidad}`);
+  const c = wa.controllers[entity];
+  assert(c, `el plugin trae la entidad ${entity}`);
   return (await c.query()).map(fila);
 }
 
 Deno.test("plugin whatsapp: al sembrar quedan creadas las apps y los números que se le piden", async () => {
   const { db, wa } = await montar();
-  const numeros = await wa.numeros();
+  const numbers = await wa.numeros();
   assertEquals(
-    numeros.map((n) => [n.iphone, n.app, n.tipo]),
+    numbers.map((n) => [n.iphone, n.app, n.tipo]),
     [[PH, "miapp", "prueba"]],
     "el número queda vinculado a su app",
   );
@@ -61,26 +61,26 @@ Deno.test("plugin whatsapp: al sembrar quedan creadas las apps y los números qu
 
 Deno.test("plugin whatsapp: un número no se puede vincular a una app que no existe", async () => {
   const { db, wa } = await montar();
-  let fallo = "";
+  let failure = "";
   try {
     await wa.vincularNumero({ iphone: PH2, app: "no-existe" });
   } catch (e) {
-    fallo = e instanceof Error ? e.message : String(e);
+    failure = e instanceof Error ? e.message : String(e);
   }
-  assert(fallo.includes("no-existe"), "se dice qué app falta");
+  assert(failure.includes("no-existe"), "se dice qué app falta");
   assertEquals((await wa.numeros()).length, 1, "el número no queda vinculado");
   await db.destroy();
 });
 
 Deno.test("plugin whatsapp: el mismo mensaje de Meta no se guarda dos veces", async () => {
   const { db, wa } = await montar();
-  const entrante = { iphone: PH, waid: WAID, wamid: "wamid.1", texto: "hola" };
-  const primero = await wa.registrarEntrante(entrante);
-  const segundo = await wa.registrarEntrante(entrante);
-  assertEquals(primero.nuevo, true, "el primero es nuevo");
+  const incoming = { iphone: PH, waid: WAID, wamid: "wamid.1", texto: "hola" };
+  const first = await wa.registrarEntrante(incoming);
+  const segundo = await wa.registrarEntrante(incoming);
+  assertEquals(first.nuevo, true, "el primero es nuevo");
   assertEquals(segundo.nuevo, false, "el reintento de Meta no es nuevo");
-  assertEquals(segundo.mensaje.id, primero.mensaje.id, "es el mismo mensaje");
-  assertEquals((await filas(wa, "mensajes")).length, 1, "queda un solo mensaje");
+  assertEquals(segundo.mensaje.id, first.mensaje.id, "es el mismo mensaje");
+  assertEquals((await rows(wa, "mensajes")).length, 1, "queda un solo mensaje");
   await db.destroy();
 });
 
@@ -89,16 +89,16 @@ Deno.test("plugin whatsapp: el entrante abre la conversación con la ventana de 
   const e = await wa.registrarEntrante({ iphone: PH, waid: WAID, wamid: "wamid.2", texto: "hola" });
   assertEquals(e.conversacion.estado, "abierta");
   assertEquals(await wa.ventanaAbierta(e.conversacion.id), true, "dentro de la ventana se puede escribir");
-  const dentro = new Date(Date.now() + 23 * 3600_000).toISOString();
-  assertEquals(await wa.ventanaAbierta(e.conversacion.id, dentro), true, "a las 23 h sigue abierta");
-  const fuera = new Date(Date.now() + 25 * 3600_000).toISOString();
-  assertEquals(await wa.ventanaAbierta(e.conversacion.id, fuera), false, "a las 25 h ya no");
+  const inside = new Date(Date.now() + 23 * 3600_000).toISOString();
+  assertEquals(await wa.ventanaAbierta(e.conversacion.id, inside), true, "a las 23 h sigue abierta");
+  const outside = new Date(Date.now() + 25 * 3600_000).toISOString();
+  assertEquals(await wa.ventanaAbierta(e.conversacion.id, outside), false, "a las 25 h ya no");
   await db.destroy();
 });
 
 Deno.test("plugin whatsapp: vencida la ventana, el siguiente entrante abre otra conversación", async () => {
   const { db, wa } = await montar();
-  const primero = await wa.registrarEntrante({ iphone: PH, waid: WAID, wamid: "wamid.3", texto: "hola" });
+  const first = await wa.registrarEntrante({ iphone: PH, waid: WAID, wamid: "wamid.3", texto: "hola" });
   const despues = new Date(Date.now() + 25 * 3600_000).toISOString();
   const segundo = await wa.registrarEntrante({
     iphone: PH,
@@ -107,9 +107,9 @@ Deno.test("plugin whatsapp: vencida la ventana, el siguiente entrante abre otra 
     texto: "sigo aquí",
     fh: despues,
   });
-  assert(primero.conversacion.id !== segundo.conversacion.id, "es otra conversación");
-  const cerradas = await filas(wa, "conversaciones");
-  assertEquals(cerradas.map((c) => c["estado"]).sort(), ["abierta", "cerrada"], "la vieja queda cerrada");
+  assert(first.conversacion.id !== segundo.conversacion.id, "es otra conversación");
+  const closed = await rows(wa, "conversaciones");
+  assertEquals(closed.map((c) => c["estado"]).sort(), ["abierta", "cerrada"], "la vieja queda cerrada");
   await db.destroy();
 });
 
@@ -119,8 +119,8 @@ Deno.test("plugin whatsapp: el estado de Meta se guarda en español y no retroce
   await wa.guardarSaliente({ iconversacion: e.conversacion.id, texto: "respuesta", wamid: "wamid.SALIDA" });
   const enviado = await wa.actualizarEstado({ wamid: "wamid.SALIDA", status: "sent" });
   assertEquals(enviado?.estado, "enviado", "«sent» es «enviado»");
-  const leido = await wa.actualizarEstado({ wamid: "wamid.SALIDA", status: "read" });
-  assertEquals(leido?.estado, "leido", "«read» es «leido»");
+  const read = await wa.actualizarEstado({ wamid: "wamid.SALIDA", status: "read" });
+  assertEquals(read?.estado, "leido", "«read» es «leido»");
   const tarde = await wa.actualizarEstado({ wamid: "wamid.SALIDA", status: "delivered" });
   assertEquals(tarde?.estado, "leido", "un «delivered» tardío no pisa el «leido»");
   assertEquals(
@@ -135,8 +135,8 @@ Deno.test("plugin whatsapp: el historial sale en orden y con quién habló cada 
   const { db, wa } = await montar();
   const e = await wa.registrarEntrante({ iphone: PH, waid: WAID, wamid: "wamid.6", texto: "quiero un pizza" });
   await wa.guardarSaliente({ iconversacion: e.conversacion.id, texto: "te llevo una pizza" });
-  const turnos = await wa.historial(e.conversacion.id);
-  assertEquals(turnos.map(({ role, content }) => ({ role, content })), [
+  const turns = await wa.historial(e.conversacion.id);
+  assertEquals(turns.map(({ role, content }) => ({ role, content })), [
     { role: "user", content: "quiero un pizza" },
     { role: "assistant", content: "te llevo una pizza" },
   ]);
@@ -159,14 +159,14 @@ Deno.test("plugin whatsapp: procesar el webhook guarda el evento crudo, el entra
   };
   const r = await wa.procesarWebhook(webhook);
   assertEquals([r.entrantes, r.nuevos.length, r.eventos], [1, 1, 1], "un entrante nuevo y un evento");
-  assertEquals((await filas(wa, "eventos")).length, 1, "el evento crudo queda guardado");
+  assertEquals((await rows(wa, "eventos")).length, 1, "el evento crudo queda guardado");
   assertEquals(
-    (await filas(wa, "mensajes")).filter((m) => m["direccion"] === "entrante").length,
+    (await rows(wa, "mensajes")).filter((m) => m["direccion"] === "entrante").length,
     1,
     "el mensaje entrante queda guardado",
   );
-  const contactos = await filas(wa, "contactos");
-  assertEquals(contactos.map((c) => [c["waid"], c["nombre"]]), [[WAID, "Ana"]], "el contacto con su nombre");
+  const contacts = await rows(wa, "contactos");
+  assertEquals(contacts.map((c) => [c["waid"], c["nombre"]]), [[WAID, "Ana"]], "el contacto con su nombre");
   await db.destroy();
 });
 
@@ -174,8 +174,8 @@ Deno.test("plugin whatsapp: un payload que no es un webhook de Meta se rechaza y
   const { db, wa } = await montar();
   await assertRejects(() => wa.procesarWebhook({ entry: "no-es-una-lista" }), ValidationError);
   await assertRejects(() => wa.procesarWebhook(null), ValidationError);
-  assertEquals((await filas(wa, "eventos")).length, 0, "no se guarda ningún evento");
-  assertEquals((await filas(wa, "mensajes")).length, 0, "ni ningún mensaje");
+  assertEquals((await rows(wa, "eventos")).length, 0, "no se guarda ningún evento");
+  assertEquals((await rows(wa, "mensajes")).length, 0, "ni ningún mensaje");
   await db.destroy();
 });
 
@@ -183,13 +183,13 @@ Deno.test("plugin whatsapp: el listado de una app sale con sus datos públicos (
   const { db, wa } = await montar();
   const apps = wa.controllers["apps"];
   assert(apps, "el plugin trae la tabla de apps");
-  const listado = (await apps.list()).map(fila);
-  assertEquals(listado.length, 1);
-  const primera = listado[0];
+  const listing = (await apps.list()).map(fila);
+  assertEquals(listing.length, 1);
+  const primera = listing[0];
   assert(primera, "el listado trae la app");
-  const claves = Object.keys(primera);
-  assert(claves.includes("slug") && claves.includes("nombre"), "el listado trae los datos públicos");
-  assert(!claves.includes("contrato"), "el contrato no sale en el listado");
-  assert(!claves.includes("jconfig"), "la configuración de la app no sale en el listado");
+  const keys = Object.keys(primera);
+  assert(keys.includes("slug") && keys.includes("nombre"), "el listado trae los datos públicos");
+  assert(!keys.includes("contrato"), "el contrato no sale en el listado");
+  assert(!keys.includes("jconfig"), "la configuración de la app no sale en el listado");
   await db.destroy();
 });

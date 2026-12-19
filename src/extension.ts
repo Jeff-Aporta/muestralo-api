@@ -24,29 +24,29 @@
 
 import type { ExtensionApp } from "./schemas.ts";
 
-export type { ContextoApp, ContextoSeed, ExtensionApp, ReglaApp, RutaApp, TareaApp } from "./schemas.ts";
+export type { ContextApp, ContextSeed, ExtensionApp, RuleApp, AppRoot, TaskApp } from "./schemas.ts";
 
 /** La extensión vacía: la base funciona sola, sin app. */
-export const EXTENSION_VACIA: ExtensionApp = {};
+export const EXTENSION_EMPTY: ExtensionApp = {};
 
 /** Normaliza una extensión (rellena lo que falte) y avisa de los nombres repetidos. */
-export function normalizarExtension(extension: ExtensionApp | undefined): ExtensionApp {
-  const ext = extension ?? EXTENSION_VACIA;
-  const reglas = ext.reglas ?? [];
-  const vistas = new Set<string>();
-  for (const regla of reglas) {
-    const nombre = String(regla?.nombre ?? "").trim();
-    if (!nombre) throw new Error("Una regla de la app no tiene nombre.");
-    if (vistas.has(nombre)) throw new Error(`La regla «${nombre}» está repetida en la app.`);
-    vistas.add(nombre);
+export function normalizeExtension(extension: ExtensionApp | undefined): ExtensionApp {
+  const ext = extension ?? EXTENSION_EMPTY;
+  const rules = ext.reglas ?? [];
+  const views = new Set<string>();
+  for (const rule of rules) {
+    const name = String(rule?.nombre ?? "").trim();
+    if (!name) throw new Error("Una regla de la app no tiene nombre.");
+    if (views.has(name)) throw new Error(`La regla «${name}» está repetida en la app.`);
+    views.add(name);
   }
-  const tareas = ext.tareas ?? [];
-  const vistasTarea = new Set<string>();
-  for (const tarea of tareas) {
-    const nombre = String(tarea?.nombre ?? "").trim();
-    if (!nombre) throw new Error("Una tarea de la app no tiene nombre.");
-    if (vistasTarea.has(nombre)) throw new Error(`La tarea «${nombre}» está repetida en la app.`);
-    vistasTarea.add(nombre);
+  const tasks = ext.tareas ?? [];
+  const viewsTask = new Set<string>();
+  for (const task of tasks) {
+    const name = String(task?.nombre ?? "").trim();
+    if (!name) throw new Error("Una tarea de la app no tiene nombre.");
+    if (viewsTask.has(name)) throw new Error(`La tarea «${name}» está repetida en la app.`);
+    viewsTask.add(name);
   }
-  return { ...ext, reglas, tareas };
+  return { ...ext, reglas: rules, tareas: tasks };
 }

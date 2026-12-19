@@ -22,8 +22,8 @@ export const ZAdminItem = z.object({
 export type AdminItem = z.infer<typeof ZAdminItem>;
 
 /** Una pasada del vigilante. */
-export const ZVigilanteLinea = z.object({ t: z.number(), nodo: z.string(), texto: z.string(), ok: z.boolean() });
-export type VigilanteLinea = z.infer<typeof ZVigilanteLinea>;
+export const ZVigilanteLine = z.object({ t: z.number(), nodo: z.string(), texto: z.string(), ok: z.boolean() });
+export type VigilanteLine = z.infer<typeof ZVigilanteLine>;
 
 /** El estado del vigilante de la app. */
 export const ZVigilante = z.object({
@@ -42,7 +42,7 @@ export const ZVigilante = z.object({
   ventanaProximaMin: z.number(),
   ventanaSube: z.boolean(),
   pendiente: z.boolean(),
-  lineas: z.array(ZVigilanteLinea),
+  lineas: z.array(ZVigilanteLine),
   origen: z.enum(["vigilante-aux", "registro", "ninguno"]),
   despertares: z.number(),
   aviso: z.string().nullable(),
@@ -50,11 +50,11 @@ export const ZVigilante = z.object({
 export type Vigilante = z.infer<typeof ZVigilante>;
 
 /** El estado del administrador (reposo o despierto). */
-export const ZAdminEstado = z.object({ ultimo: z.number(), enReposo: z.boolean(), minutos: z.number().nullable() });
-export type AdminEstado = z.infer<typeof ZAdminEstado>;
+export const ZAdminState = z.object({ ultimo: z.number(), enReposo: z.boolean(), minutos: z.number().nullable() });
+export type AdminState = z.infer<typeof ZAdminState>;
 
 /** Un error sin atender de la app. */
-export const ZErrorSinAtender = z.object({
+export const ZErrorSinServe = z.object({
   id: z.union([z.string(), z.number()]).nullable(),
   app: z.string(),
   tipo: z.string(),
@@ -62,7 +62,7 @@ export const ZErrorSinAtender = z.object({
   desde: z.number(),
   estado: z.string(),
 });
-export type ErrorSinAtender = z.infer<typeof ZErrorSinAtender>;
+export type ErrorSinServe = z.infer<typeof ZErrorSinServe>;
 
 /** Lo que llega de la fuente (el monitor): acepta `apps` (la lista de TODOS los admins) para descartarla. */
 export const ZAdminJsonFuente = z.object({
@@ -75,8 +75,8 @@ export const ZAdminJsonFuente = z.object({
   aviso: z.string().nullable(),
   items: z.array(ZAdminItem),
   vigilante: ZVigilante,
-  admin: ZAdminEstado,
-  errores: z.array(ZErrorSinAtender),
+  admin: ZAdminState,
+  errores: z.array(ZErrorSinServe),
   nota: z.string().nullable(),
   apps: z.array(z.unknown()).optional(),
 });
@@ -87,38 +87,38 @@ export const ZAdminJson = ZAdminJsonFuente.omit({ apps: true });
 export type AdminJson = z.infer<typeof ZAdminJson>;
 
 /** Variables de la plantilla `admin-agentes` (todas obligatorias). */
-export const ZVarsAdminAgentes = z.object({
+export const ZVarsAdminAgents = z.object({
   app_nombre: z.string().min(1),
   app_id: z.string().min(1),
   api_base: z.string().min(1),
   titulo: z.string().min(1),
 });
-export type VarsAdminAgentes = z.infer<typeof ZVarsAdminAgentes>;
+export type VarsAdminAgents = z.infer<typeof ZVarsAdminAgents>;
 
 /** De dónde salen los datos de UNA app (devuelve el JSON crudo: el componente lo valida). */
-export type FuenteAdminAgentes = (app: string) => Promise<unknown>;
+export type FuenteAdminAgents = (app: string) => Promise<unknown>;
 /** El `fetch` inyectable de la fuente HTTP. */
 export type FetchFuente = (url: string, init?: RequestInit) => Promise<Response>;
 /** El `fetch` inyectable con el que se descarga la plantilla. */
-export type FetchPlantilla = (url: string) => Promise<Response>;
+export type FetchTemplate = (url: string) => Promise<Response>;
 /** Enriquece la sesión con sus roles (el `conRoles` del plugin `id-roles`). */
-export type EnriquecerSesionAdmin = (sesion: SessionInfo) => SessionInfo | Promise<SessionInfo>;
+export type EnriquecerSessionAdmin = (session: SessionInfo) => SessionInfo | Promise<SessionInfo>;
 /** El nombre visible de una app a partir de su id. */
-export type NombreDeApp = (app: string) => string;
+export type NameOfApp = (app: string) => string;
 /** Las opciones de la fuente HTTP: su `token` (si lo pide) y su `fetch` (inyectable). */
-export type OpcionesFuenteHttp = { token?: string | undefined; fetch?: FetchFuente | undefined };
+export type OptionsFuenteHttp = { token?: string | undefined; fetch?: FetchFuente | undefined };
 
 /** La plantilla fijada por SHA (CDN). */
-export const ZTemplateAdminAgentes = z.strictObject({
+export const ZTemplateAdminAgents = z.strictObject({
   url: z.string().regex(/^https?:\/\//),
   sha: z.string().regex(/^[0-9a-f]{7,40}$/i).optional(),
 });
-export type TemplateAdminAgentes = z.infer<typeof ZTemplateAdminAgentes>;
+export type TemplateAdminAgents = z.infer<typeof ZTemplateAdminAgents>;
 
 /** Lo JSON de la configuración del componente. */
-export const ZAdminAgentesConfig = z.strictObject({
+export const ZAdminAgentsConfig = z.strictObject({
   /** La plantilla (por defecto, la de iswc-ui-kit fijada por SHA). */
-  template: ZTemplateAdminAgentes.optional(),
+  template: ZTemplateAdminAgents.optional(),
   /** La base de la API vista desde el navegador (por defecto `/api`). */
   apiBase: z.string().min(1).optional(),
   /** Nombre de la vista (por defecto `admin-agentes`). */
@@ -131,22 +131,22 @@ export const ZAdminAgentesConfig = z.strictObject({
   /** El POST de la página de login genérica. */
   loginEndpoint: z.string().min(1).optional(),
 });
-export type AdminAgentesConfig = z.infer<typeof ZAdminAgentesConfig>;
+export type AdminAgentsConfig = z.infer<typeof ZAdminAgentsConfig>;
 
 /** Las opciones completas: la config JSON + lo que no es JSON (fuente, enriquecedor, nombres). */
-export type AdminAgentesOpciones = AdminAgentesConfig & {
+export type AdminAgentsOptions = AdminAgentsConfig & {
   /** La fuente de datos; `null` = no configurada (el EP responde 503). */
-  fuente: FuenteAdminAgentes | null;
-  enriquecer: EnriquecerSesionAdmin;
-  nombreDeApp?: NombreDeApp | undefined;
-  fetchTemplate?: FetchPlantilla | undefined;
+  fuente: FuenteAdminAgents | null;
+  enriquecer: EnriquecerSessionAdmin;
+  nombreDeApp?: NameOfApp | undefined;
+  fetchTemplate?: FetchTemplate | undefined;
 };
 
 /** Lo que se le pasa a `montarAdminAgentes`: las opciones y la base donde vive la sesión. */
-export type MontarAdminAgentesOpciones = AdminAgentesOpciones & { db: Database };
+export type MontarAdminAgentsOptions = AdminAgentsOptions & { db: Database };
 
 /** Lo que devuelve `montarAdminAgentes`: el plugin de vistas (con la vista registrada) y la ruta del EP de datos. */
-export type MontarAdminAgentes = { vistas: ServerPlugin; ruta: ExtraRoute; politicas: Record<string, RequisitoRoles>; contexto: ProveedorContexto };
+export type MontarAdminAgents = { vistas: ServerPlugin; ruta: ExtraRoute; politicas: Record<string, RequisitoRoles>; contexto: ProveedorContexto };
 
 /** Resultado de leer la fuente: o los datos de la app, o el motivo (status HTTP) por el que no hay. */
-export type LecturaAdmin = { ok: true; datos: AdminJson } | { ok: false; status: 502 | 503; error: string };
+export type ReadingAdmin = { ok: true; datos: AdminJson } | { ok: false; status: 502 | 503; error: string };

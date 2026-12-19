@@ -1,0 +1,51 @@
+{
+  "note": "Lo que NO se renombra porque su nombre es un CONTRATO con otro repo (o con la Ola 6). Cada excepción dice con quién es el contrato y cuándo se retira.",
+  "names": [
+    {
+      "path": "utils/plugins/clientes",
+      "reason": "Ruta PUBLICADA por CDN que consume `muestralo-full/apps/db`: la carpeta vieja deja de exportar el plugin y reexporta `utils/plugins/clients/`. Se retira en la Ola 6."
+    },
+    {
+      "path": "agents/herramientas",
+      "reason": "Carpeta estructural del estándar de agentes (la usa `migrar-agents.mjs` y el resto del ecosistema): no se renombra."
+    },
+    {
+      "path": "agents/scripts/messaging/whatsapp/public/resolver.html",
+      "reason": "«resolver» es una palabra en ingles: el fichero resuelve el webhook de la Cloud API de Meta."
+    }
+  ],
+  "keys": [
+    {
+      "path": "agents/autonomia.json",
+      "reason": "La declaración la lee `herramientas/autonomia.mjs` de `dsh-agentes` (`declApp.capacidades`): el nombre del fichero y de las claves es contrato. Se retira en la Ola 6."
+    },
+    {
+      "path": "agents/health/suite.json",
+      "reason": "La suite la lee el plugin `iswc-salud` de `is-webcomponents` (`intervaloMin`, `cadaMin`, `timeoutMs`): son su Zod. Se retira en la Ola 6."
+    }
+  ],
+  "tasks": [
+    {
+      "path": "deno.json",
+      "reason": "Alias de tarea para el periodo de gracia (`ejemplo` → `example`). Se retiran en la Ola 6."
+    },
+    {
+      "path": "agents/scripts/messaging/telegram/deno.json",
+      "reason": "Alias de tarea para el periodo de gracia. Se retiran en la Ola 6."
+    },
+    {
+      "path": "agents/scripts/messaging/whatsapp/deno.json",
+      "reason": "Alias de tarea para el periodo de gracia. Se retiran en la Ola 6."
+    }
+  ],
+  "exports": [
+    {
+      "path": "tests/public-controllers.test.ts",
+      "reason": "`crear` es un export del NÚCLEO de DER (se baja por CDN del pin de DER), no de este repo: el nombre lo pone el repo de DER."
+    },
+    {
+      "path": "src/errors.ts",
+      "reason": "`FalloRegistrable` es un tipo de DER (se baja por CDN del pin de DER): el nombre lo pone el repo de DER. Se renombra cuando lo renombre DER (Ola 6)."
+    }
+  ]
+}

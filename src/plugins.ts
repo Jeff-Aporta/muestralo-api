@@ -37,17 +37,17 @@ import {
 } from "@Jeff-Aporta/DER/src/03-plugins/index.ts";
 import { discoAlmacen } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disco.ts";
 import { registry } from "@Jeff-Aporta/DER/src/01-objects/registry.ts";
-import { clientesServer } from "../utils/plugins/clientes/server.ts";
+import { clientsServer } from "../utils/plugins/clients/server.ts";
 import { whatsappServer } from "../utils/plugins/whatsapp/server.ts";
-import { fuenteHttp, montarAdminAgentes, politicasAdminAgentes } from "../utils/plugins/admin-agents-view/server.ts";
-import { buscarSecreto, ErrorConfigApp, secretoEfimero } from "./config.ts";
-import type { AdminAgentesMontado, OpcionesPlugins, PluginsMontados } from "./schemas.ts";
-import { ZEnriquecedorSesion } from "./schemas.ts";
+import { fuenteHttp, mountAdminAgents, policiesAdminAgents } from "../utils/plugins/admin-agents-view/server.ts";
+import { searchSecret, ErrorConfigApp, ephemeralSecret } from "./config.ts";
+import type { AdminAgentsMounted, OptionsPlugins, PluginsMontados } from "./schemas.ts";
+import { ZSessionEnricher } from "./schemas.ts";
 
-export type { OpcionesPlugins, PluginsBase, PluginsMontados } from "./schemas.ts";
+export type { OptionsPlugins, PluginsBase, PluginsMontados } from "./schemas.ts";
 
 /** Los plugins genéricos, con el nombre de cada uno (para el log y para `/api/info`). */
-export const NOMBRES_PLUGINS_BASE = [
+export const BASE_PLUGIN_NAMES = [
   "auth",
   "permisos",
   "tiquetes",
@@ -61,10 +61,10 @@ export const NOMBRES_PLUGINS_BASE = [
 ] as const;
 
 /** El rol que lleva el usuario administrador de la base (lo siembra `src/semilla.ts` si no existe). */
-export const ROL_ADMIN = "admin";
+export const ADMIN_ROLE = "admin";
 
 /** La cookie HttpOnly de sesión (la deja el login; la leen las vistas del navegador sin `Authorization`). */
-export const COOKIE_SESION = "der_sesion";
+export const COOKIE_SESSION = "der_sesion";
 
 /**
  * Los plugins TRANSVERSALES: los de `utils/`.
@@ -73,12 +73,12 @@ export const COOKIE_SESION = "der_sesion";
  * clave (`extension.transversales`) y el init los monta. Si la app no pide ninguno, no se monta ninguno: una app
  * que no habla con un canal no tiene las tablas de ese canal.
  */
-export const NOMBRES_PLUGINS_TRANSVERSALES = ["whatsapp", "clientes"] as const;
+export const TRANSVERSAL_PLUGIN_NAMES = ["whatsapp", "clientes"] as const;
 
 /** Los transversales que la base sabe montar: su definición (la del transversal, no una copia). */
 const TRANSVERSALES: Record<string, ServerPluginDef> = {
   whatsapp: whatsappServer,
-  clientes: clientesServer,
+  clientes: clientsServer,
 };
 
 /**
@@ -91,17 +91,17 @@ const TRANSVERSALES: Record<string, ServerPluginDef> = {
  * las sirve por sus rutas, no por el CRUD), esto no cambia su contrato.
  */
 function sinChoque(def: ServerPluginDef, sufijo: string): ServerPluginDef {
-  const entidades = def.entities ?? {};
-  const ajustadas: Record<string, (typeof entidades)[string]> = {};
-  for (const [clave, entidad] of Object.entries(entidades)) {
-    const pluralSuffix = entidad.pluralSuffix ?? (entidad.singular === entidad.plural ? "s" : undefined);
-    const claveRegistro = [entidad.plural, pluralSuffix].filter(Boolean).join("/");
-    const nombre = entidad.name ?? `${def.name}.${clave}`;
-    if (!registry.has(claveRegistro) || registry.entity(claveRegistro).name === nombre) continue;
-    ajustadas[clave] = { ...entidad, pluralSuffix: entidad.pluralSuffix ?? sufijo };
+  const entities = def.entities ?? {};
+  const ajustadas: Record<string, (typeof entities)[string]> = {};
+  for (const [key, entity] of Object.entries(entities)) {
+    const pluralSuffix = entity.pluralSuffix ?? (entity.singular === entity.plural ? "s" : undefined);
+    const keyRegistro = [entity.plural, pluralSuffix].filter(Boolean).join("/");
+    const name = entity.name ?? `${def.name}.${key}`;
+    if (!registry.has(keyRegistro) || registry.entity(keyRegistro).name === name) continue;
+    ajustadas[key] = { ...entity, pluralSuffix: entity.pluralSuffix ?? sufijo };
   }
   if (Object.keys(ajustadas).length === 0) return def;
-  return { ...def, entities: { ...entidades, ...ajustadas } };
+  return { ...def, entities: { ...entities, ...ajustadas } };
 }
 
 /**
@@ -111,24 +111,24 @@ function sinChoque(def: ServerPluginDef, sufijo: string): ServerPluginDef {
  * contraseña del administrador, el API arranca SIN administrador (la app lo crea cuando pueda); si la app pide un
  * transversal que la base no conoce, se avisa y se sigue.
  */
-export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
-  const { config, env, secretos, rutas } = o;
+export function assemblePlugins(o: OptionsPlugins): PluginsMontados {
+  const { config, env, secretos: secrets, rutas: routes } = o;
 
-  const secretoJwt = buscarSecreto("JWT_SECRET", env, secretos, "jwt_secret");
-  const secreto = secretoJwt ?? secretoEfimero();
-  if (!secretoJwt) {
+  const secretJwt = searchSecret("JWT_SECRET", env, secrets, "jwt_secret");
+  const secret = secretJwt ?? ephemeralSecret();
+  if (!secretJwt) {
     console.warn(
       "[muestralo-api] AVISO: sin JWT_SECRET (ni `jwt_secret` en root/secrets.json): se genera uno efímero. " +
         "Las sesiones NO sobreviven a un reinicio. Configúralo antes de producción.",
     );
   }
 
-  const adminPassword = buscarSecreto("ADMIN_PASSWORD", env, secretos, "admin_password");
-  const pepper = buscarSecreto("PEPPER", env, secretos, "pepper");
-  exigirSecretoDeHash({
-    secretoJwt,
+  const adminPassword = searchSecret("ADMIN_PASSWORD", env, secrets, "admin_password");
+  const pepper = searchSecret("PEPPER", env, secrets, "pepper");
+  exigirSecretOfHash({
+    secretoJwt: secretJwt,
     pepper,
-    siembraUsuarios: !!adminPassword || !!buscarSecreto("ROOT_PASSWORD", env, secretos, "root_password"),
+    siembraUsuarios: !!adminPassword || !!searchSecret("ROOT_PASSWORD", env, secrets, "root_password"),
   });
   const admin = adminPassword !== undefined && adminPassword.length >= 8
     ? { usuario: config.adminUsuario, password: adminPassword, nombre: "Administrador" }
@@ -144,21 +144,21 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
   }
 
   /** El contexto que exigen los plugins de DER: el ámbito de la app hace de «empresa». */
-  const contextoPlugins = async (req: Request, sesion: SessionInfo | null | undefined) => {
-    const c = await o.contexto(req, sesion);
+  const contextPlugins = async (req: Request, session: SessionInfo | null | undefined) => {
+    const c = await o.contexto(req, session);
     return { iusuario: c.iusuario, iempresa: c.iambito, rol: c.rol };
   };
 
   const auth = createServer(identityServer, {
     db: o.db,
     cfg: {
-      secret: secreto,
+      secret: secret,
       ...(pepper ? { pepper } : {}),
       issuer: `muestralo-${config.prefijo}`,
       // 48 h (la vigencia de DER): durante 48 h no se vuelve a pedir login; `POST usuario/renovar` la extiende.
       expiresIn: VIGENCIA_JWT_DEFECTO,
       renovable: true,
-      cookie: COOKIE_SESION,
+      cookie: COOKIE_SESSION,
       ...(admin ? { admin } : {}),
       security: { maxAttempts: 5, windowSeconds: 900, lockSeconds: 600 },
     },
@@ -167,39 +167,39 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
 
   // el catalogo de acciones y los roles base los siembra la base (src/semilla.ts), no la libreria:
   // DER no quema ningun rol ni ninguna accion
-  const permisos = createServer(permisosServer, {
+  const permissions = createServer(permisosServer, {
     db: o.db,
     cfg: {},
     services: {
-      contexto: async (req: Request, sesion: SessionInfo | null) => {
-        const c = await o.contexto(req, sesion);
+      contexto: async (req: Request, session: SessionInfo | null) => {
+        const c = await o.contexto(req, session);
         return { iempresa: c.iambito };
       },
     },
     env,
   });
 
-  const tiquetes = createServer(tksServer, {
+  const tickets = createServer(tksServer, {
     db: o.db,
     cfg: {},
-    services: { contexto: contextoPlugins },
+    services: { contexto: contextPlugins },
     env,
   });
 
-  const mensajes = createServer(mensajesServer, {
+  const messages = createServer(mensajesServer, {
     db: o.db,
     cfg: {},
     env,
   });
 
-  const archivos = createServer(archivosServer, {
+  const files = createServer(archivosServer, {
     db: o.db,
-    cfg: { secret: secreto, maxMb: 30 },
-    services: { almacen: discoAlmacen(`${rutas.db}/archivos`, { ttlSeg: 30 * 86400 }) },
+    cfg: { secret: secret, maxMb: 30 },
+    services: { almacen: discoAlmacen(`${routes.db}/archivos`, { ttlSeg: 30 * 86400 }) },
     env,
   });
 
-  const notificaciones = createServer(notificacionesServer, {
+  const notifications = createServer(notificacionesServer, {
     db: o.db,
     cfg: {},
     env,
@@ -214,50 +214,50 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
   // LA BANDEJA (sin botón): el plugin de errores de DER NO agrupa ni programa (la atención de los reportes la llevan
   // los disparadores genéricos de DER, que esta app no declara). La tabla es un buzón, no un botón: nadie se despierta
   // por un error (quien vigila la consulta).
-  const errores = createServer(erroresServer, {
+  const errors = createServer(erroresServer, {
     db: o.db,
-    cfg: { secret: secreto },
+    cfg: { secret: secret },
     env,
   });
 
   // ROLES: los GLOBALES (root) y los POR APP (admn_main, usr_cli…). El catálogo es el de la config de la app; el root
   // inicial sale de SU entorno / secretos (`ROOT_INICIAL` o `root_inicial`), nunca del código.
-  const rootInicial = buscarSecreto("ROOT_INICIAL", env, secretos, "root_inicial");
+  const rootInicial = searchSecret("ROOT_INICIAL", env, secrets, "root_inicial");
   const roles = createServer(rolesServer, {
     db: o.db,
     cfg: {
       catalogo: { globales: config.roles.globales, app: config.roles.app },
       ...(rootInicial ? { semilla: { globales: [{ iusuario: rootInicial, rol: "root" }] } } : {}),
       // seguridad DECLARATIVA del EP admin.json: id-roles decide «root global O admn_main en la app de ?app=»
-      politicas: politicasAdminAgentes({ rolesGlobales: ["root"], rolesApp: ["admn_main"] }),
+      politicas: policiesAdminAgents({ rolesGlobales: ["root"], rolesApp: ["admn_main"] }),
     },
     env,
   });
 
-  const adminAgentes = armarAdminAgentes(o, roles);
-  rutasAdmin.set(adminAgentes.vistas, adminAgentes.ruta);
+  const adminAgents = assembleAdminAgents(o, roles);
+  routesAdmin.set(adminAgents.vistas, adminAgents.ruta);
 
   const plugins: PluginsMontados = {
     auth,
-    permisos,
-    tiquetes,
-    mensajes,
-    archivos,
-    notificaciones,
+    permisos: permissions,
+    tiquetes: tickets,
+    mensajes: messages,
+    archivos: files,
+    notificaciones: notifications,
     urls,
-    errores,
+    errores: errors,
     roles,
-    vistas: adminAgentes.vistas,
+    vistas: adminAgents.vistas,
   };
 
   // Los TRANSVERSALES (los de `utils/`): se montan, no se reimplementan.
-  for (const clave of o.transversales ?? []) {
-    const def = TRANSVERSALES[clave];
+  for (const key of o.transversales ?? []) {
+    const def = TRANSVERSALES[key];
     if (!def) {
-      console.warn(`[muestralo-api] AVISO: el plugin transversal «${clave}» no lo conoce la base: se ignora.`);
+      console.warn(`[muestralo-api] AVISO: el plugin transversal «${key}» no lo conoce la base: se ignora.`);
       continue;
     }
-    plugins[clave] = createServer(sinChoque(def, clave), { db: o.db, cfg: {}, env });
+    plugins[key] = createServer(sinChoque(def, key), { db: o.db, cfg: {}, env });
   }
 
   // El de la PROPIA APP: los plugins que registró en su extensión.
@@ -278,28 +278,28 @@ export function armarPlugins(o: OpcionesPlugins): PluginsMontados {
  * Sin fuente configurada, el EP responde 503 (la vista carga y lo dice): nunca datos inventados.
  */
 /** La ruta del EP de datos de cada plugin de vistas armado (la lee el armado del router: `rutaAdminDe`). */
-const rutasAdmin = new WeakMap<ServerPlugin, ExtraRoute>();
+const routesAdmin = new WeakMap<ServerPlugin, ExtraRoute>();
 
 /** La ruta `GET admin.json` que acompaña al plugin de vistas montado (o ninguna). */
-export function rutaAdminDe(vistas: ServerPlugin): ExtraRoute[] {
-  const ruta = rutasAdmin.get(vistas);
-  return ruta ? [ruta] : [];
+export function routeAdminOf(views: ServerPlugin): ExtraRoute[] {
+  const route = routesAdmin.get(views);
+  return route ? [route] : [];
 }
 
-export function armarAdminAgentes(o: OpcionesPlugins, roles: ServerPlugin): AdminAgentesMontado {
-  const url = buscarSecreto("ADMIN_AGENTES_FUENTE", o.env, o.secretos, "admin_agentes_fuente");
-  const token = buscarSecreto("ADMIN_AGENTES_TOKEN", o.env, o.secretos, "admin_agentes_token");
-  const nombres = o.config.appsAdmin ?? {};
+export function assembleAdminAgents(o: OptionsPlugins, roles: ServerPlugin): AdminAgentsMounted {
+  const url = searchSecret("ADMIN_AGENTES_FUENTE", o.env, o.secretos, "admin_agentes_fuente");
+  const token = searchSecret("ADMIN_AGENTES_TOKEN", o.env, o.secretos, "admin_agentes_token");
+  const names = o.config.appsAdmin ?? {};
   // Frontera: `conRoles` es una función del plugin de roles (se valida con Zod, no con un `as`).
-  const conRoles = ZEnriquecedorSesion.parse(roles["conRoles"]);
-  return montarAdminAgentes({
+  const conRoles = ZSessionEnricher.parse(roles["conRoles"]);
+  return mountAdminAgents({
     db: o.db,
     apiBase: "/api",
     rolesGlobales: ["root"],
     rolesApp: ["admn_main"],
     enriquecer: (s: SessionInfo): Promise<SessionInfo> => conRoles.call(roles, s),
     fuente: url ? fuenteHttp(url, { token }) : null,
-    nombreDeApp: (app: string): string => nombres[app] ?? app,
+    nombreDeApp: (app: string): string => names[app] ?? app,
   });
 }
 
@@ -308,20 +308,20 @@ export function armarAdminAgentes(o: OpcionesPlugins, roles: ServerPlugin): Admi
  * en secrets.json) y ese usuario no existe, se crea (la contraseña se guarda con hash; idempotente). El rol `root` se lo
  * da la semilla del plugin de roles. Ninguno de los dos valores vive en el código.
  */
-export async function sembrarRootInicial(
-  o: Pick<OpcionesPlugins, "env" | "secretos">,
+export async function seedInitialRoot(
+  o: Pick<OptionsPlugins, "env" | "secretos">,
   auth: ServerPlugin,
 ): Promise<boolean> {
-  const usuario = buscarSecreto("ROOT_INICIAL", o.env, o.secretos, "root_inicial");
-  const password = buscarSecreto("ROOT_PASSWORD", o.env, o.secretos, "root_password");
-  const usuarios: ServerController<Pojo> | undefined = auth.controllers["usuarios"];
-  if (!usuario || !password || !usuarios) return false;
+  const user = searchSecret("ROOT_INICIAL", o.env, o.secretos, "root_inicial");
+  const password = searchSecret("ROOT_PASSWORD", o.env, o.secretos, "root_password");
+  const users: ServerController<Pojo> | undefined = auth.controllers["usuarios"];
+  if (!user || !password || !users) return false;
   if (password.length < 8) {
     console.warn("[muestralo-api] AVISO: ROOT_PASSWORD tiene menos de 8 caracteres: no se crea el root inicial.");
     return false;
   }
-  if (await usuarios.get({ iusuario: usuario })) return false;
-  await usuarios.post({ iusuario: usuario, nombre: "Root", password });
+  if (await users.get({ iusuario: user })) return false;
+  await users.post({ iusuario: user, nombre: "Root", password });
   return true;
 }
 
@@ -331,7 +331,7 @@ export async function sembrarRootInicial(
  * Por eso, si la app va a sembrar usuarios con contraseña, exige `JWT_SECRET` (o `PEPPER`, ≥ 32) y falla AL ARRANCAR
  * con un error claro, antes de sembrar nada.
  */
-export function exigirSecretoDeHash(
+export function exigirSecretOfHash(
   o: { secretoJwt: string | undefined; pepper: string | undefined; siembraUsuarios: boolean },
 ): void {
   if (o.pepper && o.pepper.length < 32) {

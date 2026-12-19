@@ -27,7 +27,7 @@ aliases: [README, readme]
 2. **`schemas.ts`**: los **tipos** y los **esquemas** (Zod) del plugin. Sin lógica: es la **forma** de lo que entra y
    sale. Los tipos se **derivan** de los Zod (`z.infer<typeof Z…>`); la lógica solo los importa (`import type`).
 3. **`server.ts`**: el **lado servidor**: los verbos, sobre los controllers de DER. Las filas se leen y se escriben
-   con [`tablas.ts`](tablas.ts) (`filaPorPk`, `filasDe`, `guardarFila`): **siempre validadas con Zod**, nunca
+   con [`tables.ts`](tables.ts) (`filaPorPk`, `filasDe`, `guardarFila`): **siempre validadas con Zod**, nunca
    casteadas. Aquí sí hay lógica, y solo del plugin.
 4. **`README.md`**: qué garantiza y cómo se monta (el **qué**, no el **cómo**).
 
@@ -36,7 +36,7 @@ aliases: [README, readme]
 | Plugin | Qué es | Su README |
 |---|---|---|
 | `whatsapp` | El canal de WhatsApp (Cloud API de Meta): apps, números, contactos, conversaciones, mensajes y eventos. | [`whatsapp/README.md`](whatsapp/README.md) |
-| `clientes` | El DER de los clientes de una app: clientes, contactos (cómo se les reconoce) y contextos por cliente (resúmenes, mapas, embeddings). | [`clientes/README.md`](clientes/README.md) |
+| `clients` | El DER de los clientes de una app: clientes, contactos (cómo se les reconoce) y contextos por cliente (resúmenes, mapas, embeddings). | [`clients/README.md`](clients/README.md) |
 
 ## Lo que entra y lo que no
 

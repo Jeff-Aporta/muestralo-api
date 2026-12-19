@@ -1,5 +1,5 @@
 /**
- * semilla.ts — LA SIEMBRA DE LA BASE: el catalogo de acciones y los roles base, con INSERT SI NO EXISTE.
+ * seed.ts — LA SIEMBRA DE LA BASE: el catalogo de acciones y los roles base, con INSERT SI NO EXISTE.
  *
  * La libreria (DER) no trae ni un rol ni una accion quemados: el catalogo de permisos es DATO de la app. Aqui
  * esta el de la base (el que comparten todas sus apps) y la mecanica que lo deja en la base:
@@ -14,16 +14,16 @@
 
 import { ahora, ctrl, porPk } from "@Jeff-Aporta/DER/src/03-plugins/common/tablas.ts";
 import type { ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
-import { ACCIONES_SEMILLA, type RolSemilla, ROLES_SEMILLA } from "./schemas.ts";
-import { ROL_ADMIN } from "./plugins.ts";
+import { SEED_ACTIONS, type SeedRole, SEED_ROLES } from "./schemas.ts";
+import { ADMIN_ROLE } from "./plugins.ts";
 
 /** Una fila de rol tal como la guarda la base. */
-type FilaRol = { irol: string; clave: string; nivel: number };
+type RowRol = { irol: string; clave: string; nivel: number };
 
 /** Las celdas de la matriz de un rol segun su semilla ("*" = el comodin: todo el catalogo). */
-function celdasDe(rol: RolSemilla): { clave: string; permitido: boolean }[] {
-  if (rol.permisos === "*") return [{ clave: "*", permitido: true }];
-  return rol.permisos.map((clave) => ({ clave, permitido: true }));
+function cellsOf(rol: SeedRole): { clave: string; allowed: boolean }[] {
+  if (rol.permisos === "*") return [{ clave: "*", allowed: true }];
+  return rol.permisos.map((key) => ({ clave: key, allowed: true }));
 }
 
 /**
@@ -32,42 +32,42 @@ function celdasDe(rol: RolSemilla): { clave: string; permitido: boolean }[] {
  *
  * No falla si el plugin no esta montado (la app puede no llevar permisos): no hace nada.
  */
-export async function sembrarPermisos(permisos: ServerPlugin | undefined, adminUsuario?: string): Promise<void> {
-  if (!permisos) return;
-  const cAcc = permisos.controllers?.["acciones"];
-  const cRoles = permisos.controllers?.["roles"];
-  const cMatriz = permisos.controllers?.["rolAccion"];
-  const cAsig = permisos.controllers?.["usuariosRoles"];
+export async function seedPermissions(permissions: ServerPlugin | undefined, adminUser?: string): Promise<void> {
+  if (!permissions) return;
+  const cAcc = permissions.controllers?.["acciones"];
+  const cRoles = permissions.controllers?.["roles"];
+  const cMatriz = permissions.controllers?.["rolAccion"];
+  const cAsig = permissions.controllers?.["usuariosRoles"];
   if (!cAcc || !cRoles || !cMatriz) return;
 
-  const existentes = await ctrl(permisos, "acciones").query({ orderBy: ["orden", "clave"], pageSize: 1000 } as never);
-  const claves = new Set(existentes.map((a) => String((a as unknown as { clave: string }).clave)));
-  let orden = existentes.reduce((max, a) => Math.max(max, Number((a as unknown as { orden: number }).orden ?? 0)), 0);
-  for (const accion of ACCIONES_SEMILLA) {
-    if (claves.has(accion.clave)) continue;
-    orden += 10;
-    await cAcc.post(cAcc.pojo({ clave: accion.clave, grupo: accion.grupo, descripcion: accion.descripcion, orden, sistema: true }));
-    claves.add(accion.clave);
+  const existing = await ctrl(permissions, "acciones").query({ orderBy: ["orden", "clave"], pageSize: 1000 } as never);
+  const keys = new Set(existing.map((a) => String((a as unknown as { clave: string }).clave)));
+  let order = existing.reduce((max, a) => Math.max(max, Number((a as unknown as { orden: number }).orden ?? 0)), 0);
+  for (const action of SEED_ACTIONS) {
+    if (keys.has(action.clave)) continue;
+    order += 10;
+    await cAcc.post(cAcc.pojo({ clave: action.clave, grupo: action.grupo, descripcion: action.descripcion, orden: order, sistema: true }));
+    keys.add(action.clave);
   }
 
-  for (const rol of ROLES_SEMILLA) {
-    const existe = await porPk<FilaRol>(permisos, "roles", { irol: rol.clave });
+  for (const rol of SEED_ROLES) {
+    const existe = await porPk<RowRol>(permissions, "roles", { irol: rol.clave });
     if (!existe) {
       await cRoles.post(cRoles.pojo({ irol: rol.clave, iempresa: null, clave: rol.clave, nombre: rol.nombre, descripcion: rol.descripcion, etiqueta: rol.etiqueta, nivel: rol.nivel, sistema: true, bactivo: true, fhcre: ahora() }));
     }
-    for (const celda of celdasDe(rol)) {
-      if (celda.clave !== "*" && !claves.has(celda.clave)) continue;
-      const yaEsta = await porPk<{ irol: string; clave: string }>(permisos, "rolAccion", { irol: rol.clave, clave: celda.clave });
+    for (const cell of cellsOf(rol)) {
+      if (cell.clave !== "*" && !keys.has(cell.clave)) continue;
+      const yaEsta = await porPk<{ irol: string; clave: string }>(permissions, "rolAccion", { irol: rol.clave, clave: cell.clave });
       if (yaEsta) continue;
-      await cMatriz.post(cMatriz.pojo({ irol: rol.clave, clave: celda.clave, permitido: celda.permitido }));
+      await cMatriz.post(cMatriz.pojo({ irol: rol.clave, clave: cell.clave, allowed: cell.allowed }));
     }
   }
 
   // el administrador de la base lleva el rol de administrador (global): INSERT si no existe
-  if (adminUsuario && cAsig) {
-    const yaEsta = await porPk<{ iusuario: string; iempresa: string; irol: string }>(permisos, "usuariosRoles", { iusuario: adminUsuario, iempresa: "*", irol: ROL_ADMIN });
+  if (adminUser && cAsig) {
+    const yaEsta = await porPk<{ iusuario: string; iempresa: string; irol: string }>(permissions, "usuariosRoles", { iusuario: adminUser, iempresa: "*", irol: ADMIN_ROLE });
     if (!yaEsta) {
-      await cAsig.post(cAsig.pojo({ iusuario: adminUsuario, iempresa: "*", irol: ROL_ADMIN, fhcre: ahora(), fhasigno: ahora() }));
+      await cAsig.post(cAsig.pojo({ iusuario: adminUser, iempresa: "*", irol: ADMIN_ROLE, fhcre: ahora(), fhasigno: ahora() }));
     }
   }
 }

@@ -20,9 +20,9 @@ import { defineEntity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
 import { defineSchema } from "@Jeff-Aporta/DER/src/01-objects/meta.ts";
 import { autoincrement, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
-import { construirApi } from "../src/api.ts";
+import { buildApi } from "../src/api.ts";
 import type { Api } from "../src/api.ts";
-import { validarArchivoApp } from "../src/config.ts";
+import { validateAppFile } from "../src/config.ts";
 import type { ExtensionApp } from "../src/extension.ts";
 
 /** La entidad de la app de prueba (la aporta la app, no la base). */
@@ -42,8 +42,8 @@ const db = sqliteDatabase(":memory:");
 
 /** El API de prueba: en memoria, con su `root/` en una carpeta temporal. */
 const base = await Deno.makeTempDir({ prefix: "muestralo-api-public-controllers-" });
-const api: Api = await construirApi({
-  config: validarArchivoApp({ nombre: "App de prueba", prefijo: "prueba", root: "./root" }),
+const api: Api = await buildApi({
+  config: validateAppFile({ nombre: "App de prueba", prefijo: "prueba", root: "./root" }),
   extension,
   base,
   db,
@@ -54,16 +54,16 @@ const api: Api = await construirApi({
 });
 
 /** Pide una ruta al API. */
-function pedir(ruta: string): Promise<Response> {
-  return api.router.fetch(new Request(`http://127.0.0.1${ruta}`));
+function pedir(route: string): Promise<Response> {
+  return api.router.fetch(new Request(`http://127.0.0.1${route}`));
 }
 
 Deno.test("el manifiesto dice que hay nucleo y modulos (y el de las entidades de la app)", async () => {
-  const respuesta = await pedir("/api/public-controllers");
-  assertEquals(respuesta.status, 200);
-  assertEquals(respuesta.headers.get("content-type")?.split(";")[0], "application/json");
+  const response = await pedir("/api/public-controllers");
+  assertEquals(response.status, 200);
+  assertEquals(response.headers.get("content-type")?.split(";")[0], "application/json");
 
-  const manifiesto = await respuesta.json() as {
+  const manifiesto = await response.json() as {
     version: string;
     basePath: string;
     core: { url: string; etag: string; bytes: number; der: string; zod: string };
@@ -98,18 +98,18 @@ Deno.test("el nucleo y un modulo se sirven como modulo ES", async () => {
     modulos: { nombre: string; url: string }[];
   };
 
-  const nucleo = await pedir(`/api/${manifiesto.core.url}`);
-  assertEquals(nucleo.status, 200);
-  assertEquals(nucleo.headers.get("content-type")?.split(";")[0], "text/javascript");
-  const textoNucleo = await nucleo.text();
-  assert(textoNucleo.startsWith("/* der="), "el nucleo declara de que DER salio");
+  const core = await pedir(`/api/${manifiesto.core.url}`);
+  assertEquals(core.status, 200);
+  assertEquals(core.headers.get("content-type")?.split(";")[0], "text/javascript");
+  const textCore = await core.text();
+  assert(textCore.startsWith("/* der="), "el nucleo declara de que DER salio");
 
   const modulo = manifiesto.modulos.find((m) => m.nombre === "app");
   assert(modulo, "el manifiesto trae el modulo de la app");
-  const archivo = await pedir(`/api/${modulo.url}`);
-  assertEquals(archivo.status, 200);
-  assertEquals(archivo.headers.get("content-type")?.split(";")[0], "text/javascript");
-  const textoModulo = await archivo.text();
-  assert(textoModulo.includes("export function crear"), "el modulo exporta `crear`");
-  assert(textoModulo.includes("./core."), "el modulo importa el nucleo por su URL con hash");
+  const file = await pedir(`/api/${modulo.url}`);
+  assertEquals(file.status, 200);
+  assertEquals(file.headers.get("content-type")?.split(";")[0], "text/javascript");
+  const textModulo = await file.text();
+  assert(textModulo.includes("export function crear"), "el modulo exporta `crear`");
+  assert(textModulo.includes("./core."), "el modulo importa el nucleo por su URL con hash");
 });

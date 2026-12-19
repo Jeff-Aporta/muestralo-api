@@ -28,13 +28,13 @@ Deno.test("una tarea que falla no tumba el worker", async () => {
       },
     }],
   });
-  const salida = await supervisor.ejecutar("rota");
-  assertEquals(salida, undefined);
-  const estado = supervisor.estado();
-  assertEquals(estado.length, 1);
-  assertEquals(estado[0]?.fallos, 1);
-  assertEquals(estado[0]?.ultimoOk, false);
-  assertEquals(estado[0]?.ultimoError, "esta tarea está rota");
+  const output = await supervisor.ejecutar("rota");
+  assertEquals(output, undefined);
+  const state = supervisor.estado();
+  assertEquals(state.length, 1);
+  assertEquals(state[0]?.fallos, 1);
+  assertEquals(state[0]?.ultimoOk, false);
+  assertEquals(state[0]?.ultimoError, "esta tarea está rota");
 });
 
 Deno.test("una tarea que va bien se anota", async () => {
@@ -42,11 +42,11 @@ Deno.test("una tarea que va bien se anota", async () => {
     tareas: [{ nombre: "buena", cron: "*/5 * * * *", handler: () => "hecho" }],
   });
   assertEquals(await supervisor.ejecutar("buena"), "hecho");
-  const estado = supervisor.estado()[0];
-  assertEquals(estado?.ejecuciones, 1);
-  assertEquals(estado?.fallos, 0);
-  assertEquals(estado?.ultimoOk, true);
-  assertEquals(estado?.ultimoError, null);
+  const state = supervisor.estado()[0];
+  assertEquals(state?.ejecuciones, 1);
+  assertEquals(state?.fallos, 0);
+  assertEquals(state?.ultimoOk, true);
+  assertEquals(state?.ultimoError, null);
 });
 
 Deno.test("el cron dispara la tarea una vez por minuto", async () => {
@@ -107,27 +107,27 @@ Deno.test("una tarea lenta no se solapa consigo misma", async () => {
 });
 
 Deno.test("el reloj roto avisa: el fallo no se pierde en silencio", async () => {
-  const fallos: unknown[] = [];
+  const failures: unknown[] = [];
   const supervisor = new Supervisor({
     ahora: () => {
       throw new Error("el reloj falló");
     },
     intervaloMs: 10,
-    alFallar: (e) => fallos.push(e),
+    alFallar: (e) => failures.push(e),
     tareas: [{ nombre: "t", cron: "* * * * *", handler: () => undefined }],
   });
   supervisor.iniciar();
   try {
     const limite = Date.now() + 3000;
-    while (fallos.length === 0 && Date.now() < limite) {
+    while (failures.length === 0 && Date.now() < limite) {
       await new Promise((r) => setTimeout(r, 10));
     }
   } finally {
     supervisor.detener();
   }
   // sin esta señal, el fallo del reloj se perdería en silencio (y las tareas dejarían de correr)
-  assert(fallos.length >= 1, "el reloj roto no avisó de su fallo");
-  assert(fallos[0] instanceof Error && fallos[0].message === "el reloj falló");
+  assert(failures.length >= 1, "el reloj roto no avisó de su fallo");
+  assert(failures[0] instanceof Error && failures[0].message === "el reloj falló");
 });
 
 Deno.test("el supervisor avisa de las tareas repetidas y de los crones inválidos", () => {

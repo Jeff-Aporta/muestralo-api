@@ -1,5 +1,5 @@
 /**
- * errores.ts — LA BANDEJA: los errores de la app se acumulan solos.
+ * errors.ts — LA BANDEJA: los errores de la app se acumulan solos.
  *
  * La tabla de errores es de DER (la `ops_errores` del plugin `errores`): la base no la reimplementa, la consulta y
  * la llena. Lo que vive aquí es lo GENÉRICO de la base, y son tres cosas:
@@ -22,7 +22,7 @@
 
 import type { FalloRegistrable } from "@Jeff-Aporta/DER/src/03-plugins/05-operacion-y-pagos/ops-errores/schemas.ts";
 import type { PluginsMontados } from "./schemas.ts";
-import { ZPluginConRegistrador } from "./schemas.ts";
+import { ZPluginWithRegistrar } from "./schemas.ts";
 
 export type { FalloRegistrable };
 
@@ -34,15 +34,15 @@ export type { FalloRegistrable };
  * @param plugins Los plugins ya armados (el `errores` es el que tiene la tabla).
  * @param fallo Qué falló (método, ruta, estado y mensaje).
  */
-export async function registrarFallo(plugins: PluginsMontados, fallo: FalloRegistrable): Promise<boolean> {
+export async function registrarFailure(plugins: PluginsMontados, failure: FalloRegistrable): Promise<boolean> {
   // Frontera: lo que el plugin expone se valida con Zod (si no trae registrador, se avisa y se sigue).
-  const leido = ZPluginConRegistrador.safeParse(plugins.errores);
-  if (!leido.success) {
+  const read = ZPluginWithRegistrar.safeParse(plugins.errores);
+  if (!read.success) {
     console.error("[muestralo-api] AVISO: el plugin de errores no está montado: el fallo no se pudo registrar.");
     return false;
   }
   try {
-    await leido.data.registrarFallo.call(plugins.errores, fallo);
+    await read.data.registrarFallo.call(plugins.errores, failure);
     return true;
   } catch (e) {
     console.error("[muestralo-api] no se pudo registrar el fallo:", e instanceof Error ? e.message : String(e));
@@ -58,17 +58,17 @@ export async function registrarFallo(plugins: PluginsMontados, fallo: FalloRegis
  * @param app La app (su prefijo): de qué app es el fallo.
  * @param extra La ruta (el endpoint o el nombre de la tarea) y el estado HTTP, si no son los de por defecto.
  */
-export function falloDeSistema(
-  origen: string,
-  mensaje: string,
+export function failureOfSystem(
+  origin: string,
+  message: string,
   app: string,
   extra?: { ruta?: string; status?: number; stack?: string },
 ): FalloRegistrable {
   return {
-    metodo: origen.toUpperCase(),
-    ruta: extra?.ruta ?? origen,
+    metodo: origin.toUpperCase(),
+    ruta: extra?.ruta ?? origin,
     status: extra?.status ?? 500,
-    mensaje: mensaje.slice(0, 4000),
+    mensaje: message.slice(0, 4000),
     apporigin: app,
     ...(extra?.stack ? { stack: extra.stack } : {}),
   };

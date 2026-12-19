@@ -1,5 +1,5 @@
 /**
- * servicio.ts — EL SERVICIO: la salud, las tareas y el latido.
+ * service.ts — EL SERVICIO: la salud, las tareas y el latido.
  *
  * Un API de una app es un servicio de larga vida: además de servir peticiones, corre tareas programadas (las de la
  * base y las que registre la app) y le dice al sistema que sigue vivo. Eso vive aquí, en un solo sitio.
@@ -12,7 +12,7 @@
  *   2. **Una tarea lenta no se solapa consigo misma.** Si la anterior sigue viva, la nueva espera.
  *   3. **El worker no depende de nadie.** No usa red, ni servicios externos, ni librerías raras: solo el reloj.
  *   4. **El reinicio automático es del sistema**, no de aquí: el servicio declara `Restart=always` y el watchdog
- *      manda un latido (ver `agents/scripts/instalar.ts`).
+ *      manda un latido (ver `agents/scripts/install.ts`).
  * - **El latido** (`src/sdnotify.ts`): el aviso a systemd (`READY=1`, `WATCHDOG=1`, `STATUS=…`). Si no hay
  *   `NOTIFY_SOCKET`, esto no hace nada: el API sigue igual.
  *
@@ -22,16 +22,16 @@
 import { connect } from "node:net";
 import { cronCoincide, validarCron } from "@Jeff-Aporta/DER/src/03-plugins/common/tareas.ts";
 import type {
-  AvisoSd,
-  EstadoSalud,
-  EstadoTarea,
-  Notificador,
-  OpcionesSupervisor,
-  Tarea,
+  SdNotice,
+  StateHealth,
+  StateTask,
+  Notifier,
+  OptionsSupervisor,
+  Task,
   TimerSoltable,
 } from "./schemas.ts";
 
-export type { AvisoSd, EstadoSalud, EstadoTarea, Notificador, OpcionesSupervisor, Tarea } from "./schemas.ts";
+export type { SdNotice, StateHealth, StateTask, Notifier, OptionsSupervisor, Task } from "./schemas.ts";
 
 /**
  * Si un timer es de los que se pueden soltar del bucle de eventos (`unref`): en Deno el timer es un número y no
@@ -57,13 +57,13 @@ export class Monitor {
   readonly avisos: string[] = [];
   #listo = false;
 
-  constructor(ahora: number = Date.now()) {
-    this.arranque = new Date(ahora).toISOString();
+  constructor(now: number = Date.now()) {
+    this.arranque = new Date(now).toISOString();
   }
 
   /** Anota un aviso de arranque (no un error: algo que el operador debe saber). */
-  avisar(texto: string): void {
-    if (!this.avisos.includes(texto)) this.avisos.push(texto);
+  avisar(text: string): void {
+    if (!this.avisos.includes(text)) this.avisos.push(text);
   }
 
   /** Marca el servicio como listo (la base está sembrada y el worker ya está). */
@@ -78,16 +78,16 @@ export class Monitor {
 
   /** El estado de salud completo. */
   estado(
-    o: { app: { nombre: string; prefijo: string }; version: string; tareas: EstadoTarea[]; ahora?: number },
-  ): EstadoSalud {
-    const ahora = o.ahora ?? Date.now();
+    o: { app: { nombre: string; prefijo: string }; version: string; tareas: StateTask[]; ahora?: number },
+  ): StateHealth {
+    const now = o.ahora ?? Date.now();
     return {
       ok: true,
       listo: this.#listo,
       app: o.app,
       version: o.version,
       arranque: this.arranque,
-      uptimeSeg: Math.max(0, Math.round((ahora - Date.parse(this.arranque)) / 1000)),
+      uptimeSeg: Math.max(0, Math.round((now - Date.parse(this.arranque)) / 1000)),
       avisos: [...this.avisos],
       tareas: o.tareas,
     };
@@ -97,32 +97,32 @@ export class Monitor {
 // ===================================================================================== el worker (las tareas)
 
 /** El intervalo por defecto del reloj del supervisor. */
-export const INTERVALO_SUPERVISOR_MS = 30_000;
+export const INTERVAL_SUPERVISOR_MS = 30_000;
 
 /** El supervisor de tareas. */
 export class Supervisor {
-  readonly #tareas = new Map<string, Tarea>();
-  readonly #estado = new Map<string, EstadoTarea>();
+  readonly #tasks = new Map<string, Task>();
+  readonly #state = new Map<string, StateTask>();
   readonly #corriendo = new Set<string>();
-  readonly #ahora: () => number;
-  readonly #intervaloMs: number;
-  readonly #alTerminar?: (tarea: Tarea, ok: boolean, error: string | null) => void;
-  readonly #alFallar?: (error: unknown) => void;
+  readonly #now: () => number;
+  readonly #intervalMs: number;
+  readonly #alFinish?: (task: Task, ok: boolean, error: string | null) => void;
+  readonly #alFail?: (error: unknown) => void;
   #timer: ReturnType<typeof setInterval> | null = null;
-  #minuto: string | null = null;
+  #minute: string | null = null;
 
-  constructor(o: OpcionesSupervisor) {
-    this.#ahora = o.ahora ?? (() => Date.now());
-    this.#intervaloMs = o.intervaloMs ?? INTERVALO_SUPERVISOR_MS;
-    this.#alTerminar = o.alTerminar;
-    this.#alFallar = o.alFallar;
-    for (const tarea of o.tareas) {
-      if (this.#tareas.has(tarea.nombre)) throw new Error(`La tarea «${tarea.nombre}» está repetida.`);
-      validarCron(tarea.cron);
-      this.#tareas.set(tarea.nombre, tarea);
-      this.#estado.set(tarea.nombre, {
-        nombre: tarea.nombre,
-        cron: tarea.cron,
+  constructor(o: OptionsSupervisor) {
+    this.#now = o.ahora ?? (() => Date.now());
+    this.#intervalMs = o.intervaloMs ?? INTERVAL_SUPERVISOR_MS;
+    this.#alFinish = o.alTerminar;
+    this.#alFail = o.alFallar;
+    for (const task of o.tareas) {
+      if (this.#tasks.has(task.nombre)) throw new Error(`La tarea «${task.nombre}» está repetida.`);
+      validarCron(task.cron);
+      this.#tasks.set(task.nombre, task);
+      this.#state.set(task.nombre, {
+        nombre: task.nombre,
+        cron: task.cron,
         ultimo: null,
         ultimoOk: null,
         ejecuciones: 0,
@@ -134,40 +134,40 @@ export class Supervisor {
 
   /** Los nombres de las tareas que el supervisor conoce. */
   get nombres(): string[] {
-    return [...this.#tareas.keys()];
+    return [...this.#tasks.keys()];
   }
 
   /** El estado de cada tarea. */
-  estado(): EstadoTarea[] {
-    return [...this.#estado.values()].map((e) => ({ ...e }));
+  estado(): StateTask[] {
+    return [...this.#state.values()].map((e) => ({ ...e }));
   }
 
   /** Corre una tarea ahora (a mano). Lanza si la tarea no existe; si la tarea falla, devuelve el error. */
-  async ejecutar(nombre: string): Promise<unknown> {
-    const tarea = this.#tareas.get(nombre);
-    if (!tarea) throw new Error(`No hay tarea «${nombre}».`);
-    const salida = await this.#correr(tarea);
-    return salida;
+  async ejecutar(name: string): Promise<unknown> {
+    const task = this.#tasks.get(name);
+    if (!task) throw new Error(`No hay tarea «${name}».`);
+    const output = await this.#correr(task);
+    return output;
   }
 
   /** Mira el reloj y corre las tareas cuyo cron coincide con el minuto actual (una vez por minuto). */
   async revisar(): Promise<void> {
-    const ahora = this.#ahora();
-    const fecha = new Date(ahora);
-    const minuto =
-      `${fecha.getUTCFullYear()}-${fecha.getUTCMonth()}-${fecha.getUTCDate()}-${fecha.getUTCHours()}-${fecha.getUTCMinutes()}`;
-    if (minuto === this.#minuto) return;
-    this.#minuto = minuto;
-    for (const tarea of this.#tareas.values()) {
+    const now = this.#now();
+    const date = new Date(now);
+    const minute =
+      `${date.getUTCFullYear()}-${date.getUTCMonth()}-${date.getUTCDate()}-${date.getUTCHours()}-${date.getUTCMinutes()}`;
+    if (minute === this.#minute) return;
+    this.#minute = minute;
+    for (const task of this.#tasks.values()) {
       let coincide = false;
       try {
-        coincide = cronCoincide(tarea.cron, fecha);
+        coincide = cronCoincide(task.cron, date);
       } catch {
         coincide = false;
       }
       if (!coincide) continue;
       // `await` en serie: las tareas no se pisan. Si una se cuelga, las de después esperan (y el watchdog avisa).
-      await this.#correr(tarea);
+      await this.#correr(task);
     }
   }
 
@@ -178,9 +178,9 @@ export class Supervisor {
       void this.revisar().catch((e) => {
         // El RELOJ falló (no es el fallo de una tarea): sin él, las tareas ya no corren. No se pierde en silencio.
         console.error("[muestralo-api] el supervisor falló:", e instanceof Error ? e.message : String(e));
-        this.#alFallar?.(e);
+        this.#alFail?.(e);
       });
-    }, this.#intervaloMs);
+    }, this.#intervalMs);
     soltarTimer(this.#timer);
   }
 
@@ -192,40 +192,40 @@ export class Supervisor {
   }
 
   /** Corre una tarea y anota el resultado. Nunca lanza: el API no se cae por una tarea. */
-  async #correr(tarea: Tarea): Promise<unknown> {
-    const estado = this.#estado.get(tarea.nombre);
-    if (this.#corriendo.has(tarea.nombre)) {
-      console.warn(`[muestralo-api] la tarea «${tarea.nombre}» ya está corriendo: no se solapa.`);
+  async #correr(task: Task): Promise<unknown> {
+    const state = this.#state.get(task.nombre);
+    if (this.#corriendo.has(task.nombre)) {
+      console.warn(`[muestralo-api] la tarea «${task.nombre}» ya está corriendo: no se solapa.`);
       return undefined;
     }
-    this.#corriendo.add(tarea.nombre);
-    const started = this.#ahora();
+    this.#corriendo.add(task.nombre);
+    const started = this.#now();
     try {
-      const salida = await tarea.handler();
-      if (estado) {
-        estado.ejecuciones++;
-        estado.ultimo = new Date(this.#ahora()).toISOString();
-        estado.ultimoOk = true;
-        estado.ultimoError = null;
+      const output = await task.handler();
+      if (state) {
+        state.ejecuciones++;
+        state.ultimo = new Date(this.#now()).toISOString();
+        state.ultimoOk = true;
+        state.ultimoError = null;
       }
-      this.#alTerminar?.(tarea, true, null);
-      return salida;
+      this.#alFinish?.(task, true, null);
+      return output;
     } catch (e) {
-      const mensaje = e instanceof Error ? e.message : String(e);
-      if (estado) {
-        estado.ejecuciones++;
-        estado.fallos++;
-        estado.ultimo = new Date(this.#ahora()).toISOString();
-        estado.ultimoOk = false;
-        estado.ultimoError = mensaje.slice(0, 500);
+      const message = e instanceof Error ? e.message : String(e);
+      if (state) {
+        state.ejecuciones++;
+        state.fallos++;
+        state.ultimo = new Date(this.#now()).toISOString();
+        state.ultimoOk = false;
+        state.ultimoError = message.slice(0, 500);
       }
       console.error(
-        `[muestralo-api] la tarea «${tarea.nombre}» falló (tras ${this.#ahora() - started} ms): ${mensaje}`,
+        `[muestralo-api] la tarea «${task.nombre}» falló (tras ${this.#now() - started} ms): ${message}`,
       );
-      this.#alTerminar?.(tarea, false, mensaje);
+      this.#alFinish?.(task, false, message);
       return undefined;
     } finally {
-      this.#corriendo.delete(tarea.nombre);
+      this.#corriendo.delete(task.nombre);
     }
   }
 }
@@ -233,7 +233,7 @@ export class Supervisor {
 // ===================================================================================== el latido (systemd)
 
 /** El socket de systemd (si lo hay). */
-function socketDeSistema(): string | null {
+function socketOfSystem(): string | null {
   const bruto = Deno.env.get("NOTIFY_SOCKET");
   if (!bruto) return null;
   // systemd usa `@` para el espacio de nombres abstracto: en realidad es un byte nulo inicial.
@@ -243,33 +243,33 @@ function socketDeSistema(): string | null {
 /**
  * Prepara el notificador. Si no hay `NOTIFY_SOCKET`, devuelve uno inactivo (no rompe nada).
  */
-export function crearNotificador(): Notificador {
-  const ruta = socketDeSistema();
-  if (!ruta) {
+export function createNotifier(): Notifier {
+  const route = socketOfSystem();
+  if (!route) {
     return { avisar: () => {}, cerrar: () => {}, activo: false };
   }
   try {
-    const socket = connect({ path: ruta });
-    let abierto = true;
+    const socket = connect({ path: route });
+    let open = true;
     socket.on("error", () => {
-      abierto = false;
+      open = false;
     });
     return {
       get activo() {
-        return abierto;
+        return open;
       },
-      avisar(aviso: AvisoSd, valor?: string) {
-        if (!abierto) return;
-        const linea = valor === undefined ? `${aviso}=1` : `${aviso}=${valor}`;
+      avisar(aviso: SdNotice, valor?: string) {
+        if (!open) return;
+        const line = valor === undefined ? `${aviso}=1` : `${aviso}=${valor}`;
         try {
-          socket.write(`${linea}\n`);
+          socket.write(`${line}\n`);
         } catch {
-          abierto = false;
+          open = false;
         }
       },
       cerrar() {
-        if (!abierto) return;
-        abierto = false;
+        if (!open) return;
+        open = false;
         try {
           socket.end();
         } catch {
@@ -288,7 +288,7 @@ export function crearNotificador(): Notificador {
  * @param periodoSeg Cada cuánto late. systemd exige latigar al menos cada `WatchdogSec / 2`.
  * @param avisar Se llama al empezar (para el `READY=1`).
  */
-export function arrancarLatido(periodoSeg: number, avisar: (n: AvisoSd, valor?: string) => void): () => void {
+export function startHeartbeat(periodoSeg: number, avisar: (n: SdNotice, valor?: string) => void): () => void {
   const timer = setInterval(() => avisar("WATCHDOG"), Math.max(1, periodoSeg) * 1000);
   soltarTimer(timer);
   return () => clearInterval(timer);

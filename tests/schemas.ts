@@ -17,19 +17,19 @@ export const ZInfo = z.looseObject({
 });
 
 /** Zod de `GET /api/salud`. */
-export const ZSalud = z.looseObject({
+export const ZHealth = z.looseObject({
   ok: z.boolean(),
   listo: z.boolean(),
   uptimeSeg: z.number(),
 });
 
 /** Zod de `GET /api/reglas`. */
-export const ZReglas = z.looseObject({
+export const ZRules = z.looseObject({
   reglas: z.array(z.looseObject({ nombre: z.string() })),
 });
 
 /** Zod de `GET /api/catalogo` (lo que se mira: sistemas, tablas, relaciones y acciones). */
-export const ZCatalogo = z.looseObject({
+export const ZCatalog = z.looseObject({
   sistemas: z.array(z.looseObject({ clave: z.string() })),
   tablas: z.array(
     z.looseObject({
@@ -46,7 +46,7 @@ export const ZCatalogo = z.looseObject({
 /**
  * Zod de una fila de la bandeja de errores (lo que se ve desde fuera: metadatos, nada de datos de clientes).
  */
-export const ZFilaBandeja = z.looseObject({
+export const ZRowInbox = z.looseObject({
   ierror: z.number(),
   titulo: z.string(),
   tipo: z.string().nullish(),
@@ -58,47 +58,47 @@ export const ZFilaBandeja = z.looseObject({
 });
 
 /** Una fila de la bandeja de errores. */
-export type FilaBandeja = z.infer<typeof ZFilaBandeja>;
+export type RowInbox = z.infer<typeof ZRowInbox>;
 
 /** Zod de las filas de la bandeja de errores. */
-export const ZFilasBandeja = z.array(ZFilaBandeja);
+export const ZRowsInbox = z.array(ZRowInbox);
 
 /**
  * Zod de la configuración del plugin de errores ya montado (lo que se mira: que NO traiga triggers, porque la
  * tabla es un buzón y no un botón).
  */
-export const ZCfgErrores = z.looseObject({
+export const ZCfgErrors = z.looseObject({
   triggers: z.array(z.unknown()).optional(),
 });
 
 /** Zod de una capacidad tal y como la devuelve el verificador de autonomía. */
-export const ZCapacidadAutonomia = z.looseObject({
+export const ZAutonomyCapability = z.looseObject({
   id: z.string(),
   ok: z.boolean(),
-  motivo: z.string(),
-  fichero: z.string().optional(),
-  linea: z.number().optional(),
+  reason: z.string(),
+  file: z.string().optional(),
+  line: z.number().optional(),
 });
 
 /** Una capacidad tal y como la devuelve el verificador de autonomía. */
-export type CapacidadAutonomia = z.infer<typeof ZCapacidadAutonomia>;
+export type AutonomyCapability = z.infer<typeof ZAutonomyCapability>;
 
 /** Zod de la salida del verificador de autonomía. */
-export const ZSalidaAutonomia = z.looseObject({
+export const ZOutputAutonomy = z.looseObject({
   app: z.string(),
-  verde: z.boolean(),
-  capacidades: z.array(ZCapacidadAutonomia),
+  ok: z.boolean(),
+  capabilities: z.array(ZAutonomyCapability),
 });
 
 /** Zod de la fila de un pedido (el plugin de prueba de las herramientas). */
-export const ZFilaPedido = z.looseObject({
+export const ZOrderRow = z.looseObject({
   ipedido: z.number(),
   cliente: z.string(),
   total: z.number().optional(),
 });
 
 /** Zod de la fila de una cita (el plugin de prueba de las herramientas). */
-export const ZFilaCita = z.looseObject({
+export const ZRowCitation = z.looseObject({
   icita: z.number(),
   solicitud: z.string(),
   horario: z.string().optional(),

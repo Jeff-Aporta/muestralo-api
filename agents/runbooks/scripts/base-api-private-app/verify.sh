@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# verificar.sh — comprueba que la API privada de una app está bien montada sobre la base.
+# verify.sh — comprueba que la API privada de una app está bien montada sobre la base.
 #
 # Uso:
-#   verificar.sh --base <ruta-de-la-base> [--app-dir <ruta-de-la-api>] [--nombres-prohibidos "<regex>"] [--simular]
-#   verificar.sh --ayuda
+#   verify.sh --base <ruta-de-la-base> [--app-dir <ruta-de-la-api>] [--nombres-prohibidos "<regex>"] [--simular]
+#   verify.sh --ayuda
 #
 # Códigos de salida: 0 ok · 1 error · 2 datos inválidos.
 # Salida: una línea JSON.

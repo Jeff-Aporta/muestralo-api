@@ -1,0 +1,38 @@
+{
+  "note": "Renombres EXACTOS de la superficie publica: los que la traduccion palabra a palabra deja raro. Solo se aplican en posiciones de codigo (los comentarios y las cadenas se quedan).",
+  "mapa": {
+    "permitido": "allowed",
+
+    "NAMES_PLUGINS_BASE": "BASE_PLUGIN_NAMES",
+    "NAMES_PLUGINS_TRANSVERSALES": "TRANSVERSAL_PLUGIN_NAMES",
+    "FileApp": "AppFile",
+    "FileAppCrudo": "RawAppFile",
+    "ReglaApp": "AppRule",
+    "TareaApp": "AppTask",
+    "CanalTool": "ToolChannel",
+    "ControllersPorSystem": "ControllersBySystem",
+    "DefParaTools": "DefForTools",
+    "PolicyTools": "ToolsPolicy",
+    "SessionTools": "ToolsSession",
+    "VerboTool": "ToolVerb",
+    "catalogoOf": "catalogOf",
+    "entornoCurrent": "currentEnvironment",
+    "loadFileApp": "loadAppFile",
+    "secretEfimero": "ephemeralSecret",
+    "validarFileApp": "validateAppFile",
+    "createNotificador": "createNotifier",
+    "ZCanalTool": "ZToolChannel",
+    "ZPolicyTools": "ZToolsPolicy",
+    "ZVerboTool": "ZToolVerb",
+    "createClientes": "createClients",
+    "ContactCliente": "CustomerContact",
+    "ContextCliente": "CustomerContext",
+    "contextoAdminAgentes": "adminAgentsContext",
+    "montarAdminAgents": "mountAdminAgents",
+    "politicaAdminAgentes": "adminAgentsPolicy",
+    "politicasAdminAgentes": "adminAgentsPolicies",
+    "requisitoAdminAgents": "adminAgentsRequirement",
+    "rutaAdminJson": "adminJsonPath",
+    "varsAdminAgentes": "adminAgentsVars"
+  }
+}

@@ -1,0 +1,82 @@
+/**
+ * EL STT DEL BOT: la nota de voz (el audio que manda el cliente) se transcribe con el MÓDULO COMPARTIDO
+ * `ia-gratis` del repo público `Jeff-Aporta/deno-utils` y el bot contesta con lo que oyó.
+ *
+ * POR QUÉ POR CDN (y no una copia en `vendor/`): el módulo es el MISMO que usan el bot de Telegram y el resto
+ * del ecosistema (una sola implementación, no una por bot). Se consume por CDN con el pin por SHA declarado en
+ * el alias `@jeff-aporta/deno-utils/` del `deno.json` de este bot, así que este repo no guarda copias.
+ *
+ * LAS LLAVES (las 3 de Groq): el módulo las busca solo — en el ENTORNO (`GROQ_API_KEYS`) y en los FICHEROS que
+ * le pase el consumidor (`archivos`: aquí, el fichero de claves del dsh, `WA_DSH_ENV`, el mismo de donde el
+ * bot saca las llaves del modelo). Sin llaves, el STT falla y el bot pide el mensaje por texto (nunca se calla).
+ */
+import { estadoEnMemoria, transcribirGratis } from "@jeff-aporta/deno-utils/ia-gratis/mod.mjs";
+import type { Config } from "../core/schemas.ts";
+
+/** Lo que devuelve el STT (el módulo compartido). */
+export type SttResult = {
+  ok: boolean;
+  texto: string;
+  motor: string;
+  modelo: string;
+  intentos: number;
+  error: string | null;
+};
+
+/** Transcribe un audio (los bytes) y devuelve el texto. */
+export type Transcriptor = (
+  bytes: Uint8Array,
+  options?: { nombre?: string; idioma?: string; tipo?: string },
+) => Promise<SttResult>;
+
+/**
+ * El transcriptor del bot: el módulo compartido (`ia-gratis`), con las llaves de este nodo.
+ *
+ * NUNCA LANZA por un fallo (ni de red ni de cuota): el módulo lanza cuando no puede transcribir y aquí se
+ * traduce a un resultado con `ok: false` (quien llama decide: el bot pide el mensaje por texto).
+ *
+ * `llaves` y `fetch` se pueden pasar (las pruebas pasan los suyos: no hay red en las pruebas); si no, el
+ * módulo busca las llaves en el entorno y en `archivos`.
+ */
+export function createTranscriptor(
+  cfg: Config,
+  options: { llaves?: { groq?: string[]; openrouter?: string[] }; fetch?: typeof fetch; estado?: object; esperaMs?: number } = {},
+): Transcriptor {
+  const files = cfg.dshEnv ? [cfg.dshEnv] : [];
+  // EL ESTADO SE CREA UNA VEZ: es el que reparte la carga entre las llaves (si se creara en cada llamada,
+  // cada transcripción empezaría siempre por la primera llave). El módulo lo cools down y lo va saltando.
+  const state = options.estado ?? estadoEnMemoria();
+  return async (bytes, o = {}) => {
+    try {
+      const r = (await transcribirGratis(bytes, {
+        nombre: o.nombre ?? "nota.ogg",
+        // El idioma NO se fuerza: que Whisper lo detecte (una nota de voz en otro idioma salía mal).
+        idioma: o.idioma ?? "",
+        tipo: o.tipo ?? "audio/ogg",
+        llaves: options.llaves,
+        archivos: files,
+        fetch: options.fetch,
+        estado: state,
+        esperaMs: options.esperaMs,
+      })) as { texto?: string; _modelo?: string; _llave?: string } | null;
+      return {
+        ok: true,
+        texto: String(r?.texto ?? ""),
+        motor: "groq",
+        modelo: String(r?._modelo ?? ""),
+        intentos: 1,
+        error: null,
+      };
+    } catch (e) {
+      // El módulo lanza cuando no hay llaves, no hay red o no hay cuota: aquí es un resultado con el motivo.
+      return {
+        ok: false,
+        texto: "",
+        motor: "groq",
+        modelo: "",
+        intentos: 0,
+        error: e instanceof Error ? e.message : String(e),
+      };
+    }
+  };
+}
