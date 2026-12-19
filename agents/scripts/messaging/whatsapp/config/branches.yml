@@ -22,7 +22,7 @@
 # app concreta: hoy se pone el de la app de calibración como valor por defecto (PROVISIONAL hasta el corte), y al
 # corte lo dará el REGISTRO GENERAL (muestralo-full) o la API privada de cada app. Hasta entonces, quien ponga
 # aquí un id que no exista en `agents/apps/` avisa al cliente con el aviso genérico (no se queda mudo).
-# Ver `agents/specs/apps-externas.md` §4 y la bandeja `muestralo-full/specs/PENDIENTES-NEGOCIO.md`.
+# Ver `agents/specs/apps-externas.md` §4 y la bandeja `muestralo-full/agents/specs/PENDIENTES-NEGOCIO.md`.
 
 charla:
   modelo: minimax-m3      # MiniMax M3 (no M3.1), sin razonamiento y con max_tokens bajo
