@@ -19,6 +19,7 @@ SECRETOS="${WA_SECRETS:-/etc/whatsapp-bot/secrets.json}"
 VERSION="${WA_VERSION:-v25.0}"
 LOG="${WA_ESTADO:-/var/lib/whatsapp-bot}/vigia-webhook.log"
 CANDIDATOS="${WA_WEBHOOK_CANDIDATOS:-}"
+LOG_TUNEL_GATEWAY="${WA_GATEWAY_TUNEL_LOG:-/run/wompi/tunel.log}"
 mkdir -p "$(dirname "$LOG")"
 anotar() { echo "[$(date -u +%FT%TZ)] $*" >>"$LOG"; }
 
@@ -54,6 +55,15 @@ if [ -n "$registrada" ] && responde "$registrada"; then
   exit 0
 fi
 anotar "la URL registrada en Meta no responde: ${registrada:-<ninguna>}"
+
+# El hostname actual del tunel DEL GATEWAY (el unico punto publico): se lee de su log, asi que cuando ese
+# tunel se reinicia y cambia de hostname, la vigia registra el nuevo sin que nadie se entere.
+if [ -r "$LOG_TUNEL_GATEWAY" ]; then
+  host_gateway="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOG_TUNEL_GATEWAY" | tail -1)"
+  if [ -n "$host_gateway" ]; then
+    CANDIDATOS="https://${host_gateway#https://}/whatsapp/webhook${CANDIDATOS:+,$CANDIDATOS}"
+  fi
+fi
 
 IFS=',' read -r -a lista <<<"$CANDIDATOS"
 for url in "${lista[@]}"; do
