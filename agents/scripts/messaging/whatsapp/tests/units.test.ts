@@ -8,13 +8,13 @@
 import { assertEquals } from "@std/assert";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { comprobarUnidades } from "../infra/check-units.mjs";
+import { checkUnits } from "../infra/check-units.mjs";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = resolve(AQUI, "..", "..", "..", "..", "..");
-const CARPETA_UNIDADES = join(RAIZ, "agents", "scripts", "messaging", "whatsapp", "infra");
+const UNITS_FOLDER = join(RAIZ, "agents", "scripts", "messaging", "whatsapp", "infra");
 
 Deno.test("las unidades del bot apuntan a rutas que existen en el repo", () => {
-  const fallos = comprobarUnidades({ raiz: RAIZ, carpeta: CARPETA_UNIDADES });
+  const fallos = checkUnits({ raiz: RAIZ, carpeta: UNITS_FOLDER });
   assertEquals(fallos, [], `unidades con rutas rotas:\n${fallos.join("\n")}`);
 });
