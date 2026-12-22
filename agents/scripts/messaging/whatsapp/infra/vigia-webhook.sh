@@ -17,11 +17,27 @@
 set -uo pipefail
 SECRETOS="${WA_SECRETS:-/etc/whatsapp-bot/secrets.json}"
 VERSION="${WA_VERSION:-v25.0}"
-LOG="${WA_ESTADO:-/var/lib/whatsapp-bot}/vigia-webhook.log"
+ESTADO="${WA_ESTADO:-/var/lib/whatsapp-bot}"
+LOG="$ESTADO/vigia-webhook.log"
 CANDIDATOS="${WA_WEBHOOK_CANDIDATOS:-}"
 LOG_TUNEL_GATEWAY="${WA_GATEWAY_TUNEL_LOG:-/run/wompi/tunel.log}"
 mkdir -p "$(dirname "$LOG")"
 anotar() { echo "[$(date -u +%FT%TZ)] $*" >>"$LOG"; }
+
+# AVISA A TELEGRAM SI EL BOT REINICIA EN BUCLE (el sintoma de un servicio con la unidad rota).
+#
+# El aviso va por la API de Telegram (con el token del archivo unico de secretos): el bot de avisos del nodo
+# no consume la carpeta de avisos-entrantes, asi que ahi el aviso no llegaria nunca.
+avisar_telegram() {
+  local texto="$1" token chat archivo
+  archivo="${WA_SECRETS_NODO:-/root/work/secrets.json}"
+  [ -r "$archivo" ] || return 0
+  token="$(jq -r '.estudio.vps.telegramToken // ""' "$archivo" 2>/dev/null)"
+  chat="${WA_TELEGRAM_CHAT:-8707019767}"
+  [ -n "$token" ] || return 0
+  curl -sS -m 20 -X POST "https://api.telegram.org/bot${token}/sendMessage" \
+    --data-urlencode "chat_id=${chat}" --data-urlencode "text=${texto}" >/dev/null 2>&1 || true
+}
 
 [ -r "$SECRETOS" ] || { anotar "ERROR: no se puede leer el fichero de secretos ($SECRETOS)"; exit 0; }
 app_id="$(jq -r '.whatsapp.app_id // ""' "$SECRETOS" 2>/dev/null)"
@@ -50,6 +66,16 @@ responde() {
   curl -fsS -o /dev/null --max-time 20 "https://$host$ruta?hub.mode=subscribe&hub.verify_token=$verify&hub.challenge=vigia" && return 0
   return 1
 }
+
+# El bot reiniciando en bucle: su unidad apunta a una ruta que ya no existe (por ejemplo, una carpeta renombrada).
+reinicios="$(systemctl show whatsapp-bot.service -p NRestarts --value 2>/dev/null || echo 0)"
+previos="$(cat "$ESTADO/reinicios-bot" 2>/dev/null || echo 0)"
+if [ "${reinicios:-0}" -gt 3 ] && [ "${reinicios:-0}" -gt "${previos:-0}" ]; then
+  anotar "AVISO: whatsapp-bot lleva ${reinicios} reinicios (posible unidad rota: WorkingDirectory o ExecStart)"
+  avisar_telegram "WhatsApp: el bot lleva ${reinicios} reinicios (posible unidad rota). Revisa 'systemctl cat whatsapp-bot' y 'journalctl -u whatsapp-bot'."
+fi
+mkdir -p "$ESTADO"
+echo "${reinicios:-0}" > "$ESTADO/reinicios-bot"
 
 if [ -n "$registrada" ] && responde "$registrada"; then
   exit 0
