@@ -38,6 +38,7 @@ import { createPending } from "./pending.ts";
 import { loadRegistry } from "../gateway/branches.ts";
 import { createLauncher } from "../agent/launcher.ts";
 import { sondearModelo } from "../agent/launcher.ts";
+import { createDespertador } from "../agent/despertador.ts";
 import { createAttemptsRegistry } from "./attempts.ts";
 import { createResolvedorRoles } from "../clients/roles.ts";
 import { createTracking } from "../payments/tracking.ts";
@@ -181,6 +182,9 @@ async function main(): Promise<void> {
     asignacion,
     registroGeneral: generalRegistry,
     central,
+    // EL DESPERTADOR: lo único que queda despierto con cada mensaje nuevo (una sesión acotada que deja
+    // recomendaciones para el asesor; nunca manda nada).
+    despertador: createDespertador({ cfg, launcher, crm, apps, modelo: registry.charla.modelo }),
     // EL EMBEBEDOR LOCAL (bge-m3 del clasificador): la fuga de prompt se detecta por significado, en cualquier idioma.
     embebedor,
   });
@@ -219,6 +223,8 @@ async function main(): Promise<void> {
     registroCentral: central.activo ? "activo" : "apagado",
     firma: !!cfg.appSecret,
     autorespuesta: cfg.autorespuesta,
+    respuestaAutomatica: cfg.respuestaAutomatica,
+    despertador: cfg.despertadorActivo,
     ramas: registry.ramas.map((r) => `${r.id}:${r.modelo}`),
     crm: cfg.crmApi || "sin api (cola local de errores)",
     urlBase: acortador.base() || "(sin base: se deduce del host del tunel)",

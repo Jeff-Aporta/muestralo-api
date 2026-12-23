@@ -96,6 +96,7 @@ export function loadApps(raiz: string): AppDef[] {
     apps.push({
       slug,
       nombre: String(d.nombre ?? slug),
+      carpeta: folder,
       descripcion: String(d.descripcion ?? ""),
       telefonos: list(d.telefonos),
       perfil: String(d.perfil ?? PROFILE_POR_DEFECTO),

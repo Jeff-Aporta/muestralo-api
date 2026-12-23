@@ -52,6 +52,7 @@ const APP_COMPANY: AppDef = {
   telefonos: [PH_COMPANY],
   perfil: "dsh-whatsapp-publico",
   personalidad: "",
+  carpeta: "",
   capacidades: [],
   idioma: "es",
   autorespuesta: true,

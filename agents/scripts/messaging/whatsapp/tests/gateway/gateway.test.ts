@@ -153,6 +153,7 @@ async function montarBusiness() {
     telefonos: [PH3],
     perfil: "dsh-whatsapp-publico",
     personalidad: "",
+    carpeta: "",
     capacidades: [],
     idioma: "es",
     autorespuesta: true,
