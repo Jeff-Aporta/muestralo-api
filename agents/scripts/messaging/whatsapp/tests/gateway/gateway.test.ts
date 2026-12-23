@@ -27,7 +27,7 @@ function payload(phone: string, from: string, id: string, text: string) {
   return { object: "whatsapp_business_account", entry: [{ id: "waba", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "15551833219", phone_number_id: phone }, contacts: [{ profile: { name: "Jeff" }, wa_id: from }], messages: [{ from, id, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }] } }] }] };
 }
 
-async function montar(responseMeta: (body: Record<string, unknown>) => Dispatch) {
+async function montar(responseMeta: (body: Record<string, unknown>) => Dispatch, opciones: { autorespuesta?: boolean } = {}) {
   const db = sqliteDatabase();
   const wa = createWhatsapp({ db, cfg: { apps: [{ slug: "chat-assistant", nombre: "Chat", perfil: "dsh-chat-assistant", contrato: "# Contrato: Chat" }, { slug: "peon", nombre: "Peón", bautorespuesta: false }], numeros: [{ iphone: PH1, app: "chat-assistant" }, { iphone: PH2, app: "peon" }] } });
   await wa.seed();
@@ -39,7 +39,7 @@ async function montar(responseMeta: (body: Record<string, unknown>) => Dispatch)
   const queue = createQueue(2);
   const gw = createGateway({
     ...EXTRAS,
-    cfg: CFG,
+    cfg: { ...CFG, autorespuesta: opciones.autorespuesta ?? CFG.autorespuesta },
     wa,
     apps: [],
     cola: queue,
@@ -118,6 +118,17 @@ Deno.test("gateway: una app con autorespuesta apagada guarda el mensaje pero no 
   await drenar();
   assertEquals(botOrders.length, 0, "una app apagada no contesta");
   assertEquals((await wa.conversaciones()).map((c) => c.app), ["peon"], "el mensaje queda guardado");
+  await db.destroy();
+});
+
+Deno.test("gateway: con el modo auto APAGADO en el servidor, el bot guarda el mensaje y NO contesta", async () => {
+  const { post, wa, drenar, enviados: sent, pedidosBot: botOrders, db } = await montar(OK, { autorespuesta: false });
+  const r = await post(payload(PH1, "573100000000", "wamid.SOLO", "hola"));
+  assertEquals([r.status, r.texto], [200, "EVENT_RECEIVED"]);
+  await drenar();
+  assertEquals((await wa.conversaciones()).map((c) => c.app), ["chat-assistant"], "el mensaje queda guardado");
+  assertEquals(botOrders.length, 0, "nadie pide una respuesta al bot");
+  assertEquals(sent.length, 0, "no sale ninguna respuesta");
   await db.destroy();
 });
 

@@ -93,7 +93,13 @@ export function loadConfig(sec: Secrets): Config {
     dshTimeoutMs: Number(env("WA_DSH_TIMEOUT_MS", "180000")),
     concurrencia: Math.max(1, Number(env("WA_CONCURRENCIA", "2"))),
     marcarLeido: env("WA_MARCAR_LEIDO", "1") !== "0",
-    autorespuesta: env("WA_AUTORESPUESTA", "1") !== "0",
+    /**
+     * EL MODO AUTO, APAGADO POR DEFECTO (regla 1 del PLAN-CRM-ASESOR): el bot NO contesta solo.
+     *
+     * Solo la bandera del autor (`WA_AUTORESPUESTA=1`) lo devuelve a poder contestar solo. Sin ella, el bot
+     * guarda el mensaje entrante y NO responde: la respuesta la escribe un asesor en el CRM.
+     */
+    autorespuesta: env("WA_AUTORESPUESTA", "0") === "1",
     envFile: routeEnvFile(),
     ramas: env("WA_RAMAS", join(raiz, "config", "branches.yml")),
     crmApi: env("WA_CRM_API", ""),

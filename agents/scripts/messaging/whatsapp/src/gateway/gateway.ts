@@ -738,7 +738,9 @@ ${withRoot}` : withRoot;
     // EL REGISTRO CENTRAL (si está encendido): lo que llega queda en la base de SU app. Con el flag apagado
     // (lo normal) no se toca nada: el bot se comporta EXACTAMENTE igual que antes.
     if (deps.central?.activo) await registrarCentralIncoming(e);
-    if (!cfg.autorespuesta) return;
+    // EL MODO AUTO APAGADO (regla 1 del PLAN-CRM-ASESOR): el bot NO contesta solo. Queda dicho en el log
+    // (para que se sepa que el mensaje se guardó y no se respondió).
+    if (!cfg.autorespuesta) return log("autorespuesta_apagada", { ...data, motivo: "el modo auto esta apagado en el servidor" });
     const { app, generica: generic, asignada, motivo: reason } = await appOf(e);
     if (reason) log("asignacion_caida", { ...data, asignada, motivo: reason, app: app?.slug ?? null });
     if (!app) return log("sin_app", { ...data, motivo: reason ?? "no hay ninguna app que atienda el numero" });
