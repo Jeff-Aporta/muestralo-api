@@ -46,6 +46,12 @@ export function configOfTest(dir: string): Config {
     concurrencia: 2,
     marcarLeido: true,
     autorespuesta: true,
+    // LA RESPUESTA AUTOMÁTICA EN LAS PRUEBAS: encendida a propósito (el camino viejo sigue vivo detrás de la
+    // bandera `WA_RESPUESTA_AUTOMATICA`). Las pruebas del DESPERTADOR la apagan explícitamente.
+    respuestaAutomatica: true,
+    despertadorActivo: true,
+    despertadorTimeoutMs: 1000,
+    despertadorMaxChars: 24000,
     envFile: "",
     ramas: "",
     crmApi: "http://api-crm-falso/api",

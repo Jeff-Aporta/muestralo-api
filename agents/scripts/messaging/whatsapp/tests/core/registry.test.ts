@@ -92,6 +92,7 @@ function appDef(slug: string, name: string): AppDef {
     telefonos: [],
     perfil: `perfil-${slug}`,
     personalidad: "",
+    carpeta: "",
     capacidades: [],
     idioma: "es",
     autorespuesta: true,

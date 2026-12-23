@@ -206,6 +206,7 @@ export const LIST_BLANCA: { metodo: "GET" | "POST" | "PUT"; ruta: RegExp; que: s
   { metodo: "GET", ruta: /^\/bot\/rol(\?.*)?$/, que: "consultar el rol" },
   { metodo: "POST", ruta: /^\/bot\/perfil$/, que: "alimentar el perfil embebido del cliente (embebedor de usuarios)" },
   { metodo: "GET", ruta: /^\/bot\/perfil(\?.*)?$/, que: "consultar el perfil embebido y los clientes parecidos" },
+  { metodo: "POST", ruta: /^\/wpp\/recomendaciones$/, que: "dejar las recomendaciones del asesor (nunca se envían)" },
   { metodo: "PUT", ruta: /^\/sistema\/usuarios\/[^/]+$/, que: "EXCEPCIÓN: cambiar el nombre de la propia persona" },
 ];
 

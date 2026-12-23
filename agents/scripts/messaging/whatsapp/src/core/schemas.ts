@@ -27,6 +27,8 @@ import type { DetectorLanguage } from "../agent/language.ts";
 export type AppDef = {
   slug: string;
   nombre: string;
+  /** La carpeta de la app (`apps/<slug>`): donde están sus md (el contrato, la personalidad, el catálogo). */
+  carpeta: string;
   descripcion: string;
   telefonos: string[];
   perfil: string;
@@ -120,6 +122,20 @@ export type Config = {
   subagenteTimeoutMs: number;
   /** Si se pueden mandar plantillas fuera de la ventana de 24 h (local: 0). */
   plantillas: boolean;
+  /**
+   * LA RESPUESTA AUTOMÁTICA (`WA_RESPUESTA_AUTOMATICA`): APAGADA por defecto.
+   *
+   * Con ella apagada, el bot NO contesta por su cuenta: el webhook solo guarda el mensaje y despierta un `dsh`
+   * que deja RECOMENDACIONES para el asesor. Con ella encendida, el bot vuelve a contestar solo (lo que el
+   * autor prohibió el 22-dic-2026: nada sale sin que un asesor lo decida).
+   */
+  respuestaAutomatica: boolean;
+  /** EL DESPERTADOR (`WA_DESPERTADOR`): encendido por defecto (es lo que deja las recomendaciones). */
+  despertadorActivo: boolean;
+  /** El corte de la sesión del `dsh` que se despierta (ms). */
+  despertadorTimeoutMs: number;
+  /** El tope de caracteres del contexto que se le da (los md de la app + los turnos). */
+  despertadorMaxChars: number;
   /** Intentos de prompt-injection bloqueados (`WA_INTENTOS`). */
   archivoIntentos: string;
   /** La marca de riesgo (quién intentó manipular el negocio). */
@@ -327,6 +343,11 @@ export type Dependencias = {
    * Sin él, el bot NO abre ninguna base del sistema central y se comporta exactamente igual que antes.
    */
   central?: RegistroCentral | null;
+  /**
+   * EL DESPERTADOR: abre una sesión de `dsh` acotada por cada mensaje nuevo y deja SUS RECOMENDACIONES
+   * (textos y acciones) para el asesor. Sin él, el bot se comporta como antes (nadie recommends nada).
+   */
+  despertador?: Despertador | null;
 };
 
 /**
@@ -379,3 +400,60 @@ export const schemaClassified = z.object({
 
 /** Lo que devuelve el clasificador local (o `null` si no sabe o no responde). */
 export type Classified = z.infer<typeof schemaClassified>;
+
+/**
+ * UNA RECOMENDACIÓN (lo que el `dsh` deja para el asesor): un TEXTO o una ACCIÓN.
+ *
+ * NUNCA se envía: el modo automático está apagado y el asesor decide (acepta, edita o descarta).
+ */
+export const schemaRecomendacion = z.object({
+  /** `texto` = lo que se le puede responder al cliente; `accion` = lo que se le puede hacer (carrito, cobro…). */
+  tipo: z.enum(["texto", "accion"]),
+  /** Qué es: `respuesta`, `tono`, `ortografia`, `plantilla`, `carrito.agregar`, `cobro.generar`… */
+  clave: z.string().min(1).max(80),
+  /** El texto de la recomendación (si es de texto). */
+  texto: z.string().max(4000).optional(),
+  /** Por qué la recomienda (corto: lo ve el asesor). */
+  motivo: z.string().max(400).optional(),
+  /** Los datos de la acción (producto, cantidad, importe…; texto plano). */
+  datos: z.record(z.string(), z.string()).optional(),
+});
+
+/** Una recomendación (el tipo vive aquí). */
+export type Recomendacion = z.infer<typeof schemaRecomendacion>;
+
+/** Lo que el `dsh` devuelve: la lista de recomendaciones. */
+export const schemaRecomendaciones = z.object({
+  recomendaciones: z.array(schemaRecomendacion).max(12),
+});
+
+/** La lista de recomendaciones del `dsh` (el tipo vive aquí). */
+export type ListaRecomendaciones = z.infer<typeof schemaRecomendaciones>;
+
+/**
+ * LO QUE EL DESPERTADOR NECESITA DE UN MENSAJE NUEVO (el contexto mínimo de la sesión que se abre).
+ */
+export type EntradaDespertador = {
+  /** El slug de la app que atiende el número (la identificada por su `phone_number_id`). */
+  slugApp: string;
+  /** La app de negocio en el CRM (`iapp`), si la app de WhatsApp la declara. */
+  iapp: string | null;
+  /** Quién escribe (el `wa_id`). */
+  telefono: string;
+  /** El número que atendió (el `phone_number_id`): con él, el CRM encuentra el chat. */
+  iphone: string;
+  /** La conversación (en el CRM, el chat). */
+  iconversacion: string;
+  /** El id del mensaje en Meta (el `wamid`). */
+  wamid: string;
+  /** Lo que escribió el cliente (vacío si es una nota de voz sin transcripción). */
+  texto: string;
+  /** Los últimos turnos (contexto mínimo: `user`/`assistant`). */
+  turnos: { role: string; content: string }[];
+};
+
+/** Lo que pasó con una entrada: `rechazado` (nadie la atiende), `recomendado` (dejó recomendaciones) o `error`. */
+export type ResultadoDespertador = { estado: "rechazado" | "recomendado" | "error"; motivo: string; n: number };
+
+/** EL DESPERTADOR: lo que se llama por cada mensaje nuevo (nunca envía: solo recomienda). */
+export type Despertador = (e: EntradaDespertador) => Promise<ResultadoDespertador>;

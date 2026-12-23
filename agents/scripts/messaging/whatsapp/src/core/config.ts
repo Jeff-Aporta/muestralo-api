@@ -94,6 +94,14 @@ export function loadConfig(sec: Secrets): Config {
     concurrencia: Math.max(1, Number(env("WA_CONCURRENCIA", "2"))),
     marcarLeido: env("WA_MARCAR_LEIDO", "1") !== "0",
     autorespuesta: env("WA_AUTORESPUESTA", "1") !== "0",
+    // LA RESPUESTA AUTOMÁTICA (la que el autor prohibió el 22-dic-2026): apagada por defecto.
+    // Con ella apagada, el bot no contesta solo: el webhook guarda el mensaje y el DESPERTADOR deja
+    // recomendaciones para el asesor (que decide). Para volver a contestar solo hay que encenderla a mano.
+    respuestaAutomatica: env("WA_RESPUESTA_AUTOMATICA", "0") !== "0",
+    // EL DESPERTADOR: encendido por defecto (es lo que deja las recomendaciones para el asesor).
+    despertadorActivo: env("WA_DESPERTADOR", "1") !== "0",
+    despertadorTimeoutMs: Number(env("WA_DESPERTADOR_TIMEOUT_MS", env("WA_DSH_TIMEOUT_MS", "180000"))),
+    despertadorMaxChars: Number(env("WA_DESPERTADOR_MAX_CHARS", "24000")),
     envFile: routeEnvFile(),
     ramas: env("WA_RAMAS", join(raiz, "config", "branches.yml")),
     crmApi: env("WA_CRM_API", ""),

@@ -38,6 +38,7 @@ const APP_WITH_TEMPLATE: AppDef = {
   telefonos: [PH],
   perfil: "dsh-whatsapp-publico",
   personalidad: "",
+  carpeta: "",
   capacidades: [],
   idioma: "es",
   autorespuesta: true,

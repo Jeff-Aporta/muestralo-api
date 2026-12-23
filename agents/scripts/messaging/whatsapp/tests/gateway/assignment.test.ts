@@ -41,6 +41,7 @@ function appDef(slug: string, name: string, extra: Partial<AppDef> = {}): AppDef
     telefonos: [],
     perfil: `perfil-${slug}`,
     personalidad: `personalidad de ${name}`,
+    carpeta: "",
     capacidades: [],
     idioma: "es",
     autorespuesta: true,

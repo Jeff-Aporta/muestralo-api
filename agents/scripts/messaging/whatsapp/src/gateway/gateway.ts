@@ -729,6 +729,36 @@ ${withRoot}` : withRoot;
   };
 
   /**
+   * EL DESPERTADOR: abre una sesión acotada de `dsh` para el mensaje y deja sus recomendaciones para el asesor.
+   *
+   * NUNCA manda nada: lo que produce son textos y acciones que el CRM muestra al asesor (que acepta, edita o
+   * descarta). Si no hay app que atienda el número, no hay nada que despertar.
+   */
+  const despertar = async (e: WaIncoming): Promise<void> => {
+    const svc = deps.despertador;
+    if (!svc) return;
+    const data = { iconversacion: e.conversacion.id, wamid: e.mensaje.id, iphone: e.conversacion.iphone };
+    const { app } = await appOf(e);
+    const def = app ? deps.apps.find((a) => a.slug === app.slug) : undefined;
+    if (!def) {
+      log("despertador_sin_app", { ...data, app: app?.slug ?? null });
+      return;
+    }
+    const turnos = await ingest(() => wa.historial(e.conversacion.id, 4)).catch(() => []);
+    const r = await svc({
+      slugApp: def.slug,
+      iapp: def.iapp,
+      telefono: e.contacto.waid,
+      iphone: e.conversacion.iphone,
+      iconversacion: e.conversacion.id,
+      wamid: e.mensaje.id,
+      texto: e.mensaje.texto ?? "",
+      turnos: turnos.map((t) => ({ role: t.role, content: t.content })),
+    });
+    log("despertador", { ...data, app: def.slug, estado: r.estado, n: r.n, motivo: r.motivo });
+  };
+
+  /**
    * Decide si un entrante nuevo merece respuesta y lo encola (sin esperar).
    *
    * EL NÚMERO SIN APP ASIGNADA no se queda mudo: lo atiende el asistente genérico (la personalidad de «Jeff»).
@@ -738,7 +768,14 @@ ${withRoot}` : withRoot;
     // EL REGISTRO CENTRAL (si está encendido): lo que llega queda en la base de SU app. Con el flag apagado
     // (lo normal) no se toca nada: el bot se comporta EXACTAMENTE igual que antes.
     if (deps.central?.activo) await registrarCentralIncoming(e);
-    if (!cfg.autorespuesta) return;
+    // EL DESPERTADOR (lo que queda despierto): por cada mensaje nuevo se abre UNA sesión acotada de `dsh` que
+    // deja RECOMENDACIONES (textos y acciones) para el asesor del CRM. No manda nada: solo recomienda.
+    if (deps.despertador && e.mensaje.texto) {
+      queue.encolar({ iconversacion: e.conversacion.id, idMensaje: e.mensaje.id, ejecutar: () => despertar(e) });
+    }
+    // LA RESPUESTA AUTOMÁTICA: apagada por defecto (`WA_RESPUESTA_AUTOMATICA`). Con ella apagada, el bot NO
+    // contesta por su cuenta: lo que sale al cliente lo decide un asesor.
+    if (!cfg.respuestaAutomatica || !cfg.autorespuesta) return;
     const { app, generica: generic, asignada, motivo: reason } = await appOf(e);
     if (reason) log("asignacion_caida", { ...data, asignada, motivo: reason, app: app?.slug ?? null });
     if (!app) return log("sin_app", { ...data, motivo: reason ?? "no hay ninguna app que atienda el numero" });

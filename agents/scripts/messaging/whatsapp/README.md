@@ -33,3 +33,23 @@ El servicio del VPS es `whatsapp-bot.service` (drop-in `80-agentes.conf`).
 - **Las apps** (`app.yml`, `contract.md`): cada app en el repo de su API privada. El bot las carga de `WA_APPS_DIR`.
 - **El estado**: `WA_ESTADO_DIR` (en el VPS, `/var/lib/whatsapp-bot`).
 - **Los secretos**: el fichero de entorno del servicio.
+
+## Lo que queda despierto (el webhook) y lo que ya no
+
+Lo único que sigue despierto es el **webhook**: recibe el evento de Meta, **valida la firma**, **lo guarda en su
+SQLite primero**, identifica la **app por su número** (`phone_number_id`) y, si esa app lo atiende, **despierta un
+`dsh` con una sesión acotada** (`src/agent/despertador.ts`): el perfil de la app, su carpeta, un corte de tiempo y un
+contexto mínimo (los md de `agents/` de la app + los últimos turnos). Lo que esa sesión devuelve son
+**recomendaciones** (textos y acciones) para el asesor en el CRM. **Nunca se envía nada**.
+
+| Variable | Defecto | Qué hace |
+|---|---|---|
+| `WA_RESPUESTA_AUTOMATICA` | `0` (apagada) | el bot que contesta solo. **Apagada** desde el 22-dic-2026: nada sale sin que un asesor lo decida |
+| `WA_DESPERTADOR` | `1` (encendido) | el despertador (las recomendaciones para el asesor) |
+| `WA_DESPERTADOR_TIMEOUT_MS` | el de `WA_DSH_TIMEOUT_MS` | el corte de la sesión acotada |
+| `WA_DESPERTADOR_MAX_CHARS` | `24000` | el tope del contexto que se le da |
+| `WA_APPS_DIR` | `apps/` | dónde están las apps (`app.yml` + `agents/*.md`): cada app, en el repo de su API |
+
+El QUÉ (el contrato de la recomendación y las rutas del CRM) está en el repo del CRM:
+`agents/specs/wpp-webhook-bajo-demanda.md`, y el corte en el VPS, en
+`agents/runbooks/wpp-webhook-bajo-demanda.md`.
