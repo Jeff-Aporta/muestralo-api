@@ -10,7 +10,7 @@ import { assertEquals } from "@std/assert";
 import { loadConfig } from "../../src/core/config.ts";
 
 /** El entorno con la variable puesta (o quitada) mientras dura la prueba. */
-function conVariable(nombre: string, valor: string | null): () => void {
+function withVariable(nombre: string, valor: string | null): () => void {
   const previo = Deno.env.get(nombre);
   if (valor === null) Deno.env.delete(nombre);
   else Deno.env.set(nombre, valor);
@@ -21,13 +21,13 @@ function conVariable(nombre: string, valor: string | null): () => void {
 }
 
 Deno.test("modo auto: el bot NO contesta solo por defecto (la bandera del autor lo enciende)", () => {
-  const restaurar = conVariable("WA_AUTORESPUESTA", null);
+  const restaurar = withVariable("WA_AUTORESPUESTA", null);
   try {
     assertEquals(loadConfig({}).autorespuesta, false, "sin la bandera, el modo auto esta apagado");
   } finally {
     restaurar();
   }
-  const restaurar0 = conVariable("WA_AUTORESPUESTA", "0");
+  const restaurar0 = withVariable("WA_AUTORESPUESTA", "0");
   try {
     assertEquals(loadConfig({}).autorespuesta, false, "con la bandera a 0, el modo auto sigue apagado");
   } finally {
@@ -36,7 +36,7 @@ Deno.test("modo auto: el bot NO contesta solo por defecto (la bandera del autor 
 });
 
 Deno.test("modo auto: con WA_AUTORESPUESTA=1 el bot vuelve a poder contestar solo", () => {
-  const restaurar = conVariable("WA_AUTORESPUESTA", "1");
+  const restaurar = withVariable("WA_AUTORESPUESTA", "1");
   try {
     assertEquals(loadConfig({}).autorespuesta, true);
   } finally {
