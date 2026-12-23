@@ -52,7 +52,7 @@ export * from "./schemas.ts";
 export const TEMPLATE_ADMIN_AGENTS: TemplateAdminAgents = {
   url:
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/iswc-ui-kit@e6675216e95fb15659ff5ddabe00284bf4d56ecf/views/admin-agentes.template.html",
-  sha: "2257d8787621ae52d32013181e65a3b1368a90a4",
+  sha: "e6675216e95fb15659ff5ddabe00284bf4d56ecf",
 };
 
 /** Nombre por defecto de la vista. */
