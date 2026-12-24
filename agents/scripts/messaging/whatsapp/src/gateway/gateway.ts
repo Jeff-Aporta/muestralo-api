@@ -16,6 +16,8 @@
  *   GET  /intentos       (x-admin-token) los intentos bloqueados (injection y manipulación)
  *   POST /otp            (x-admin-token) el CRM pide un código de un solo uso: este bot lo manda por WhatsApp
  *   POST /otp/verificar  (x-admin-token) el CRM valida el código contra este bot
+ *   GET  /perfil-negocio (x-admin-token) el perfil del negocio de un número (`?phoneId=…`): lo pide el CRM
+ *   POST /perfil-negocio (x-admin-token) cambia ese perfil (los campos y la foto): lo pide el CRM
  *   GET  /salud          estado del proceso y de la cola
  *   GET  /               la página que resuelve los enlaces cortos (lee el fragmento `#u-…` y redirige)
  *   GET  /url/{codigo}   resuelve un enlace corto: redirige (302) o dice su estado (410/404); con `?json=1` devuelve
@@ -71,6 +73,8 @@ import type { TemplateDef } from "../core/schemas.ts";
 import { ROOT_NOTICE, bloqueTurn, contradiceAccount, createStorageCotizaciones, accountCoincide, saysCount, extraerCotizacion, parsearQuantities, promptQuantities, raizOf, summaryTurn, turnEnRaiz, validateQuantities } from "../agent/roots.ts";
 import type { QuantityRead, Turn } from "../agent/roots.ts";
 import type { AppDef } from "../core/schemas.ts";
+import { schemaProfileRequest } from "../core/schemas.ts";
+import type { ResultBusinessProfile } from "../core/schemas.ts";
 
 /** Versión del gateway (sale en `/salud`). */
 export const VERSION = "1.1.0";
@@ -1002,6 +1006,46 @@ ${withRoot}` : withRoot;
     return Response.json({ ok: true });
   };
 
+  /**
+   * GET/POST /perfil-negocio: el PERFIL DEL NEGOCIO de un número (lo que el CRM pide).
+   *
+   * El CRM no tiene el token de Meta: lo pide aquí. El número SIEMPRE se mira en los que este
+   * servicio conoce (los del secrets.json y los de la base): uno que no está, no se toca.
+   */
+  const businessProfile = async (req: Request, url: URL, metodo: "GET" | "POST"): Promise<Response> => {
+    const servicio = deps.businessProfile;
+    if (!servicio) return Response.json({ error: "este servicio no puede leer el perfil del negocio" }, { status: 501 });
+    /** La respuesta del CRM: el perfil que quedó y los datos del número. */
+    const answer = (r: ResultBusinessProfile, phoneId: string): Response => {
+      if (!r.ok) return Response.json({ error: r.error }, { status: r.status });
+      return Response.json({ ok: true, phoneId, perfil: r.perfil, numero: r.numero });
+    };
+    /** Los `phone_number_id` conocidos (los del secrets.json y los de la base). */
+    const known = async (): Promise<string[]> => {
+      const delServicio = [...(servicio.numeros ?? [])];
+      const deLaBase = (await ingest(() => wa.numeros())).map((n) => n.iphone);
+      return [...new Set([...delServicio, ...deLaBase])];
+    };
+    if (metodo === "GET") {
+      const phoneId = (url.searchParams.get("phoneId") ?? "").trim();
+      if (!phoneId) return Response.json({ error: "falta phoneId" }, { status: 400 });
+      if (!(await known()).includes(phoneId)) {
+        return Response.json({ error: "ese phoneId no es un número de este servicio" }, { status: 400 });
+      }
+      return answer(await servicio.read(phoneId), phoneId);
+    }
+    const crudo = await req.json().catch(() => null);
+    const peticion = schemaProfileRequest.safeParse(crudo);
+    if (!peticion.success) {
+      const motivo = peticion.error.issues.at(0)?.message ?? "petición inválida";
+      return Response.json({ error: `perfil inválido: ${motivo}` }, { status: 400 });
+    }
+    if (!(await known()).includes(peticion.data.phoneId)) {
+      return Response.json({ error: "ese phoneId no es un número de este servicio" }, { status: 400 });
+    }
+    return answer(await servicio.write(peticion.data.phoneId, peticion.data.perfil), peticion.data.phoneId);
+  };
+
   const fetchHandler = async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/webhook") {
@@ -1046,6 +1090,14 @@ ${withRoot}` : withRoot;
     if (req.method === "POST" && url.pathname === "/otp/verificar") {
       if (!admin(req)) return new Response("No autorizado", { status: 401 });
       return await verifyOtp(req);
+    }
+    if (req.method === "GET" && url.pathname === "/perfil-negocio") {
+      if (!admin(req)) return new Response("No autorizado", { status: 401 });
+      return await businessProfile(req, url, "GET");
+    }
+    if (req.method === "POST" && url.pathname === "/perfil-negocio") {
+      if (!admin(req)) return new Response("No autorizado", { status: 401 });
+      return await businessProfile(req, url, "POST");
     }
     if (req.method === "GET" && url.pathname === "/apps") {
       if (!admin(req)) return new Response("No autorizado", { status: 401 });

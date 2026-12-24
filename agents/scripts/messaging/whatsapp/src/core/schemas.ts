@@ -316,6 +316,11 @@ export type Dependencias = {
    */
   perfil?: ClienteProfile | null;
   /**
+   * EL PERFIL DEL NEGOCIO DE WHATSAPP (lo que el CRM pide por número: `GET`/`POST /perfil-negocio`).
+   * Sin él, el bot no contesta a esas rutas (el CRM recibe un error claro).
+   */
+  businessProfile?: BusinessProfileService | null;
+  /**
    * EL DETECTOR DEL IDIOMA (lo dice el modelo): comprueba que la respuesta saliera en el idioma del cliente y, si
    * no, la traduce. Sin él, el bot contesta como pueda (el modelo a veces contesta en el idioma del contrato).
    */
@@ -457,3 +462,94 @@ export type ResultadoDespertador = { estado: "rechazado" | "recomendado" | "erro
 
 /** EL DESPERTADOR: lo que se llama por cada mensaje nuevo (nunca envía: solo recomienda). */
 export type Despertador = (e: EntradaDespertador) => Promise<ResultadoDespertador>;
+
+/* ── PERFIL DEL NEGOCIO (lo que el CRM pide para cada número) ───────────────────────────── */
+
+/**
+ * LAS CATEGORÍAS (vertical) QUE ACEPTA META PARA EL PERFIL DEL NEGOCIO.
+ *
+ * Son las de la Graph API (`whatsapp_business_profile.vertical`): si el CRM manda otra, el bot la
+ * rechaza con 400 (no se inventa una categoria).
+ */
+export const META_VERTICALS = [
+  "ALCOHOL", "APPAREL", "AUTO", "BEAUTY", "EDU", "ENTERTAIN", "EVENT_PLAN", "FINANCE", "GOVT", "GROCERY",
+  "HEALTH", "HOTEL", "NONPROFIT", "ONLINE_GAMBLING", "OTC_DRUGS", "OTHER", "PHYSICAL_GAMBLING", "PROF_SERVICES",
+  "RESTAURANT", "RETAIL", "TRAVEL",
+] as const;
+
+/** La FOTO del perfil (la manda el CRM en base64; el bot la sube a Meta). */
+export const schemaProfilePhoto = z.strictObject({
+  datos: z.string().min(1),
+  mime: z.enum(["image/jpeg", "image/png"]),
+  nombre: z.string().max(120).optional(),
+});
+
+/**
+ * LO QUE SE PUEDE CAMBIAR DEL PERFIL DEL NEGOCIO (los límites son los de Meta).
+ *
+ * `verified_name` NO está aquí a propósito: lo cambia Meta por su proceso de verificación, no la API.
+ */
+export const schemaBusinessProfile = z.strictObject({
+  about: z.string().trim().max(139).optional(),
+  address: z.string().trim().max(256).optional(),
+  description: z.string().trim().max(512).optional(),
+  email: z.string().trim().max(128).refine((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "el correo no parece un correo").optional(),
+  websites: z.array(z.string().trim().max(256).refine((v) => /^https?:\/\/\S+$/i.test(v), "el sitio web debe empezar por http:// o https://")).max(2).optional(),
+  vertical: z.union([z.enum(META_VERTICALS), z.literal("")]).optional(),
+  foto: schemaProfilePhoto.optional(),
+});
+
+/** El tipo del perfil del negocio que se puede cambiar. */
+export type BusinessProfile = z.infer<typeof schemaBusinessProfile>;
+
+/** Lo que devuelve Meta del perfil del negocio (los vacíos llegan como cadena vacía). */
+export const schemaBusinessProfileMeta = z.object({
+  about: z.string().default(""),
+  address: z.string().default(""),
+  description: z.string().default(""),
+  email: z.string().default(""),
+  profile_picture_url: z.string().default(""),
+  websites: z.array(z.string()).default([]),
+  vertical: z.string().default(""),
+});
+
+/** El perfil del negocio tal como lo devuelve Meta. */
+export type BusinessProfileMeta = z.infer<typeof schemaBusinessProfileMeta>;
+
+/** Los datos públicos del número (el nombre verificado y el teléfono que ve el cliente). */
+export const schemaBusinessNumber = z.object({
+  display_phone_number: z.string().default(""),
+  verified_name: z.string().default(""),
+  quality_rating: z.string().default(""),
+});
+
+/** Los datos públicos del número. */
+export type BusinessNumber = z.infer<typeof schemaBusinessNumber>;
+
+/** La petición del CRM: qué número y qué se quiere cambiar. */
+export const schemaProfileRequest = z.strictObject({
+  phoneId: z.string().trim().min(1).max(40),
+  perfil: schemaBusinessProfile,
+});
+
+/**
+ * EL RESULTADO DE HABLAR CON META: o sale bien con el perfil y el número, o el motivo (con el estado
+ * HTTP que espera el CRM: 400 para lo que es del usuario, 502 para lo que es de Meta).
+ */
+export type ResultBusinessProfile =
+  | { ok: true; perfil: BusinessProfileMeta; numero: BusinessNumber }
+  | { ok: false; status: 400 | 502; error: string };
+
+/**
+ * EL SERVICIO DEL PERFIL DEL NEGOCIO (habla con la Graph API de Meta).
+ *
+ * `numeros` son los `phone_number_id` que este servicio conoce: un número que no está ahí no se toca.
+ */
+export type BusinessProfileService = {
+  /** Los `phone_number_id` conocidos (los del secrets.json y los de la base). */
+  readonly numeros: readonly string[];
+  /** Lee el perfil del negocio y los datos del número. */
+  read(phoneId: string): Promise<ResultBusinessProfile>;
+  /** Cambia el perfil del negocio (los campos y la foto) y devuelve cómo quedó. */
+  write(phoneId: string, perfil: BusinessProfile): Promise<ResultBusinessProfile>;
+};

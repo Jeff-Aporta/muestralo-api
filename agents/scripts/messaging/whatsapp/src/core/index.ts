@@ -20,6 +20,7 @@ import { loadSecrets } from "./config.ts";
 import { tokenFor } from "./config.ts";
 import { createGateway } from "../gateway/gateway.ts";
 import { VERSION } from "../gateway/gateway.ts";
+import { createBusinessProfileService } from "../gateway/business-profile.ts";
 import { createAssignment } from "../gateway/assignment.ts";
 import { lookupNumberMeta } from "../gateway/graph.ts";
 import { createEnviador } from "../gateway/graph.ts";
@@ -180,6 +181,12 @@ async function main(): Promise<void> {
     }),
     riesgo,
     asignacion,
+    // EL PERFIL DEL NEGOCIO (lo que el CRM pide por número): habla con la Graph API de Meta.
+    businessProfile: createBusinessProfileService({
+      version: cfg.version,
+      tokenFor: (iphone) => tokenFor(sec, iphone),
+      numeros: (sec.numeros ?? []).map((n) => n.phone_number_id),
+    }),
     registroGeneral: generalRegistry,
     central,
     // EL DESPERTADOR: lo único que queda despierto con cada mensaje nuevo (una sesión acotada que deja
