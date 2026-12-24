@@ -122,7 +122,7 @@ export function createEnviador(
           const d = decide(code, http, n, retryAfter);
           reintentable = d.reintentar;
           // No se reintenta: se devuelve el fallo tal cual (el proceso sigue, el bot nunca se calla).
-          if (!d.reintentar) return { ok: false, wamid: null, error: failure, codigo: code, intentos: attempts, reintentable: false };
+          if (!d.reintentar) return { ok: false, wamid: null, error: failure, codigo: code, intentos: n, reintentable: false };
           // Se reintenta: el módulo compartido espera y vuelve a intentarlo.
           throw new RetryableFailure(failure, d.esperaMs);
         },
@@ -239,8 +239,8 @@ export function bodyButtons(target: string, text: string, buttons: { id?: string
   return withRecipient(body, target);
 }
 
-/** Cuerpo de una lista de opciones. */
-export function bodyList(target: string, text: string, secciones: { titulo?: string; filas: { id?: string; titulo: string }[] }[]): Record<string, unknown> {
+/** Cuerpo de una lista de opciones. `button` es el texto que la abre: sin él, Meta la rechaza (131009). */
+export function bodyList(target: string, text: string, secciones: { titulo?: string; filas: { id?: string; titulo: string }[] }[], button = "Ver opciones"): Record<string, unknown> {
   const body: Record<string, unknown> = {
     messaging_product: "whatsapp",
     recipient_type: "individual",
@@ -248,7 +248,7 @@ export function bodyList(target: string, text: string, secciones: { titulo?: str
     interactive: {
       type: "list",
       body: { text: text },
-      action: { sections: secciones.map((s) => ({ title: (s.titulo ?? "Opciones").slice(0, 24), rows: s.filas.slice(0, 10).map((f, i) => ({ id: f.id ?? String(i + 1), title: f.titulo.slice(0, 24) })) })) },
+      action: { button: (button.trim() || "Ver opciones").slice(0, 20), sections: secciones.map((s) => ({ title: (s.titulo ?? "Opciones").slice(0, 24), rows: s.filas.slice(0, 10).map((f, i) => ({ id: f.id ?? String(i + 1), title: f.titulo.slice(0, 24) })) })) },
     },
   };
   return withRecipient(body, target);

@@ -879,7 +879,7 @@ ${withRoot}` : withRoot;
       case "botones":
         return { cuerpo: bodyButtons(target, peticion.texto, peticion.botones ?? []), texto: peticion.texto, tipo: "interactive", error: null };
       case "lista":
-        return { cuerpo: bodyList(target, peticion.texto, peticion.secciones ?? []), texto: peticion.texto, tipo: "interactive", error: null };
+        return { cuerpo: bodyList(target, peticion.texto, peticion.secciones ?? [], peticion.boton), texto: peticion.texto, tipo: "interactive", error: null };
       case "enlace": {
         const button = peticion.botones?.[0];
         if (!button?.url) return { cuerpo: {}, texto: "", tipo: "interactive", error: "la peticion de enlace no trae url" };

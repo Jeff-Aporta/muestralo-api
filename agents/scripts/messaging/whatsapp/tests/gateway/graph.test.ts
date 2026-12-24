@@ -2,7 +2,7 @@
 import { assert } from "@std/assert";
 import { assertEquals } from "@std/assert";
 import { createEnviador } from "../../src/gateway/graph.ts";
-import { bodyText } from "../../src/gateway/graph.ts";
+import { bodyList, bodyText } from "../../src/gateway/graph.ts";
 import { decide } from "../../src/gateway/graph.ts";
 import { split } from "../../src/gateway/graph.ts";
 
@@ -80,4 +80,19 @@ Deno.test("graph: trocear respeta el máximo y corta por párrafos", () => {
   const t = split(`${"a".repeat(30)}\n\n${"b".repeat(30)}`, 40);
   assertEquals(t, ["a".repeat(30), "b".repeat(30)]);
   assert(split("x".repeat(9000)).every((p) => p.length <= 4000));
+});
+
+Deno.test("graph: una lista SIEMPRE lleva el botón que la abre (sin él Meta la rechaza con 131009)", () => {
+  type Interactive = { interactive: { action: { button: string; sections: { rows: { id: string; title: string }[] }[] } } };
+  const filas = [{ id: "opn:m1:1", titulo: "Opción 1" }];
+  const porDefecto = bodyList("57300", "Elige", [{ filas }]) as Interactive;
+  assertEquals(porDefecto.interactive.action.button, "Ver opciones");
+  assertEquals(porDefecto.interactive.action.sections[0]?.rows[0]?.id, "opn:m1:1");
+  assertEquals((bodyList("57300", "Elige", [{ filas }], "Ver el menú completo de hoy") as Interactive).interactive.action.button.length, 20);
+});
+
+Deno.test("graph: un rechazo definitivo se intenta UNA vez y así lo dice", async () => {
+  const { f, pedidos } = fetchFalse([[400, { error: { code: 131009, message: "Parameter value is not valid" } }]]);
+  const r = await createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0 })("PH1", bodyText("57300", "hola"));
+  assertEquals([r.ok, r.codigo, r.intentos, pedidos.length], [false, 131009, 1, 1]);
 });
