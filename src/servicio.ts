@@ -20,7 +20,7 @@
  */
 
 import { connect } from "node:net";
-import { cronCoincide, validarCron } from "@Jeff-Aporta/DER/src/03-plugins/common/tareas.ts";
+import { cronCoincide, validarCron } from "@Jeff-Aporta/DER/src/03-plugins/00-common/tasks.ts";
 import type {
   AvisoSd,
   EstadoSalud,

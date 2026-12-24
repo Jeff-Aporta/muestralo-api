@@ -16,7 +16,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { defineEntity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
 import { defineSchema } from "@Jeff-Aporta/DER/src/01-objects/meta.ts";
-import { autoincrement, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
+import { autoincrement, pk } from "@Jeff-Aporta/DER/src/00-common/flags.ts";
 import { HttpError } from "@Jeff-Aporta/DER/src/00-common/base.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import { construirApi } from "../src/api.ts";

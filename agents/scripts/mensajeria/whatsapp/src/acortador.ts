@@ -18,7 +18,7 @@
 import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/database.ts";
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import type { ExtraRouteInput, ServerCtx, ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
-import { urlServer } from "@Jeff-Aporta/DER/src/03-plugins/dat-url/server.ts";
+import { urlServer } from "@Jeff-Aporta/DER/src/03-plugins/04-data/dat-cuturl/server.ts";
 
 /** Un enlace corto (el que va al cliente). */
 export type EnlaceCorto = { codigo: string; url: string; destino: string };

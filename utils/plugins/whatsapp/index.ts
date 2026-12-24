@@ -23,7 +23,7 @@
  * const convs = await wa.conversaciones({ iphone: "1522115044307992" });
  * ```
  */
-import { listar, pk, security, unique } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
+import { listar, pk, security, unique } from "@Jeff-Aporta/DER/src/00-common/flags.ts";
 import type { ClientPlugin } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import type { PluginJson } from "../schemas.ts";
 import {

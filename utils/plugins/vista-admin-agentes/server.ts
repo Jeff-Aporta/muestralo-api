@@ -20,7 +20,7 @@ import type { ProveedorContexto } from "@Jeff-Aporta/DER/src/00-common/schemas.t
 import { contextoDesdePeticion } from "@Jeff-Aporta/DER/src/02-controllers/server/capacidades.ts";
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import type { ExtraRoute, ExtraRouteInput, ServerCtx } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
-import { politicaPorRoles } from "@Jeff-Aporta/DER/src/03-plugins/02-identidad/id-roles/roles.ts";
+import { politicaPorRoles } from "@Jeff-Aporta/DER/src/03-plugins/02-identity/id-roles/fns/index.ts";
 import type { PoliticaRoles, RequisitoRoles } from "@Jeff-Aporta/DER/src/03-plugins/02-identidad/id-roles/schemas.ts";
 import { ZRolesUsuario } from "@Jeff-Aporta/DER/src/03-plugins/02-identidad/id-roles/schemas.ts";
 import { vistasServer } from "@Jeff-Aporta/DER/src/03-plugins/01-sistema/sis-vistas/server.ts";

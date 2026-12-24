@@ -9,7 +9,7 @@
 import type { QuerySpec } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import { ValidationError } from "@Jeff-Aporta/DER/src/00-common/base.ts";
 import type { ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
-import { ctrl, fila, guardar, porPk } from "@Jeff-Aporta/DER/src/03-plugins/common/tablas.ts";
+import { ctrl, fila, guardar, porPk } from "@Jeff-Aporta/DER/src/03-plugins/00-common/tables.ts";
 import { z } from "zod";
 
 /** Una fila por su llave primaria, validada con Zod (`null` si no está). */

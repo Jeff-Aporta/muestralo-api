@@ -12,7 +12,7 @@
     "stt": "deno run -A scripts/stt.ts"
   },
   "imports": {
-    "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@3c955e463a072aa691bb4370c78681b742cf450c/",
+    "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@642eaf8e2095e31a1f958bf5d79395f7addafeb3/",
     "@jeff-aporta/deno-utils/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@58ed5eeb3592c92f2798fd8b5402163fd5c0a44b/",
     "zod": "npm:zod@4.6.7",
     "kysely": "npm:kysely@0.28.17",

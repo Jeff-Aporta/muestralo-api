@@ -12,7 +12,7 @@ import { isAbsolute, join, normalize, resolve, SEPARATOR } from "@std/path";
 import type { Database } from "@Jeff-Aporta/DER/src/02-controllers/server/database.ts";
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import type { ExtraRouteInput, ServerCtx, ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
-import { cdnServer } from "@Jeff-Aporta/DER/src/03-plugins/dat-cdn/server.ts";
+import { cdnServer } from "@Jeff-Aporta/DER/src/03-plugins/04-data/dat-cdn/server.ts";
 import { raizRepo } from "./config.ts";
 import { logError } from "./log.ts";
 

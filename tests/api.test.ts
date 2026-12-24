@@ -20,10 +20,10 @@
 import { assert, assertEquals } from "@std/assert";
 import { defineEntity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
 import { defineSchema } from "@Jeff-Aporta/DER/src/01-objects/meta.ts";
-import { autoincrement, listar, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
+import { autoincrement, listar, pk } from "@Jeff-Aporta/DER/src/00-common/flags.ts";
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
-import { fila } from "@Jeff-Aporta/DER/src/03-plugins/common/tablas.ts";
+import { fila } from "@Jeff-Aporta/DER/src/03-plugins/00-common/tables.ts";
 import { construirApi } from "../src/api.ts";
 import type { Api } from "../src/api.ts";
 import { validarArchivoApp } from "../src/config.ts";

@@ -32,8 +32,8 @@ import {
   type ServerPlugin,
   sqliteDatabase,
 } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
-import { mensajesServer } from "@Jeff-Aporta/DER/src/03-plugins/com-mensajes/server.ts";
-import { compararIndices } from "@Jeff-Aporta/DER/src/03-plugins/common/social.ts";
+import { mensajesServer } from "@Jeff-Aporta/DER/src/03-plugins/03-communication/com-messages/server.ts";
+import { compararIndices } from "@Jeff-Aporta/DER/src/03-plugins/00-common/social.ts";
 import {
   EventoEntity,
   HiloEntity,

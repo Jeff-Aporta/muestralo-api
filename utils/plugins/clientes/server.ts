@@ -23,7 +23,7 @@ import type {
   ServerPluginDef,
   ServerPluginRuntime,
 } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
-import { ahora, idNuevo, validado } from "@Jeff-Aporta/DER/src/03-plugins/common/tablas.ts";
+import { ahora, idNuevo, validado } from "@Jeff-Aporta/DER/src/03-plugins/00-common/tables.ts";
 import { filaPorPk, filasDe, guardarFila } from "../tablas.ts";
 import { clientesPlugin } from "./index.ts";
 import {

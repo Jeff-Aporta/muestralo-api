@@ -39,7 +39,7 @@ import type {
   ServerPluginDef,
 } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { ServerController } from "@Jeff-Aporta/DER/src/02-controllers/server/controller.ts";
-import type { FalloRegistrable } from "@Jeff-Aporta/DER/src/03-plugins/05-operacion-y-pagos/ops-errores/schemas.ts";
+import type { FalloRegistrable } from "@Jeff-Aporta/DER/src/03-plugins/01-system/sis-errors/schemas.ts";
 import type { Monitor, Supervisor } from "./servicio.ts";
 
 // ===================================================================================== app (el archivo de app)

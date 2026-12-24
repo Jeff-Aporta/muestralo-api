@@ -24,8 +24,8 @@ import { contextoAdminAgentes } from "../utils/plugins/vista-admin-agentes/serve
 import { createRouter } from "@Jeff-Aporta/DER/src/02-controllers/server/router.ts";
 import type { ExtraRoute } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import type { SessionInfo } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
-import { purgarDisco } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disco.ts";
-import { onErrorRegistrando as onErrorDelPlugin } from "@Jeff-Aporta/DER/src/03-plugins/05-operacion-y-pagos/ops-errores/server.ts";
+import { purgarDisco } from "@Jeff-Aporta/DER/src/03-plugins/00-common/disk-store.ts";
+import { onErrorRegistrando as onErrorDelPlugin } from "@Jeff-Aporta/DER/src/03-plugins/01-system/sis-errors/server.ts";
 import { entornoActual, leerSecretos, prepararRoot, rutaSecretos, rutaSqlite, rutasRoot } from "./config.ts";
 import { abrirBase, catalogoDe, controllersDe, sembrar } from "./der.ts";
 import { falloDeSistema, registrarFallo } from "./errores.ts";

@@ -64,7 +64,7 @@ export const extension: ExtensionApp = {
 ```ts
 import { defineEntity } from "@Jeff-Aporta/DER/src/01-objects/entity.ts";
 import { defineSchema } from "@Jeff-Aporta/DER/src/01-objects/meta.ts";
-import { autoincrement, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
+import { autoincrement, pk } from "@Jeff-Aporta/DER/src/00-common/flags.ts";
 import type { ExtensionApp } from "@jeff-aporta/muestralo-api";
 
 const CosaSchema = defineSchema({

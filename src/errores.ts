@@ -20,7 +20,7 @@
  * acepta). Y los **errores que registra un agente**, a mano: `errores.registrarFallo(...)` (o `POST /api/error`).
  */
 
-import type { FalloRegistrable } from "@Jeff-Aporta/DER/src/03-plugins/05-operacion-y-pagos/ops-errores/schemas.ts";
+import type { FalloRegistrable } from "@Jeff-Aporta/DER/src/03-plugins/01-system/sis-errors/schemas.ts";
 import type { PluginsMontados } from "./schemas.ts";
 import { ZPluginConRegistrador } from "./schemas.ts";
 

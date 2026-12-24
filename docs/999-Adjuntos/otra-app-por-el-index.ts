@@ -15,7 +15,7 @@
  */
 
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
-import { autoincrement, listar, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
+import { autoincrement, listar, pk } from "@Jeff-Aporta/DER/src/00-common/flags.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import { construirApi, definiciones, validarArchivoApp } from "../../src/index.ts";
 import type { ExtensionApp } from "../../src/index.ts";

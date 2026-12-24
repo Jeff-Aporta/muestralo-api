@@ -18,7 +18,7 @@ monta en cualquier API.
  * const c = await clientes.porContacto({ iapp: "tienda", canal: "wpp", valor: "573001234567" });
  * ```
  */
-import { listar, pk, security } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
+import { listar, pk, security } from "@Jeff-Aporta/DER/src/00-common/flags.ts";
 import type { ClientPlugin } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import type { PluginJson } from "../schemas.ts";
 import {

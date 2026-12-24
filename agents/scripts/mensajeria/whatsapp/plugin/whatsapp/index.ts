@@ -20,7 +20,7 @@
  * const convs = await wa.conversaciones({ iphone: "1522115044307992" });
  * ```
  */
-import { listar, pk, security, unique } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
+import { listar, pk, security, unique } from "@Jeff-Aporta/DER/src/00-common/flags.ts";
 import type { ClientPlugin, PluginDef } from "@Jeff-Aporta/DER/src/00-common/schemas.ts";
 import { ESTADOS_WA, type WaConversacion, type WaNumero, type WaNumeroInput, type WaTurno, ZWaNumero } from "./schemas.ts";
 

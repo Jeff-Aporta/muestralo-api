@@ -12,7 +12,7 @@
  * cambiar cualquier permiso por API o por base y no pierde sus cambios al reiniciar.
  */
 
-import { ahora, ctrl, porPk } from "@Jeff-Aporta/DER/src/03-plugins/common/tablas.ts";
+import { ahora, ctrl, porPk } from "@Jeff-Aporta/DER/src/03-plugins/00-common/tables.ts";
 import type { ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import { ACCIONES_SEMILLA, type RolSemilla, ROLES_SEMILLA } from "./schemas.ts";
 import { ROL_ADMIN } from "./plugins.ts";

@@ -210,7 +210,7 @@ router**, así que la primera petición paga la generación y las siguientes son
 (`x-der-origen: generado`). Si el `deno.json` sube de pin, el núcleo sube con él: no hay dos copias que puedan
 desincronizarse. Todo el montaje está en [`src/public-controllers.ts`](src/public-controllers.ts).
 
-Hoja de DER: [Public-controllers](https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@253f230e3e0a6a7d10f23698ed87362d2717ffbf/docs/050-Plugins/270-Public-controllers.md) ·
+Hoja de DER: [Public-controllers](https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@642eaf8e2095e31a1f958bf5d79395f7addafeb3/docs/050-Plugins/270-Public-controllers.md) ·
 runbook: [`agents/runbooks/public-controllers.md`](agents/runbooks/public-controllers.md).
 
 ## 6. El worker

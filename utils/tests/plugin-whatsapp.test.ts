@@ -10,7 +10,7 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { ValidationError } from "@Jeff-Aporta/DER/src/00-common/base.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
-import { fila } from "@Jeff-Aporta/DER/src/03-plugins/common/tablas.ts";
+import { fila } from "@Jeff-Aporta/DER/src/03-plugins/00-common/tables.ts";
 import { crearWhatsapp } from "../plugins/whatsapp/server.ts";
 
 /** El número de la app de prueba (un ejemplo, no un número real). */

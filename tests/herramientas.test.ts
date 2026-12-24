@@ -6,7 +6,7 @@
  * y que una entidad que no es `administrable` no admite escrituras.
  */
 import { assert, assertEquals } from "@std/assert";
-import { autoincrement, listar, pk } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";
+import { autoincrement, listar, pk } from "@Jeff-Aporta/DER/src/00-common/flags.ts";
 import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.ts";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import { definiciones, herramientasDe, sistemaPlugin, validarCatalogo } from "../src/index.ts";

@@ -35,7 +35,7 @@ import {
   urlServer,
   VIGENCIA_JWT_DEFECTO,
 } from "@Jeff-Aporta/DER/src/03-plugins/index.ts";
-import { discoAlmacen } from "@Jeff-Aporta/DER/src/03-plugins/common/almacen-disco.ts";
+import { discoAlmacen } from "@Jeff-Aporta/DER/src/03-plugins/00-common/disk-store.ts";
 import { registry } from "@Jeff-Aporta/DER/src/01-objects/registry.ts";
 import { clientesServer } from "../utils/plugins/clientes/server.ts";
 import { whatsappServer } from "../utils/plugins/whatsapp/server.ts";
