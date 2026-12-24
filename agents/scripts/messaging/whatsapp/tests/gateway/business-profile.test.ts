@@ -23,7 +23,7 @@ const PHONE = "1522115044307992";
 const OTRO = "9999999999999999";
 const TOKEN_META = "token-de-meta-que-no-se-muestra";
 
-const PERFIL_META = {
+const PROFILE_META = {
   about: "Atendemos de lunes a sabado",
   address: "Calle 1 #2-3",
   description: "Servicios contables",
@@ -32,7 +32,7 @@ const PERFIL_META = {
   websites: ["https://acme.test"],
   vertical: "PROF_SERVICES",
 };
-const NUMERO_META = { display_phone_number: "+57 323 917 9004", verified_name: "Acme Servicios SAS", quality_rating: "GREEN" };
+const NUMBER_META = { display_phone_number: "+57 323 917 9004", verified_name: "Acme Servicios SAS", quality_rating: "GREEN" };
 
 /** EL DOBLE DE LA GRAPH API: sirve el perfil y el número, y anota lo que le escriben. */
 async function dobleGraph() {
@@ -49,10 +49,10 @@ async function dobleGraph() {
       const phoneId = partes[1] ?? "";
       const recurso = partes.slice(2).join("/");
       if (recurso.startsWith("whatsapp_business_profile")) {
-        if (req.method === "GET") return Response.json({ data: [PERFIL_META] });
+        if (req.method === "GET") return Response.json({ data: [PROFILE_META] });
         return Response.json({ success: true });
       }
-      if (phoneId === PHONE) return Response.json(NUMERO_META);
+      if (phoneId === PHONE) return Response.json(NUMBER_META);
       return new Response(JSON.stringify({ error: { message: "número desconocido" } }), { status: 404 });
     },
   );
@@ -82,13 +82,13 @@ async function montar(graph: Awaited<ReturnType<typeof dobleGraph>>) {
   });
   await wa.seed();
   const asignacion = createAssignment({ wa, apps: [], appGenerica: "chat-assistant" });
-  const cola = createQueue(2);
+  const queue = createQueue(2);
   const gw = createGateway({
     ...extras,
     cfg: extras.cfg,
     wa,
     apps: [],
-    cola,
+    cola: queue,
     asignacion,
     enviar: () => Promise.resolve({ ok: true, wamid: null, error: null, codigo: null, intentos: 1, reintentable: false } as Dispatch),
     cortesia: () => Promise.resolve({ ok: true, wamid: null, error: null, codigo: null, intentos: 1, reintentable: false } as Dispatch),
@@ -207,9 +207,9 @@ Deno.test("perfil del negocio: si Meta falla es 502 con el motivo y sin el token
   try {
     const res = await pedir(gw, "GET", `/perfil-negocio?phoneId=${PHONE}`);
     assertEquals(res.status, 502);
-    const texto = await res.text();
-    assert(texto.includes("servicio no disponible"), `el motivo viaja al CRM: ${texto}`);
-    assert(!texto.includes(TOKEN_META), "el token de Meta no viaja en el error");
+    const body = await res.text();
+    assert(body.includes("servicio no disponible"), `el motivo viaja al CRM: ${body}`);
+    assert(!body.includes(TOKEN_META), "el token de Meta no viaja en el error");
   } finally {
     await db.destroy();
     await graph.apagar();

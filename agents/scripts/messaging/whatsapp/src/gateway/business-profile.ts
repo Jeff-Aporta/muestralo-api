@@ -20,10 +20,10 @@ import type { BusinessNumber, BusinessProfile, BusinessProfileMeta, ResultBusine
 const BASE_GRAPH = "https://graph.facebook.com";
 
 /** Los campos del perfil del negocio que se piden a Meta. */
-const CAMPOS_PERFIL = "about,address,description,email,websites,vertical,profile_picture_url";
+const PROFILE_FIELDS = "about,address,description,email,websites,vertical,profile_picture_url";
 
 /** Los datos del número que se piden a Meta (el nombre verificado y la calidad). */
-const CAMPOS_NUMERO = "display_phone_number,verified_name,quality_rating";
+const NUMBER_FIELDS = "display_phone_number,verified_name,quality_rating";
 
 /** Lo que devuelve Meta (un objeto con `data` y, si falla, `error`). */
 const schemaMeta = z.object({
@@ -55,11 +55,11 @@ function bytesOfBase64(datos: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-/** El motivo de un error de Meta (su mensaje; nunca el token). */
+/** El motivo de un error de Meta (su message; nunca el token). */
 function motivoDeMeta(json: unknown, http: number): string {
   const parsed = schemaMeta.safeParse(json);
-  const mensaje = parsed.success ? parsed.data.error?.message : undefined;
-  return (mensaje ? `Meta: ${mensaje}` : `Meta respondió ${http}`).slice(0, 300);
+  const message = parsed.success ? parsed.data.error?.message : undefined;
+  return (message ? `Meta: ${message}` : `Meta respondió ${http}`).slice(0, 300);
 }
 
 /**
@@ -90,10 +90,10 @@ export function createBusinessProfileService(options: OpcionesBusinessProfile): 
     } catch (e) {
       return { ok: false, error: `Meta no respondió: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300) };
     }
-    const texto = await res.text();
+    const text = await res.text();
     let json: unknown = {};
     try {
-      json = texto ? JSON.parse(texto) : {};
+      json = text ? JSON.parse(text) : {};
     } catch {
       json = {};
     }
@@ -103,18 +103,18 @@ export function createBusinessProfileService(options: OpcionesBusinessProfile): 
 
   /** El perfil del negocio tal como lo tiene Meta ahora. */
   const readProfile = async (phoneId: string): Promise<{ ok: true; perfil: BusinessProfileMeta } | { ok: false; error: string }> => {
-    const r = await meta(phoneId, `/whatsapp_business_profile?fields=${CAMPOS_PERFIL}`, { method: "GET" });
+    const r = await meta(phoneId, `/whatsapp_business_profile?fields=${PROFILE_FIELDS}`, { method: "GET" });
     if (!r.ok) return { ok: false, error: r.error };
     const parsed = schemaMeta.safeParse(r.json);
-    const primero = parsed.success && parsed.data.data ? parsed.data.data[0] : undefined;
-    const perfil = schemaBusinessProfileMeta.safeParse(primero ?? {});
+    const first = parsed.success && parsed.data.data ? parsed.data.data[0] : undefined;
+    const perfil = schemaBusinessProfileMeta.safeParse(first ?? {});
     if (!perfil.success) return { ok: false, error: "Meta devolvió un perfil que no se entiende" };
     return { ok: true, perfil: perfil.data };
   };
 
   /** Los datos del número (el nombre verificado, el teléfono y la calidad). */
   const readNumber = async (phoneId: string): Promise<{ ok: true; numero: BusinessNumber } | { ok: false; error: string }> => {
-    const r = await meta(phoneId, `?fields=${CAMPOS_NUMERO}`, { method: "GET" });
+    const r = await meta(phoneId, `?fields=${NUMBER_FIELDS}`, { method: "GET" });
     if (!r.ok) return { ok: false, error: r.error };
     const parsed = schemaBusinessNumber.safeParse(r.json);
     if (!parsed.success) return { ok: false, error: "Meta devolvió datos del número que no se entienden" };
