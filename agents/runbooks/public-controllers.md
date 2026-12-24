@@ -20,7 +20,7 @@ perfil: dsh-der
 
 | Qué | PC | VPS |
 |---|---|---|
-| Esta base (el API) | `D:/VPS/transversales/muestralo-full/base/muestralo-api` | `/root/work/transversales/muestralo-api` |
+| Esta base (el API) | `D:/VPS/transversales/muestralo-full/base/muestralo-api` | `/root/work/transversales/muestralo-full/base/muestralo-api` |
 | El montaje del plugin | `src/public-controllers.ts` | el mismo |
 | La hoja de DER (el diseño) | `D:/VPS/transversales/der/docs/050-Plugins/270-Public-controllers.md` | `/root/work/transversales/der/docs/050-Plugins/270-Public-controllers.md` |
 | La skill de DER | `D:/VPS/transversales/der/agents/skills/public-controllers.md` | `/root/work/transversales/der/agents/skills/public-controllers.md` |

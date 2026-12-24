@@ -28,7 +28,7 @@ perfil: dsh-chat-assistant
 
 | Qué | PC | VPS |
 |---|---|---|
-| Este repo (la API, la base) | `D:/VPS/transversales/muestralo-full/base/muestralo-api` | `/root/work/transversales/muestralo-api` |
+| Este repo (la API, la base) | `D:/VPS/transversales/muestralo-full/base/muestralo-api` | `/root/work/transversales/muestralo-full/base/muestralo-api` |
 | La raíz de la app | `<repo de la API privada de la app>/root` | lo mismo (el repo se despliega) |
 | El repo del bot | `D:/VPS/transversales/whatsapp-bot` | `/opt/muestralo-wpp` |
 | Copia de solo lectura (la que usa el bot) | — | `/var/lib/wa-dsh/raices/<slug>` |
