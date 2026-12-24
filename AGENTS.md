@@ -106,6 +106,7 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 | [`agents/runbooks/root-catalog.md`](agents/runbooks/root-catalog.md) | El catálogo de la raíz: exportar, calentar, buscar y cotizar. |
 | [`agents/runbooks/admin-muestralo-api.md`](agents/runbooks/admin-muestralo-api.md) | El turno del admin de una app: salud, bandeja de errores, handoff y dormir. |
 | [`agents/runbooks/anchor-bots-to-agents.md`](agents/runbooks/anchor-bots-to-agents.md) | Anclar los bots a `agents/` y desplegarlos: las unidades, los drop-ins y cómo volver atrás. |
+| [`agents/runbooks/perfil-negocio-del-crm.md`](agents/runbooks/perfil-negocio-del-crm.md) | El perfil del negocio de un número: las dos rutas que el CRM usa contra el bot y cómo se comprueba. |
 | [`agents/runbooks/public-controllers.md`](agents/runbooks/public-controllers.md) | Los controllers de cliente los sirve el API por un solo endpoint (`GET /api/public-controllers`): el manifiesto, el núcleo y un módulo ES por plugin y por las entidades de la app. |
 
 ## 4. El DER se consume por CDN con SHA fijo
@@ -163,6 +164,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [create-order](agents/runbooks/create-order.md) — Crear un pedido a partir de lo que el cliente confirmó, por los controllers de DER, con la herramienta insert.
 - [der-tools](agents/runbooks/der-tools.md) — Las herramientas de los agentes (get, insert, update) sobre los controllers de DER de una app: qué hacen, cómo se llaman, cómo se restringen por canal y qué devuelven.
 - [modify-appointment](agents/runbooks/modify-appointment.md) — Modificar la solicitud o el horario de una cita existente por los controllers de DER, con las herramientas get y update.
+- [perfil-negocio-del-crm](agents/runbooks/perfil-negocio-del-crm.md) — El perfil del negocio de un numero de WhatsApp: las dos rutas que el CRM usa contra el bot (GET/POST /perfil-negocio), el contrato, los errores (400 del usuario, 502 de Meta) y como se comprueba con un doble local de la Graph API.
 - [public-controllers](agents/runbooks/public-controllers.md) — El API sirve por un solo endpoint (GET /api/public-controllers) los controllers de cliente de DER como módulos ES: el manifiesto, el núcleo (core.<hash>.js) y un módulo por plugin y por las entidades de la app. El front los carga desde el API (sin vendor de DER) y el detector de vendor va en su gate.
 - [repos-up-to-date](agents/runbooks/repos-up-to-date.md) — Poner al día los repos de la app (la base y luego la app) con el script determinista repos-al-dia: fetch, pull --rebase --autostash y push, sin tocar nunca un working tree con cambios sin commitear y sin resolver conflictos a lo bruto.
 - [root-catalog](agents/runbooks/root-catalog.md) — El catalogo de una app en la raiz que monta el bot: exportarlo desde la API, leerlo con los controllers de DER en solo lectura, Preheat los vectores y cotizar un pedido sin que el modelo calcule nada.

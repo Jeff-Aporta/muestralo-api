@@ -53,3 +53,14 @@ contexto mínimo (los md de `agents/` de la app + los últimos turnos). Lo que e
 El QUÉ (el contrato de la recomendación y las rutas del CRM) está en el repo del CRM:
 `agents/specs/wpp-webhook-bajo-demanda.md`, y el corte en el VPS, en
 `agents/runbooks/wpp-webhook-bajo-demanda.md`.
+
+## El perfil del negocio (lo que el CRM pide)
+
+El CRM no tiene el token de Meta: lo pide al bot por dos rutas de administración (`x-admin-token`):
+
+- `GET /perfil-negocio?phoneId=<id>` — el perfil del negocio y los datos del número;
+- `POST /perfil-negocio` — cambia el perfil (los campos y la foto) y devuelve cómo quedó.
+
+Un número que este servicio no conoce, o un campo que no vale, es `400` con su motivo; si Meta falla es `502`
+con su motivo (nunca con el token). El CÓMO está en
+[`../../runbooks/perfil-negocio-del-crm.md`](../../../runbooks/perfil-negocio-del-crm.md).
