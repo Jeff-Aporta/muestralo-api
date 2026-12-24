@@ -15,6 +15,6 @@ const RAIZ = resolve(AQUI, "..", "..", "..", "..", "..");
 const UNITS_FOLDER = join(RAIZ, "agents", "scripts", "messaging", "whatsapp", "infra");
 
 Deno.test("las unidades del bot apuntan a rutas que existen en el repo", () => {
-  const fallos = checkUnits({ raiz: RAIZ, carpeta: UNITS_FOLDER });
+  const fallos = checkUnits({ raiz: RAIZ, folder: UNITS_FOLDER });
   assertEquals(fallos, [], `unidades con rutas rotas:\n${fallos.join("\n")}`);
 });
