@@ -20,11 +20,12 @@ El servicio del VPS es `whatsapp-bot.service` (drop-in `80-agentes.conf`).
 
 | Carpeta | Qué es |
 | --- | --- |
-| `src/` | El bot: el gateway (`gateway.ts`), el envío por Graph API (`graph.ts`), el bus (`bus.ts`), la voz (`stt.ts`), las ramas (`branches.ts`, `router.ts`), el prompt del canal (`dsh-bot.ts`) y la **personalidad** (`personality.ts`) |
+| `src/` | El bot: el gateway (`gateway.ts`), el envío por Graph API (`graph.ts`), el bus (`bus.ts`), la voz (`stt.ts`), las ramas (`branches.ts`, `router.ts`), el prompt del canal (`dsh-bot.ts`), la **personalidad** (`personality.ts`) y la **cascada de respuesta con dsh** (`agent/acp.ts`, `agent/cascade.ts`) |
 | `plugin/whatsapp/` | El plugin DER del canal: las tablas `whatsapp_*` (apps, números, contactos, conversaciones, mensajes, eventos) |
 | `config/branches.yml` | El registro de ramas: lo **mecánico** (el lineamiento de cada una está en `assistant-wpp.md`) |
+| `config/modelos-aprobados.json` | Los modelos que pasaron la prueba de entrada (los que pueden entrar en la cascada); lo escribe `scripts/prueba-entrada.ts` |
 | `tests/` | Las pruebas del bot (sin red y sin cuota) |
-| `scripts/` | Las tareas: `send.ts` (por el bus), `migrate-bus.ts`, `errors.ts`, `branches.ts`, `ensayo.ts` |
+| `scripts/` | Las tareas: `send.ts` (por el bus), `migrate-bus.ts`, `errors.ts`, `branches.ts`, `ensayo.ts` y `prueba-entrada.ts` (la prueba de entrada de los modelos) |
 | `infra/` | Las plantillas de las unidades systemd (incluido el drop-in `80-agentes.conf`, el que ancla el bot a este repo) y del lanzador del agente público |
 | `vendor/` | No hay carpeta `vendor/`: el módulo compartido (`deno-utils`: voz y reintentos) se consume por CDN con pin por SHA (alias `@jeff-aporta/deno-utils/` del `deno.json`) |
 
