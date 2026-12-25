@@ -229,7 +229,10 @@ export function createGateway(deps: Dependencias): Gateway {
     // cerró la sesión, el historial que va al modelo empieza después del corte (sesión nueva, como /new).
     let riesgo = deps.riesgo ? await deps.riesgo.leer(app?.slug ?? null, e.contacto.waid).catch(() => null) : null;
     const all = await ingest(() => wa.historial(conv.id));
-    const turns = riesgo?.corte ? all.filter((t) => !t.fh || t.fh > riesgo!.corte!) : all;
+    // El cliente escribió `/new`: el agente empieza de cero, sin nada de lo anterior.
+    const nuevo = all.findLastIndex((t) => t.role === "user" && /^\s*\/(new|nuevo)\s*$/i.test(t.content));
+    const desdeNuevo = nuevo >= 0 ? all.slice(nuevo + 1) : all;
+    const turns = riesgo?.corte ? desdeNuevo.filter((t) => !t.fh || t.fh > riesgo!.corte!) : desdeNuevo;
     const profile = app?.perfil || PROFILE_POR_DEFECTO;
 
   /**
