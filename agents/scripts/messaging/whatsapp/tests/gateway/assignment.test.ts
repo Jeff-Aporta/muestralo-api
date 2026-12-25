@@ -24,7 +24,7 @@ import { extrasGateway } from "./_helpers.ts";
 
 /** El número de pruebas. */
 const PH1 = "1522115044307992";
-/** El número de producción (+57 323 917 9004): el que cambia de appid con frecuencia. */
+/** El número de producción (+57 300 000 1002): el que cambia de appid con frecuencia. */
 const PH2 = "1376983168842821";
 /** El teléfono de quien escribe. */
 const WAID = "573100000000";
@@ -74,7 +74,7 @@ function payload(phone: string, id: string, text: string) {
         field: "messages",
         value: {
           messaging_product: "whatsapp",
-          metadata: { display_phone_number: "+57 323 917 9004", phone_number_id: phone },
+          metadata: { display_phone_number: "+57 300 000 1002", phone_number_id: phone },
           contacts: [{ profile: { name: "Ana" }, wa_id: WAID }],
           messages: [{ from: WAID, id, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }],
         },
@@ -282,7 +282,7 @@ Deno.test("asignacion: el estado se ve al instante (qué números hay, con qué 
   assertEquals(view.app_generica, "chat-assistant");
   const row = view.numeros.find((n) => n.iphone === PH2);
   assertEquals([row?.app, row?.appEfectiva], ["demo", "demo"], "el número con su app");
-  assertEquals(row?.display, "+57 323 917 9004", "y con su teléfono visible");
+  assertEquals(row?.display, "+57 300 000 1002", "y con su teléfono visible");
 
   // Y la vista de apps y números lo refleja al instante.
   const apps = await (await admin("/apps")).json() as { slug: string; numeros: { iphone: string }[] }[];

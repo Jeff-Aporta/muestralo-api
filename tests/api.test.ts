@@ -6,7 +6,7 @@
  * - el API se arma con los plugins genéricos y responde `info` y `salud`;
  * - `salud/listo` dice 503 antes de sembrar y 200 después;
  * - el punto de extensión funciona: la app registra una entidad, una regla, una ruta y una tarea, y todo aparece;
- * - el init instala TODOS los plugins: los transversales (los de `muestralo-api-utils`) y el de la propia app;
+ * - el init instala TODOS los plugins: los transversales (los de `utils/`) y el de la propia app;
  * - el index expone las definiciones (tipos, esquemas y controllers) de una vez, y las acciones van por los
  *   controllers de DER (nunca por la base de datos);
  * - la puerta de las reglas pide sesión;
@@ -233,7 +233,7 @@ Deno.test("el catálogo dice qué sistemas hay, qué tablas y qué acciones expo
 });
 
 Deno.test("el init instala los transversales y el plugin de la app, y el index los expone", async () => {
-  // el init montó el transversal (el de `muestralo-api-utils`) y el plugin de la propia app
+  // el init montó el transversal (el de `utils/`) y el plugin de la propia app
   const info = await pedir("/api/info");
   const body = ZInfo.parse(await info.json());
   assert(body.plugins.includes("whatsapp"), "el plugin transversal whatsapp no está montado");

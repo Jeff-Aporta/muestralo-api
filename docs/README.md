@@ -11,7 +11,7 @@ aliases: [README, readme]
 
 > **Para agentes LLM:** lee primero esta página y después solo la hoja del tema que necesites.
 
-Este repo es **privado** y **no lleva secretos ni datos de clientes**. Es la BASE: lo que es igual en todas las apps
+Este repo es **público**: por eso **no lleva secretos, teléfonos reales ni datos de clientes**. Es la BASE: lo que es igual en todas las apps
 vive aquí; lo que es de cada app vive en su API privada (`muestralo-<prefijo>-api`), que se apoya en esta base.
 
 Esta carpeta es el libro de la documentación. Todas las hojas se abren en **un solo visor** (`docs/index.html`), que

@@ -178,11 +178,11 @@ Deno.test("registro general: el teléfono visible también encuentra el número 
   try {
     const route = temporaryRegistry(dir, {
       apps: [["Negocio", "negocio", "activa"]],
-      numeros: [["whatsapp", "573107257814", null]],
-      vinculos: [["573107257814", "negocio"]],
+      numeros: [["whatsapp", "573000001000", null]],
+      vinculos: [["573000001000", "negocio"]],
     });
     const reg = createRegistry({ ruta: route, activo: true });
-    const v = reg.appDeNumero(["1376983168842821", "+57 310 725 7814"]);
+    const v = reg.appDeNumero(["1376983168842821", "+57 300 000 1000"]);
     assert(v, "el teléfono visible encuentra el número del registro");
     assertEquals(v.prefijo, "negocio", "la app del número es la del registro");
     reg.cerrar();

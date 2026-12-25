@@ -17,7 +17,7 @@ const PH = "1522115044307992";
 /** Otro número (el de otra empresa). */
 const PH2 = "222222222222222";
 /** El teléfono del cliente. */
-const WAID = "573001234567";
+const WAID = "573000001003";
 
 /** Monta el plugin sobre una base en memoria, con una app y un número ya sembrados. */
 async function montar() {

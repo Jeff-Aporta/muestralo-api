@@ -1,15 +1,15 @@
 ---
-title: "muestralo-api — la base privada del backend de las apps de la familia Muéstralo"
-description: "La base privada del backend de las apps de la familia Muéstralo: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión."
+title: "muestralo-api — la base del backend de las apps de la familia Muéstralo"
+description: "La base del backend de las apps de la familia Muéstralo: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión."
 ---
 
 # muestralo-api
 
-> La **base privada** del backend de las apps de la familia Muéstralo. Sobre [DER](https://github.com/Jeff-Aporta/DER),
+> La **base** del backend de las apps de la familia Muéstralo. Sobre [DER](https://github.com/Jeff-Aporta/DER),
 > sin una línea de negocio de ninguna app concreta. Corre como un proceso de larga vida: **no se cae**, se reinicia solo
 > y lo dice con su propia salud.
 
-Este repo es **privado** y **no lleva secretos ni datos de clientes**. Es la BASE: lo que es igual en todas las apps
+Este repo es **público**: por eso **no lleva secretos, teléfonos reales ni datos de clientes**. Es la BASE: lo que es igual en todas las apps
 vive aquí; lo que es de cada app vive en su API privada (`muestralo-<prefijo>-api`), que se apoya en esta base.
 
 El plan que manda en todo esto está en `muestralo-full/agents/specs/PLAN-REORGANIZACION.md`.
@@ -366,6 +366,13 @@ agente, sus datos y las herramientas que le dejan consultar precios y productos.
 **procedimientos** ([`agents/runbooks/app-root-for-the-bot.md`](agents/runbooks/app-root-for-the-bot.md) ·
 [`agents/runbooks/root-catalog.md`](agents/runbooks/root-catalog.md)).
 
-## 12. Licencia
+## 12. Qué no entra en un repo público
+
+- Ninguna llave, token ni contraseña: van en el entorno o en `root/secrets.json`, que git ignora.
+- Ningún teléfono real, ni en las pruebas: los de ejemplo empiezan por `300000` o repiten cifras. Lo comprueba
+  [`tests/public-repo.test.ts`](tests/public-repo.test.ts).
+- Ninguna base con datos de una app: las de cada app viven en su repo privado.
+
+## 13. Licencia
 
 MIT. Ver [`LICENSE`](LICENSE).

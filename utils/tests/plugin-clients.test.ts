@@ -12,7 +12,7 @@ import { ZClientInput } from "../plugins/clients/schemas.ts";
 import { createClients } from "../plugins/clients/server.ts";
 
 /** Un teléfono de ejemplo (no real). */
-const TEL = "573001234567";
+const TEL = "573000001003";
 
 /** Monta el plugin sobre una base en memoria. */
 async function montar() {

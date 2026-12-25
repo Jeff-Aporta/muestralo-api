@@ -9,10 +9,10 @@ aliases: [que es, general]
 
 # Qué es muestralo-api
 
-`muestralo-api` es la **base privada** del backend de las apps de la familia Muéstralo. Corre como un proceso de
+`muestralo-api` es la **base** del backend de las apps de la familia Muéstralo. Corre como un proceso de
 larga vida sobre [DER](https://github.com/Jeff-Aporta/DER): **no se cae**, se reinicia solo y lo dice con su propia salud.
 
-Este repo es **privado** y **no lleva secretos ni datos de clientes**. Es la BASE: lo que es igual en todas las apps
+Este repo es **público**: por eso **no lleva secretos, teléfonos reales ni datos de clientes**. Es la BASE: lo que es igual en todas las apps
 vive aquí; lo que es de cada app vive en su API privada (`muestralo-<prefijo>-api`), que se apoya en esta base.
 
 El plan que manda en todo esto está en `muestralo-full/agents/specs/PLAN-REORGANIZACION.md`.

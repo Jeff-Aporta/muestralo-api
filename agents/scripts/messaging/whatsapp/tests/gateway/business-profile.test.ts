@@ -32,7 +32,7 @@ const PROFILE_META = {
   websites: ["https://acme.test"],
   vertical: "PROF_SERVICES",
 };
-const NUMBER_META = { display_phone_number: "+57 323 917 9004", verified_name: "Acme Servicios SAS", quality_rating: "GREEN" };
+const NUMBER_META = { display_phone_number: "+57 300 000 1002", verified_name: "Acme Servicios SAS", quality_rating: "GREEN" };
 
 /** EL DOBLE DE LA GRAPH API: sirve el perfil y el número, y anota lo que le escriben. */
 async function dobleGraph() {

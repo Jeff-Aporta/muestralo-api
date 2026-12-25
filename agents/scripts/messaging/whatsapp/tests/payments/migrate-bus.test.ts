@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { join } from "@std/path";
 import { migrarBases } from "../../scripts/migrate-bus.ts";
 
-const RAIZ = "573107257814"; // el autor (el root): su conversación va a la app `inbox`
+const RAIZ = "573000001000"; // el autor (el root): su conversación va a la app `inbox`
 const CLIENT = "573000000000"; // un cliente de la app
 
 /** La base del bot (la de hoy: una para todas las apps), con datos de prueba. */

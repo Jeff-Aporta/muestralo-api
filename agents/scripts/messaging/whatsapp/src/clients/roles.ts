@@ -1,7 +1,7 @@
 /**
  * ROL DE QUIEN ESCRIBE: `root`, `admin` o `usuario`.
  *
- *   - `root`: los números de `WA_ROOTS` (por defecto, el autor). Mandan siempre, sin consultar a nadie.
+ *   - `root`: los números de `WA_ROOTS` (sin esa variable no hay ninguno). Mandan siempre, sin consultar a nadie.
  *   - `admin`: lo dice api-crm (`GET bot/rol?telefono=`). Si la API no responde, el número NO es admin.
  *   - `usuario`: todos los demás.
  *
