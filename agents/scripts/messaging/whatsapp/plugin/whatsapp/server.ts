@@ -36,6 +36,8 @@ import {
   type WaIncoming,
   type WaIncomingInput,
   type WaStateInput,
+  type WaEstado,
+  type WaEstadoInput,
   type WaEvent,
   type WaMessage,
   type WaNumber,
@@ -46,6 +48,7 @@ import {
   type WhatsappConfig,
   ZWaApp,
   ZWaAssignment,
+  ZWaEstado,
   ZWaIncoming,
   ZWaState,
   ZWaNumber,
@@ -302,6 +305,70 @@ async function updateState(plugin: ServerPlugin, input: WaStateInput): Promise<W
   return cambio;
 }
 
+/** Los estados de Meta que son AVISO DE UN MENSAJE NUESTRO (los que se le delivered al CRM). */
+const ESTADOS_AVISO: Record<string, WaEstado["estado"]> = { sent: "enviado", delivered: "entregado", read: "leido", failed: "fallido" };
+
+/**
+ * EL IDENTIFICADOR DE UN AVISO DE ESTADO: el mismo aviso da siempre el mismo id (asi se guarda UNA vez).
+ *
+ * Es el hash de `wamid|estado|hora`: dos avisos del mismo mensaje con estados distintos son distintos, y un
+ * aviso repetido (Meta reintenta el webhook) es el mismo.
+ */
+function idEstado(wamid: string, estado: string, fh: string): string {
+  let h = 2166136261;
+  const texto = `${wamid}|${estado}|${fh}`;
+  for (let i = 0; i < texto.length; i++) {
+    h ^= texto.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `e${(h >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+/**
+ * GUARDA UN AVISO DE ESTADO DE META (uno por aviso: cada paso tiene su hora).
+ *
+ * Un aviso repetido NO crea otra fila (el id es el mismo): asi el reenvio al CRM no duplica nada y el aviso
+ * conserva si el CRM ya lo tiene.
+ */
+async function registrarEstado(plugin: ServerPlugin, input: WaEstadoInput): Promise<WaEstado> {
+  const d = validado<WaEstadoInput>(ZWaEstado, input);
+  const fh = d.fh ?? ahora();
+  const id = idEstado(d.wamid, d.estado, fh);
+  const previa = await porPk<WaEstado>(plugin, "estados", { id });
+  if (previa) return previa;
+  const fila: WaEstado = {
+    id,
+    wamid: d.wamid,
+    estado: d.estado,
+    error: d.error ?? null,
+    fh,
+    fhcre: ahora(),
+    iphone: d.iphone ?? null,
+    intentos: 0,
+    espera: ahora(),
+    entregado: false,
+    fhultimo: null,
+  };
+  await guardar<WaEstado>(plugin, "estados", { id }, fila as unknown as Record<string, unknown>);
+  return fila;
+}
+
+/** Los avisos de estado que el CRM todavia no tiene (los que hay que reenviarle). */
+async function estadosPendientes(plugin: ServerPlugin, limite = 50): Promise<WaEstado[]> {
+  const ahoraMs = Date.now();
+  const rows = (await ctrl(plugin, "estados").query({ where: { entregado: false }, orderBy: ["fhcre"], pageSize: Math.min(Math.max(limite, 1), 200) } as never)).map(fila) as WaEstado[];
+  return rows.filter((r) => !r.espera || Date.parse(r.espera) <= ahoraMs);
+}
+
+/** Cambia el estado de un aviso de estado (entregado al CRM, intentos y espera del siguiente reintento). */
+async function marcarEstado(plugin: ServerPlugin, id: string, entregado: boolean, intentos: number, espera: string): Promise<WaEstado | null> {
+  const previa = await porPk<WaEstado>(plugin, "estados", { id });
+  if (!previa) return null;
+  const fhultimo = ahora();
+  await guardar<WaEstado>(plugin, "estados", { id }, { entregado, intentos, espera, fhultimo } as unknown as Record<string, unknown>);
+  return { ...previa, entregado, intentos, espera, fhultimo };
+}
+
 /** Los últimos `max` turnos con texto de una conversación, en orden cronológico (entrante = user). */
 async function history(plugin: ServerPlugin, iconversacion: string, max?: number): Promise<WaTurn[]> {
   const tope = Math.min(Math.max(max ?? cfgOf(plugin).historial ?? 20, 1), 200);
@@ -357,7 +424,12 @@ async function procesarWebhook(plugin: ServerPlugin, payload: unknown): Promise<
       for (const s of (value["statuses"] ?? []) as Record<string, any>[]) {
         if (!s?.["id"] || !s?.["status"]) continue;
         const err = (s["errors"] ?? [])[0] as Record<string, any> | undefined;
-        await updateState(plugin, { wamid: String(s["id"]), status: String(s["status"]), error: err ? `${err["code"] ?? ""} ${err["title"] ?? err["message"] ?? ""}`.trim() : null, fh: fhOf(s["timestamp"]) });
+        const fh = fhOf(s["timestamp"]);
+        const error = err ? `${err["code"] ?? ""} ${err["title"] ?? err["message"] ?? ""}`.trim() : null;
+        await updateState(plugin, { wamid: String(s["id"]), status: String(s["status"]), error, fh });
+        // EL AVISO SE GUARDA UNO POR UNO (con su hora de Meta): el CRM lo quiere saber de cada paso, no solo del
+        // ultimo. Un aviso repetido no crea otra fila.
+        await registrarEstado(plugin, { wamid: String(s["id"]), estado: ESTADOS_AVISO[String(s["status"])] ?? "fallido", error, fh, iphone });
         r.estados++;
       }
     }
@@ -417,6 +489,9 @@ export const whatsappServer: ServerPluginDef = Obj.insert(whatsappPlugin, {
       historial: (iconversacion, max) => history(this, iconversacion, max),
       ventanaAbierta: (iconversacion, fh) => windowOpen(this, iconversacion, fh),
       registrarEvento: (field, payload, iphone) => registrarEvent(this, field, payload, iphone),
+      registrarEstado: (input) => registrarEstado(this, input),
+      estadosPendientes: (limite) => estadosPendientes(this, limite),
+      marcarEstado: (id, entregado, intentos, espera) => marcarEstado(this, id, entregado, intentos, espera),
       procesarWebhook: (payload) => procesarWebhook(this, payload),
       conversaciones: (iphone, limite) => conversaciones(this, iphone, limite),
     };

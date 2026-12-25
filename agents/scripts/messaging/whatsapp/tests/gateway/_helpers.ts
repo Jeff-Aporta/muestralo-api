@@ -55,6 +55,7 @@ export function configOfTest(dir: string): Config {
     envFile: "",
     ramas: "",
     crmApi: "http://api-crm-falso/api",
+    canalToken: "",
     crmToken: "",
     crmLlave: "",
     archivoErrores: join(dir, "errores.json"),

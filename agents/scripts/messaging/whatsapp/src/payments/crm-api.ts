@@ -204,6 +204,8 @@ export const LIST_BLANCA: { metodo: "GET" | "POST" | "PUT"; ruta: RegExp; que: s
   { metodo: "POST", ruta: /^\/acceso\/enlace$/, que: "crear un enlace de acceso" },
   { metodo: "GET", ruta: /^\/sistema\/permisos\/[^/]+$/, que: "consultar el mapa usuario↔apps" },
   { metodo: "GET", ruta: /^\/bot\/rol(\?.*)?$/, que: "consultar el rol" },
+  { metodo: "POST", ruta: /^\/bot\/estado$/, que: "entregar un aviso de estado de Meta (lo que dijo del mensaje)" },
+  { metodo: "POST", ruta: /^\/bot\/lectura$/, que: "preguntar si el CRM atiende el numero (para no marcar leido)" },
   { metodo: "POST", ruta: /^\/bot\/perfil$/, que: "alimentar el perfil embebido del cliente (embebedor de usuarios)" },
   { metodo: "GET", ruta: /^\/bot\/perfil(\?.*)?$/, que: "consultar el perfil embebido y los clientes parecidos" },
   { metodo: "POST", ruta: /^\/wpp\/recomendaciones$/, que: "dejar las recomendaciones del asesor (nunca se envían)" },
