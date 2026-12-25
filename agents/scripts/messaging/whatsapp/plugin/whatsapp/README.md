@@ -63,7 +63,7 @@ Lo que se le puede pedir (los verbos de servidor; el mismo contrato en el client
 
 `vincularApp` · `vincularNumero` · `numeros` · `appDeNumero` · `registrarEntrante` · `abrirConversacion` ·
 `guardarSaliente` · `actualizarEstado` · `historial` · `ventanaAbierta` · `registrarEvento` · `procesarWebhook` ·
-`conversaciones` · `registrarEstado` · `estadosPendientes` · `marcarEstado`
+`conversaciones` · `registerNotice` · `pendingNotices` · `markNotice`
 
 ## Las rutas
 

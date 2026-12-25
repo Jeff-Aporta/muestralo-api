@@ -14,10 +14,16 @@ import { assertEquals } from "@std/assert";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import { createWhatsapp } from "../../plugin/whatsapp/server.ts";
 import { pasarEstadosCrm } from "../../src/gateway/estados-crm.ts";
-import type { WaEstado } from "../../plugin/whatsapp/schemas.ts";
+import { createGateway } from "../../src/gateway/gateway.ts";
+import { createQueue } from "../../src/core/queue.ts";
+import { sign } from "../../src/gateway/signature.ts";
+import { extrasGateway } from "./_helpers.ts";
+import type { WaNotice } from "../../plugin/whatsapp/schemas.ts";
 
 /** El número de la app de prueba. */
 const PH = "1522115044307992";
+/** Otro numero de la misma app (para el caso en que el CRM no lo atiende). */
+const PH2 = "3333";
 
 /** Monta el plugin sobre una base en memoria, con un número ya sembrado. */
 async function montar() {
@@ -82,9 +88,14 @@ function webhookEstados(wamid: string, ts: number) {
 }
 
 /** Los avisos guardados (los que el bot tiene pendientes de entregar). */
-async function guardados(wa: Awaited<ReturnType<typeof montar>>["wa"]): Promise<WaEstado[]> {
-  const rows = (await wa.controllers["estados"]!.query({} as never)).map((p: unknown) => (p as { toJSON: () => WaEstado }).toJSON());
-  return rows;
+async function guardados(wa: Awaited<ReturnType<typeof montar>>["wa"]): Promise<WaNotice[]> {
+  const rows = (await wa.controllers["estados"]!.query({} as never)).map((p: unknown) => (p as { toJSON: () => WaNotice }).toJSON());
+  return rows.sort((a, b) => String(a.fh).localeCompare(String(b.fh)));
+}
+
+/** Espera a que un aviso pueda volver a intentarse (la espera del reintento). */
+async function esperarReintento(): Promise<void> {
+  await new Promise((r) => setTimeout(r, 1100));
 }
 
 Deno.test("estados: el bot guarda cada aviso de Meta con su hora", async () => {
@@ -142,6 +153,7 @@ Deno.test("estados: con el CRM caido el aviso no se pierde (se reintenta)", asyn
     assert(pendientes.every((a) => a.intentos > 0), "se cuenta el intento");
     // EL CRM VOLVE: lo pendiente se entrega (el aviso no se habia perdido).
     caido = false;
+    await esperarReintento();
     const vuelta = await pasarEstadosCrm({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
     assertEquals(vuelta.entregados, 2, "al volver el CRM, los avisos pendientes se entregan");
   } finally {
@@ -159,6 +171,70 @@ Deno.test("estados: un aviso que el CRM no reconoce se reintenta (no se pierde)"
     const r = await pasarEstadosCrm({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
     assertEquals([r.entregados, r.pendientes], [0, 2], "el CRM no lo reconoce: el aviso queda pendiente");
     assert((await guardados(wa)).every((a) => !a.entregado), "no se da por entregado lo que el CRM no tiene");
+  } finally {
+    await crm.apagar();
+    await db.destroy();
+  }
+});
+
+
+/** El webhook de Meta con un mensaje entrante (el que el bot marca como leido si le toca). */
+function webhookEntrante(wamid: string, phone = PH) {
+  return {
+    object: "whatsapp_business_account",
+    entry: [{
+      id: "waba",
+      changes: [{
+        field: "messages",
+        value: {
+          messaging_product: "whatsapp",
+          metadata: { display_phone_number: "15551833219", phone_number_id: phone },
+          contacts: [{ profile: { name: "Jeff" }, wa_id: "573001234567" }],
+          messages: [{ from: "573001234567", id: wamid, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: "hola" } }],
+        },
+      }],
+    }],
+  };
+}
+
+/**
+ * EL VISTO: el bot NO marca leido al recibir cuando el CRM atiende ese numero (quien lo marca es el CRM, cuando
+ * un asesor tiene el chat delante). Sin CRM, el bot se comporta como antes.
+ */
+Deno.test("estados: el bot no marca leido al recibir cuando el CRM atiende el numero", async () => {
+  const extras = await extrasGateway({ appSecret: "secreto", db: ":memory:" });
+  const db = sqliteDatabase();
+  const wa = createWhatsapp({ db, cfg: { apps: [{ slug: "chat-assistant", nombre: "Chat", perfil: "p", contrato: "# Contrato" }], numeros: [{ iphone: PH, app: "chat-assistant" }, { iphone: PH2, app: "chat-assistant" }] } });
+  await wa.seed();
+  let attends = true;
+  const crm = await crmDoble((cuerpo) => (String(cuerpo["canal"] ?? "") === "whatsapp" ? { status: 200, cuerpo: { atiende: attends, confirmar: true } } : { status: 404, cuerpo: {} }));
+  const reads: string[] = [];
+  const queue = createQueue(2);
+  const gw = createGateway({
+    ...extras,
+    cfg: { ...extras.cfg, crmApi: crm.base, canalToken: "tok" },
+    wa,
+    apps: [],
+    cola: queue,
+    enviar: () => Promise.resolve({ ok: true, wamid: null, error: null, codigo: null, intentos: 1, reintentable: false }),
+    cortesia: (_iphone, body) => {
+      reads.push(String(body["message_id"]));
+      return Promise.resolve({ ok: true, wamid: null, error: null, codigo: null, intentos: 1, reintentable: false });
+    },
+    bot: () => Promise.resolve("Hola."),
+  });
+  try {
+    const crudo = JSON.stringify(webhookEntrante("wamid.V1"));
+    const res = await gw.fetch(new Request("http://t/webhook", { method: "POST", body: crudo, headers: { "x-hub-signature-256": await sign(crudo, "secreto") } }));
+    assertEquals(res.status, 200, "el webhook se acepta");
+    await queue.drenar(2000);
+    assertEquals(reads, [], "con el CRM atendiendo, el bot NO marca leido al recibir");
+    // SIN CRM (o con un numero que el CRM no atiende): el bot se comporta como antes.
+    attends = false;
+    const crudo2 = JSON.stringify(webhookEntrante("wamid.V2", PH2));
+    await gw.fetch(new Request("http://t/webhook", { method: "POST", body: crudo2, headers: { "x-hub-signature-256": await sign(crudo2, "secreto") } }));
+    await queue.drenar(2000);
+    assertEquals(reads, ["wamid.V2"], "sin CRM, el bot marca leido al recibir (como antes)");
   } finally {
     await crm.apagar();
     await db.destroy();

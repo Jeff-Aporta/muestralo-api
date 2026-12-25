@@ -58,7 +58,7 @@ export type WaEvent = { id: string; iphone: string | null; campo: string; jpaylo
  * Se guarda UNO POR AVISO (no uno por mensaje): asi cada paso tiene su hora (la de Meta) y un aviso repetido no
  * pisa al anterior. `entregado` dice si el CRM ya lo recibio.
  */
-export type WaEstado = {
+export type WaNotice = {
   id: string;
   wamid: string;
   estado: "enviado" | "entregado" | "leido" | "fallido";
@@ -78,7 +78,7 @@ export type WaEstado = {
 };
 
 /** Un aviso de estado de Meta, tal cual llega (el estado ya traducido al espanol del CRM). */
-export type WaEstadoInput = { wamid: string; estado: "enviado" | "entregado" | "leido" | "fallido"; error?: string | null | undefined; fh?: string | undefined; iphone?: string | null | undefined };
+export type WaNoticeInput = { wamid: string; estado: "enviado" | "entregado" | "leido" | "fallido"; error?: string | null | undefined; fh?: string | undefined; iphone?: string | null | undefined };
 
 /** Alta o cambio de una app. */
 export type WaAppInput = { slug: string; nombre?: string | undefined; perfil?: string | null | undefined; contrato?: string | null | undefined; jconfig?: Record<string, unknown> | null | undefined; bautorespuesta?: boolean | undefined; bactivo?: boolean | undefined };
@@ -158,11 +158,11 @@ export type WhatsappVerbs = {
   ventanaAbierta(iconversacion: string, fh?: string): Promise<boolean>;
   registrarEvento(field: string, payload: unknown, iphone?: string | null): Promise<WaEvent>;
   /** Guarda un aviso de estado de Meta (uno por aviso: cada paso tiene su hora). */
-  registrarEstado(input: WaEstadoInput): Promise<WaEstado>;
+  registerNotice(input: WaNoticeInput): Promise<WaNotice>;
   /** Los avisos de estado que el CRM todavia no tiene (los que hay que reenviarle). */
-  estadosPendientes(limite?: number): Promise<WaEstado[]>;
+  pendingNotices(limite?: number): Promise<WaNotice[]>;
   /** Cambia el estado de un aviso de estado (entregado al CRM, intentos y espera del siguiente reintento). */
-  marcarEstado(id: string, entregado: boolean, intentos: number, espera: string): Promise<WaEstado | null>;
+  markNotice(id: string, entregado: boolean, intentos: number, espera: string): Promise<WaNotice | null>;
   procesarWebhook(payload: unknown): Promise<WaWebhook>;
   conversaciones(iphone?: string, limite?: number): Promise<WaConversation[]>;
 };
@@ -227,7 +227,7 @@ export const ZWaOutgoing = z.strictObject({
 export const ZWaState = z.strictObject({ wamid: z.string().min(1).max(160), status: z.string().min(1).max(40), error: z.string().max(4000).nullish(), fh: z.string().optional() });
 
 /** Zod de un aviso de estado de Meta ya traducido (el estado en espanol del CRM). */
-export const ZWaEstado = z.strictObject({
+export const ZWaNotice = z.strictObject({
   wamid: z.string().min(1).max(160),
   estado: z.enum(["enviado", "entregado", "leido", "fallido"]),
   error: z.string().max(4000).nullish(),

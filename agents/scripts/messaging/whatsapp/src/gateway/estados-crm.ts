@@ -14,10 +14,10 @@
  * LA HORA: la que mando Meta (`fh`), no la de llegada: es la hora real de cada paso.
  */
 import type { ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/index.ts";
-import type { WaEstado } from "../../plugin/whatsapp/schemas.ts";
+import type { WaNotice } from "../../plugin/whatsapp/schemas.ts";
 
 /** Lo que necesita el reenvio: el plugin (donde estan los avisos), el API del CRM y el token del canal. */
-export type DepsEstados = {
+export type DepsNotices = {
   wa: ServerPlugin;
   crmApi: string;
   canalToken: string;
@@ -31,7 +31,7 @@ export const ESPERAS_MS = [1_000, 5_000, 30_000, 300_000, 3_600_000];
 export const INTENTOS_MAXIMOS = 12;
 
 /** Lo que devuelve una pasada del reenvio. */
-export type ResultadoEstados = { entregados: number; pendientes: number; descartados: number; error: string | null };
+export type NoticeResult = { entregados: number; pendientes: number; descartados: number; error: string | null };
 
 /** Cuando se vuelve a intentar un aviso (la espera segun los intentos que lleva). */
 export function esperaDe(intentos: number): number {
@@ -45,15 +45,15 @@ export function esperaDe(intentos: number): number {
  * No se manda nada si no hay API configurada o no hay token del canal: el bot avisa una vez y sigue (los avisos
  * quedan guardados para cuando el CRM vuelva).
  */
-export async function pasarEstadosCrm(deps: DepsEstados): Promise<ResultadoEstados> {
-  const r: ResultadoEstados = { entregados: 0, pendientes: 0, descartados: 0, error: null };
+export async function pasarEstadosCrm(deps: DepsNotices): Promise<NoticeResult> {
+  const r: NoticeResult = { entregados: 0, pendientes: 0, descartados: 0, error: null };
   if (!deps.crmApi || !deps.canalToken) {
     r.error = "sin API del CRM o sin token del canal: los avisos de estado no se pueden entregar";
     return r;
   }
-  let avisos: WaEstado[];
+  let avisos: WaNotice[];
   try {
-    avisos = await deps.wa.estadosPendientes(50);
+    avisos = await deps.wa.pendingNotices(50);
   } catch (e) {
     r.error = e instanceof Error ? e.message : String(e);
     return r;
@@ -90,7 +90,7 @@ export async function pasarEstadosCrm(deps: DepsEstados): Promise<ResultadoEstad
         await reintentar(deps, aviso, cuerpo.motivo ?? "el CRM no lo reconocio");
         continue;
       }
-      await deps.wa.marcarEstado(aviso.id, true, aviso.intentos, aviso.espera);
+      await deps.wa.markNotice(aviso.id, true, aviso.intentos, aviso.espera);
       r.entregados++;
     } catch (e) {
       r.pendientes++;
@@ -101,15 +101,15 @@ export async function pasarEstadosCrm(deps: DepsEstados): Promise<ResultadoEstad
 }
 
 /** Un aviso que no se pudo entregar: cuenta el intento y programa el siguiente. */
-async function reintentar(deps: DepsEstados, aviso: WaEstado, motivo: string): Promise<void> {
+async function reintentar(deps: DepsNotices, aviso: WaNotice, motivo: string): Promise<void> {
   const intentos = aviso.intentos + 1;
   if (intentos >= INTENTOS_MAXIMOS) {
     // El CRM no lo reconoce NUNCA: se deja (se registra y se ignora). No se reintenta para siempre.
-    await deps.wa.marcarEstado(aviso.id, true, intentos, aviso.espera);
+    await deps.wa.markNotice(aviso.id, true, intentos, aviso.espera);
     deps.log("estado_descartado", { wamid: aviso.wamid, estado: aviso.estado, intentos, motivo });
     return;
   }
   const espera = new Date(Date.now() + esperaDe(intentos)).toISOString();
-  await deps.wa.marcarEstado(aviso.id, false, intentos, espera);
+  await deps.wa.markNotice(aviso.id, false, intentos, espera);
   deps.log("estado_reintentado", { wamid: aviso.wamid, estado: aviso.estado, intentos, motivo, espera });
 }

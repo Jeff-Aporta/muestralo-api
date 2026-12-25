@@ -171,7 +171,7 @@ export function createGateway(deps: Dependencias): Gateway {
    * 30 s, 5 min, 1 h). Al arrancar se retoman los pendientes.
    */
   let reenviando = false;
-  const reenviarEstados = async (): Promise<void> => {
+  const resendNotices = async (): Promise<void> => {
     if (reenviando) return;
     reenviando = true;
     try {
@@ -1126,7 +1126,7 @@ ${withRoot}` : withRoot;
         log("webhook", { entrantes: r.entrantes, nuevos: r.nuevos.length, estados: r.estados, eventos: r.eventos, bsuid });
         // LOS AVISOS DE ESTADO (lo que dijo Meta de lo que mandamos) van al CRM: se entregan ahora y, si el CRM
         // esta caido, quedan guardados para el siguiente intento.
-        void reenviarEstados();
+        void resendNotices();
         for (const e of r.nuevos) await programar(e);
       } catch (e) {
         logFailure("webhook_ingesta", e);
@@ -1291,7 +1291,7 @@ ${withRoot}` : withRoot;
   // EL REENVIO PERIÓDICO: cada `REENVIO_MS` se intenta entregar lo que el CRM no tiene todavia. El temporizador
   // NO mantiene vivo el proceso (`unref`): el bot se puede apagar sin esperar al reloj.
   const relojEstados = setInterval(() => {
-    void reenviarEstados();
+    void resendNotices();
   }, REENVIO_MS);
   try {
     Deno.unrefTimer(relojEstados);
@@ -1299,7 +1299,7 @@ ${withRoot}` : withRoot;
     // En un entorno sin `unref` el reloj no molesta: el proceso lo cierra el supervisor.
   }
   // AL ARRANCAR se retoman los avisos pendientes (los que el CRM no recibio antes).
-  void reenviarEstados();
+  void resendNotices();
 
   return { fetch: fetchHandler, ingest: ingest, avisar };
 }
