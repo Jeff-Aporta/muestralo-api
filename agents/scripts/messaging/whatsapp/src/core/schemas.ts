@@ -210,7 +210,7 @@ export type MedioDispatch = {
 export type WaRequest =
   | { tipo: "texto"; texto: string; citar?: string }
   | { tipo: "botones"; texto: string; botones: { id?: string; titulo: string }[]; citar?: string }
-  | { tipo: "lista"; texto: string; /** El texto del botón que abre la lista. */ boton?: string; secciones: { titulo?: string; filas: { id?: string; titulo: string }[] }[]; citar?: string }
+  | { tipo: "lista"; texto: string; /** El texto del botón que abre la lista. */ boton?: string; secciones: { titulo?: string; filas: { id?: string; titulo: string; /** El texto entero, si no cabe en el título. */ descripcion?: string }[] }[]; citar?: string }
   | { tipo: "enlace"; texto: string; botones: { titulo: string; url: string }[]; citar?: string }
   | ({
     tipo: "imagen" | "audio" | "video" | "sticker" | "documento";
