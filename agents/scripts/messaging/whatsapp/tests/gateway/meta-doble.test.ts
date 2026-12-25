@@ -8,10 +8,10 @@ import { bodyOf, respond, validateBody, validateMedia } from "../../src/gateway/
 import { bodyText, createEnviador } from "../../src/gateway/graph.ts";
 
 /** El cuerpo de un texto que vale (el caso bueno de la tabla). */
-const TEXTO_OK = { messaging_product: "whatsapp", to: "573001112233", type: "text", text: { body: "hola" } };
+const BODY_TEXT_OK = { messaging_product: "whatsapp", to: "573001112233", type: "text", text: { body: "hola" } };
 
 /** El cuerpo de un mensaje de botones. */
-function botonesCuerpo(botones: { id?: string; titulo: string }[]): Record<string, unknown> {
+function buttonsBody(botones: { id?: string; titulo: string }[]): Record<string, unknown> {
   return {
     messaging_product: "whatsapp",
     to: "573001112233",
@@ -25,7 +25,7 @@ function botonesCuerpo(botones: { id?: string; titulo: string }[]): Record<strin
 }
 
 /** El cuerpo de una lista de opciones. */
-function listaCuerpo(action: Record<string, unknown>): Record<string, unknown> {
+function listBody(action: Record<string, unknown>): Record<string, unknown> {
   return {
     messaging_product: "whatsapp",
     to: "573001112233",
@@ -41,13 +41,13 @@ function codeOf(body: unknown): number {
 }
 
 Deno.test("el doble: un texto normal vale", () => {
-  assertEquals(validateBody(TEXTO_OK).ok, true);
+  assertEquals(validateBody(BODY_TEXT_OK).ok, true);
 });
 
 Deno.test("el doble: un texto de más de 4096 caracteres no vale (131009)", () => {
-  const body = { ...TEXTO_OK, text: { body: "x".repeat(4097) } };
+  const body = { ...BODY_TEXT_OK, text: { body: "x".repeat(4097) } };
   assertEquals(codeOf(body), 131009);
-  assertEquals(codeOf({ ...TEXTO_OK, text: { body: "x".repeat(4096) } }), 0);
+  assertEquals(codeOf({ ...BODY_TEXT_OK, text: { body: "x".repeat(4096) } }), 0);
 });
 
 Deno.test("el doble: sin destinatario no vale (131008)", () => {
@@ -71,24 +71,24 @@ Deno.test("el doble: un tipo de mensaje que no existe no vale (131051)", () => {
 });
 
 Deno.test("el doble: cuatro botones no valen (131009)", () => {
-  assertEquals(codeOf(botonesCuerpo([{ titulo: "a" }, { titulo: "b" }, { titulo: "c" }, { titulo: "d" }])), 131009);
-  assertEquals(codeOf(botonesCuerpo([{ titulo: "a" }, { titulo: "b" }, { titulo: "c" }])), 0);
+  assertEquals(codeOf(buttonsBody([{ titulo: "a" }, { titulo: "b" }, { titulo: "c" }, { titulo: "d" }])), 131009);
+  assertEquals(codeOf(buttonsBody([{ titulo: "a" }, { titulo: "b" }, { titulo: "c" }])), 0);
 });
 
 Deno.test("el doble: el texto de un botón de más de 20 caracteres no vale (131009)", () => {
-  assertEquals(codeOf(botonesCuerpo([{ titulo: "x".repeat(21) }])), 131009);
-  assertEquals(codeOf(botonesCuerpo([{ titulo: "x".repeat(20) }])), 0);
+  assertEquals(codeOf(buttonsBody([{ titulo: "x".repeat(21) }])), 131009);
+  assertEquals(codeOf(buttonsBody([{ titulo: "x".repeat(20) }])), 0);
 });
 
 Deno.test("el doble: una lista sin el botón que la abre no vale (131008)", () => {
-  const body = listaCuerpo({ sections: [{ rows: [{ id: "1", title: "a" }] }] });
+  const body = listBody({ sections: [{ rows: [{ id: "1", title: "a" }] }] });
   assertEquals(codeOf(body), 131008);
 });
 
 Deno.test("el doble: once secciones no valen (131009)", () => {
   const sections = Array.from({ length: 11 }, (_, i) => ({ title: `s${i}`, rows: [{ id: String(i), title: "a" }] }));
-  assertEquals(codeOf(listaCuerpo({ button: "Ver", sections: sections })), 131009);
-  assertEquals(codeOf(listaCuerpo({ button: "Ver", sections: sections.slice(0, 10) })), 0);
+  assertEquals(codeOf(listBody({ button: "Ver", sections: sections })), 131009);
+  assertEquals(codeOf(listBody({ button: "Ver", sections: sections.slice(0, 10) })), 0);
 });
 
 Deno.test("el doble: once filas en total no valen (131009), aunque quepan en dos secciones", () => {
@@ -96,13 +96,13 @@ Deno.test("el doble: once filas en total no valen (131009), aunque quepan en dos
     { title: "una", rows: [{ id: "1", title: "a" }, { id: "2", title: "b" }, { id: "3", title: "c" }] },
     { title: "dos", rows: Array.from({ length: 8 }, (_, i) => ({ id: `x${i}`, title: "a" })) },
   ];
-  assertEquals(codeOf(listaCuerpo({ button: "Ver", sections: sections })), 131009);
+  assertEquals(codeOf(listBody({ button: "Ver", sections: sections })), 131009);
 });
 
 Deno.test("el doble: el texto de una fila de más de 24 caracteres y la descripción de más de 72 no valen (131009)", () => {
   const rows = [{ id: "1", title: "x".repeat(25), descripcion: "y".repeat(73) }];
-  assertEquals(codeOf(listaCuerpo({ button: "Ver", sections: [{ rows: rows }] })), 131009);
-  assertEquals(codeOf(listaCuerpo({ button: "Ver", sections: [{ rows: [{ id: "1", title: "x".repeat(24) }] }] })), 0);
+  assertEquals(codeOf(listBody({ button: "Ver", sections: [{ rows: rows }] })), 131009);
+  assertEquals(codeOf(listBody({ button: "Ver", sections: [{ rows: [{ id: "1", title: "x".repeat(24) }] }] })), 0);
 });
 
 Deno.test("el doble: un enlace sin dirección no vale (131008) y con el texto largo tampoco (131009)", () => {
@@ -113,11 +113,11 @@ Deno.test("el doble: un enlace sin dirección no vale (131008) y con el texto la
     interactive: { type: "cta_url", body: { text: "paga" }, action: { name: "cta_url", parameters: { display_text: "Abrir", url: "https://x.test" } } },
   };
   assertEquals(codeOf(base), 0);
-  const sinUrl = {
+  const withoutUrl = {
     ...base,
     interactive: { ...base.interactive, action: { name: "cta_url", parameters: { display_text: "Abrir" } } },
   };
-  assertEquals(codeOf(sinUrl), 131008);
+  assertEquals(codeOf(withoutUrl), 131008);
   const largo = {
     ...base,
     interactive: { ...base.interactive, action: { name: "cta_url", parameters: { display_text: "x".repeat(21), url: "https://x.test" } } },
@@ -137,7 +137,7 @@ Deno.test("el doble: una ubicación sin latitud, una tarjeta sin nombre, una rea
 });
 
 Deno.test("el doble: fuera de la ventana de 24 h responde 131047", () => {
-  const r = respond(TEXTO_OK, { windowOpen: false });
+  const r = respond(BODY_TEXT_OK, { windowOpen: false });
   assertEquals([r.ok, r.http], [false, 400]);
   assertEquals(r.ok ? 0 : r.error.code, 131047);
 });
@@ -154,12 +154,12 @@ Deno.test("el doble: una plantilla sí sale fuera de la ventana", () => {
 });
 
 Deno.test("el doble: un destinatario que no es de WhatsApp responde 131026", () => {
-  const r = respond(TEXTO_OK, { recipientIsWhatsapp: false });
+  const r = respond(BODY_TEXT_OK, { recipientIsWhatsapp: false });
   assertEquals(r.ok ? 0 : r.error.code, 131026);
 });
 
 Deno.test("el doble: sin cuota responde 130429", () => {
-  const r = respond(TEXTO_OK, { quotaExhausted: true });
+  const r = respond(BODY_TEXT_OK, { quotaExhausted: true });
   assertEquals([r.ok, r.http], [false, 429]);
   assertEquals(r.ok ? 0 : r.error.code, 130429);
 });
@@ -177,13 +177,13 @@ Deno.test("el doble: una plantilla con los parámetros que no cuadran responde 1
 });
 
 Deno.test("el doble: si todo va bien, responde con el wamid", () => {
-  const r = respond(TEXTO_OK);
+  const r = respond(BODY_TEXT_OK);
   assertEquals([r.ok, r.http], [true, 200]);
   assert(r.ok && r.wamid.startsWith("wamid.doble."));
 });
 
 Deno.test("el doble: el error trae el formato de Meta (código, mensaje, tipo y traza)", () => {
-  const r = respond(TEXTO_OK, { windowOpen: false });
+  const r = respond(BODY_TEXT_OK, { windowOpen: false });
   assert(!r.ok);
   assertEquals(r.error.type, "OAuthException");
   assert(r.error.message.includes("131047"));

@@ -166,7 +166,7 @@ function traceIdOf(body: unknown): string {
 }
 
 /** El error de Meta a partir del problema que encontró el doble. */
-function metaErrorOf(problem: MetaProblem, body: unknown): MetaError {
+function faultOf(problem: MetaProblem, body: unknown): MetaError {
   const description = DESCRIPTIONS[problem.code] ?? "";
   return {
     code: problem.code,
@@ -701,7 +701,7 @@ function problemOf(body: unknown): MetaProblem | null {
 export function validateBody(body: unknown): MetaValidation {
   const problem = problemOf(body);
   if (!problem) return { ok: true };
-  return { ok: false, error: metaErrorOf(problem, body) };
+  return { ok: false, error: faultOf(problem, body) };
 }
 
 /**
@@ -713,7 +713,7 @@ export function validateMedia(type: string, mime: string, bytes: number): MetaVa
   if (!rule) {
     return {
       ok: false,
-      error: metaErrorOf(
+      error: faultOf(
         { code: 131053, field: "media", detail: `El tipo de medio «${type}» no lo admite WhatsApp.` },
         null,
       ),
@@ -723,7 +723,7 @@ export function validateMedia(type: string, mime: string, bytes: number): MetaVa
   if (!rule.mimes.includes(clean)) {
     return {
       ok: false,
-      error: metaErrorOf(
+      error: faultOf(
         { code: 131053, field: "media", detail: `El archivo es «${mime}» y WhatsApp no admite ese tipo de archivo.` },
         null,
       ),
@@ -732,7 +732,7 @@ export function validateMedia(type: string, mime: string, bytes: number): MetaVa
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return {
       ok: false,
-      error: metaErrorOf({ code: 131053, field: "media", detail: "El archivo vino vacío." }, null),
+      error: faultOf({ code: 131053, field: "media", detail: "El archivo vino vacío." }, null),
     };
   }
   if (bytes > rule.maxBytes) {
@@ -740,7 +740,7 @@ export function validateMedia(type: string, mime: string, bytes: number): MetaVa
     const max = Math.round(rule.maxBytes / 1024 / 1024);
     return {
       ok: false,
-      error: metaErrorOf(
+      error: faultOf(
         { code: 131053, field: "media", detail: `El archivo pesa ${size} MB y WhatsApp admite hasta ${max} MB.` },
         null,
       ),
@@ -761,13 +761,13 @@ function templateParameterCount(body: unknown): number {
   if (!template) return 0;
   const components = asList(template["components"]);
   if (!components) return 0;
-  let total = 0;
+  let count = 0;
   for (const component of components) {
     if (!isRecord(component)) continue;
     const parameters = asList(component["parameters"]);
-    if (parameters) total += parameters.length;
+    if (parameters) count += parameters.length;
   }
-  return total;
+  return count;
 }
 
 /**
@@ -783,7 +783,7 @@ export function respond(body: unknown, context: MetaContext = {}): MetaResponse 
     return {
       ok: false,
       http: 429,
-      error: metaErrorOf(
+      error: faultOf(
         { code: 130429, field: "rate_limit", detail: "El número ya mandó demasiados mensajes seguidos." },
         body,
       ),
@@ -793,7 +793,7 @@ export function respond(body: unknown, context: MetaContext = {}): MetaResponse 
     return {
       ok: false,
       http: 400,
-      error: metaErrorOf(
+      error: faultOf(
         {
           code: 131026,
           field: "to",
@@ -808,7 +808,7 @@ export function respond(body: unknown, context: MetaContext = {}): MetaResponse 
     return {
       ok: false,
       http: 400,
-      error: metaErrorOf(
+      error: faultOf(
         {
           code: 131047,
           field: "window",
@@ -822,7 +822,7 @@ export function respond(body: unknown, context: MetaContext = {}): MetaResponse 
     return {
       ok: false,
       http: 400,
-      error: metaErrorOf(
+      error: faultOf(
         {
           code: 132000,
           field: "template.components",

@@ -95,12 +95,12 @@ export function createEnviador(
     // (el CRM, el asesor) sabe qué pasó sin adivinar. Y es DEFINITIVO: se intenta UNA vez.
     const judgement = validateBody(body);
     if (!judgement.ok) {
-      const error = judgement.error;
+      const fault = judgement.error;
       return {
         ok: false,
         wamid: null,
-        error: `${error.code} ${error.message}. ${error.details}`.slice(0, 500),
-        codigo: error.code,
+        error: `${fault.code} ${fault.message}. ${fault.details}`.slice(0, 500),
+        codigo: fault.code,
         intentos: 1,
         reintentable: false,
       };
