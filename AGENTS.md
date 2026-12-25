@@ -160,6 +160,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [anchor-bots-to-agents](agents/runbooks/anchor-bots-to-agents.md) — Anclar los bots a agents/ y desplegarlos: el estado previo de las unidades, los drop-ins con su .bak, la verificacion y como volver atras.
 - [app-root-for-the-bot](agents/runbooks/app-root-for-the-bot.md) — Montar, refrescar y desplegar la raiz de una app (la carpeta que el bot de WhatsApp monta en solo lectura): actualizar el catalogo desde la API, precalentar los vectores, apuntar la tabla de raices al sitio nuevo, instalar la copia de solo lectura y comprobar que el bot responde.
 - [base-private-app-api](agents/runbooks/base-private-app-api.md) — Crear la API privada de una app (muestralo-<prefijo>-api) sobre la base muestralo-api, con su archivo de app, su extensión, su root/ y su despliegue que no se cae.
+- [cascada-respuesta-dsh](agents/runbooks/cascada-respuesta-dsh.md) — El CÓMO: cómo se mide un modelo para que entre en la cascada y cómo se cablea la cascada en un consumidor.
 - [consult-order](agents/runbooks/consult-order.md) — Consultar el estado de un pedido (o los pedidos de un cliente) por los controllers de DER, con la herramienta get.
 - [create-order](agents/runbooks/create-order.md) — Crear un pedido a partir de lo que el cliente confirmó, por los controllers de DER, con la herramienta insert.
 - [der-tools](agents/runbooks/der-tools.md) — Las herramientas de los agentes (get, insert, update) sobre los controllers de DER de una app: qué hacen, cómo se llaman, cómo se restringen por canal y qué devuelven.
@@ -176,6 +177,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [app-root](agents/specs/app-root.md) — Que es la raiz de una app (la carpeta que el bot monta para el agente de WhatsApp), que ficheros la forman, como declara su runtime, que salida JSON espera el bot y donde vive.
 - [autonomy](agents/specs/autonomy.md) — Las capacidades de esta base que un SCRIPT tiene que poder hacer solo (la salud, la bandeja de errores, los runbooks con script y ninguna tarea periódica que dependa de un agente) y cuál de ellas ya lo hace. Lo comprueba agents/scripts/verify-autonomy.ts y el gate de la cola 4399.
 - [bots-anchored-to-agents](agents/specs/bots-anchored-to-agents.md) — Los bots de WhatsApp y Telegram anclados a agents/: la personalidad en assistant-cli, los intermediarios en agents/scripts/messaging y lo que NO vive en el repo.
+- [cascada-respuesta-dsh](agents/specs/cascada-respuesta-dsh.md) — El QUÉ: cómo se redacta una respuesta con un modelo, qué modelos hay y qué pasa cuando uno falla.
 - [extension](agents/specs/extension.md) — El contrato que cumple la extension.ts de una API privada de una app para registrar su extensión sobre esta base.
 - [limits](agents/specs/limits.md) — Qué NO trae la base muestralo-api y de dónde sale lo que sí trae: la lógica de la app, sus datos y su raíz.
 - [meta-doble](agents/specs/meta-doble.md) — Un simulador de la Graph API de Meta: valida el cuerpo del mensaje como lo haría Meta y devuelve sus errores reales (131009, 131047, 131026, 131053…). Lo usan el bot y el CRM.
