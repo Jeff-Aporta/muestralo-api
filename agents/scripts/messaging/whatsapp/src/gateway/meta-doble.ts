@@ -663,6 +663,8 @@ function problemOf(body: unknown): MetaProblem | null {
   if (!isRecord(body)) {
     return { code: 131009, field: "body", detail: "El cuerpo del mensaje no es un objeto." };
   }
+  // Un acuse de lectura (`status: "read"`) no es un mensaje: Meta lo acepta en el mismo endpoint y no se juzga.
+  if (body["status"] === "read") return null;
   const product = asText(body["messaging_product"]);
   if (product === null) {
     return { code: 131008, field: "messaging_product", detail: "Falta `messaging_product` (tiene que ser «whatsapp»)." };

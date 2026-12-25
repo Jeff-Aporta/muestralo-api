@@ -225,6 +225,27 @@ Deno.test("el bot: un cuerpo que Meta rechazaría NO llega a Meta (un intento, s
   assert(r.error?.includes("131009"));
 });
 
+Deno.test("el bot: un error PASAJERO de Meta se reintenta (y al segundo intento sale)", async () => {
+  const responses: [number, unknown][] = [
+    [500, { error: { code: 131016, message: "temporal" } }],
+    [200, { messages: [{ id: "wamid.OK" }] }],
+  ];
+  const calls: string[] = [];
+  const f = ((url: string | URL | Request) => {
+    calls.push(String(url));
+    const [status, json] = responses.shift() ?? [500, {}];
+    return Promise.resolve(new Response(JSON.stringify(json), { status: status }));
+  }) as typeof fetch;
+  const r = await createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0, intentos: 3 })("PH1", bodyText("57300", "hola"));
+  assertEquals([r.ok, r.wamid, r.intentos], [true, "wamid.OK", 2]);
+  assertEquals(calls.length, 2);
+});
+
+Deno.test("el doble: un acuse de lectura no es un mensaje y no se juzga", () => {
+  const body = { messaging_product: "whatsapp", status: "read", message_id: "wamid.1", typing_indicator: { type: "text" } };
+  assertEquals(validateBody(body).ok, true);
+});
+
 Deno.test("el bot: el texto del botón del enlace cabe ya en los 20 caracteres que admite Meta", () => {
   const body = bodyOf({ tipo: "enlace", texto: "paga", botones: [{ titulo: "", url: "https://x.test" }] }, "573001112233");
   const action = (body["interactive"] as Record<string, unknown>)["action"] as Record<string, unknown>;
