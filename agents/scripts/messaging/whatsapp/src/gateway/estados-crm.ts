@@ -45,7 +45,7 @@ export function esperaDe(intentos: number): number {
  * No se manda nada si no hay API configurada o no hay token del canal: el bot avisa una vez y sigue (los avisos
  * quedan guardados para cuando el CRM vuelva).
  */
-export async function pasarEstadosCrm(deps: DepsNotices): Promise<NoticeResult> {
+export async function forwardNotices(deps: DepsNotices): Promise<NoticeResult> {
   const r: NoticeResult = { entregados: 0, pendientes: 0, descartados: 0, error: null };
   if (!deps.crmApi || !deps.canalToken) {
     r.error = "sin API del CRM o sin token del canal: los avisos de estado no se pueden entregar";

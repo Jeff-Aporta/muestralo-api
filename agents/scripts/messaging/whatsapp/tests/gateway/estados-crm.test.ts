@@ -13,7 +13,7 @@ import { assert } from "@std/assert";
 import { assertEquals } from "@std/assert";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import { createWhatsapp } from "../../plugin/whatsapp/server.ts";
-import { pasarEstadosCrm } from "../../src/gateway/estados-crm.ts";
+import { forwardNotices } from "../../src/gateway/estados-crm.ts";
 import { createGateway } from "../../src/gateway/gateway.ts";
 import { createQueue } from "../../src/core/queue.ts";
 import { sign } from "../../src/gateway/signature.ts";
@@ -47,10 +47,10 @@ async function crmDoble(respuesta: (cuerpo: Record<string, unknown>) => { status
         r();
       },
     }, async (req) => {
-      const texto = await req.text();
+      const text = await req.text();
       let cuerpo: Record<string, unknown> = {};
       try {
-        cuerpo = texto ? JSON.parse(texto) as Record<string, unknown> : {};
+        cuerpo = text ? JSON.parse(text) as Record<string, unknown> : {};
       } catch {
         cuerpo = {};
       }
@@ -67,7 +67,7 @@ async function crmDoble(respuesta: (cuerpo: Record<string, unknown>) => { status
 }
 
 /** El webhook de Meta con dos avisos de estado (el «sent» y el «read» del mismo mensaje). */
-function webhookEstados(wamid: string, ts: number) {
+function statusWebhook(wamid: string, ts: number) {
   return {
     object: "whatsapp_business_account",
     entry: [{
@@ -102,14 +102,14 @@ Deno.test("estados: el bot guarda cada aviso de Meta con su hora", async () => {
   const { wa, db } = await montar();
   try {
     const ts = Math.floor(Date.now() / 1000) - 120;
-    await wa.procesarWebhook(webhookEstados("wamid.E1", ts));
+    await wa.procesarWebhook(statusWebhook("wamid.E1", ts));
     const avisos = await guardados(wa);
     assertEquals(avisos.map((a) => [a.estado, a.fh]), [
       ["enviado", new Date(ts * 1000).toISOString()],
       ["leido", new Date((ts + 60) * 1000).toISOString()],
     ], "cada aviso queda con la hora que dijo Meta");
     // Un aviso repetido NO crea otra fila.
-    await wa.procesarWebhook(webhookEstados("wamid.E1", ts));
+    await wa.procesarWebhook(statusWebhook("wamid.E1", ts));
     assertEquals((await guardados(wa)).length, 2, "el mismo aviso no se guarda dos veces");
   } finally {
     await db.destroy();
@@ -121,8 +121,8 @@ Deno.test("estados: el aviso llega al CRM con su hora", async () => {
   const crm = await crmDoble(() => ({ status: 200, cuerpo: { ok: true } }));
   try {
     const ts = Math.floor(Date.now() / 1000) - 120;
-    await wa.procesarWebhook(webhookEstados("wamid.E2", ts));
-    const r = await pasarEstadosCrm({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
+    await wa.procesarWebhook(statusWebhook("wamid.E2", ts));
+    const r = await forwardNotices({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
     assertEquals(r.entregados, 2, "los dos avisos se entregan");
     assertEquals(crm.recibidas.map((c) => [c["estado"], c["fh"]]), [
       ["enviado", new Date(ts * 1000).toISOString()],
@@ -131,7 +131,7 @@ Deno.test("estados: el aviso llega al CRM con su hora", async () => {
     assertEquals(crm.recibidas[0]?.["iexterno"], "wamid.E2", "con el identificador del mensaje");
     assertEquals(crm.recibidas[0]?.["canal"], "whatsapp", "y el canal");
     // Lo entregado no se entrega otra vez.
-    const otra = await pasarEstadosCrm({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
+    const otra = await forwardNotices({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
     assertEquals([otra.entregados, crm.recibidas.length], [0, 2], "un aviso repetido no se entrega dos veces");
   } finally {
     await crm.apagar();
@@ -145,8 +145,8 @@ Deno.test("estados: con el CRM caido el aviso no se pierde (se reintenta)", asyn
   const crm = await crmDoble(() => (caido ? { status: 500, cuerpo: { error: "sin linea" } } : { status: 200, cuerpo: { ok: true } }));
   try {
     const ts = Math.floor(Date.now() / 1000) - 120;
-    await wa.procesarWebhook(webhookEstados("wamid.E3", ts));
-    const caida = await pasarEstadosCrm({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
+    await wa.procesarWebhook(statusWebhook("wamid.E3", ts));
+    const caida = await forwardNotices({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
     assertEquals([caida.entregados, caida.pendientes], [0, 2], "con el CRM caido no se entrega nada pero no se pierde ninguno");
     const pendientes = await guardados(wa);
     assert(pendientes.every((a) => !a.entregado), "los avisos siguen pendientes");
@@ -154,7 +154,7 @@ Deno.test("estados: con el CRM caido el aviso no se pierde (se reintenta)", asyn
     // EL CRM VOLVE: lo pendiente se entrega (el aviso no se habia perdido).
     caido = false;
     await esperarReintento();
-    const vuelta = await pasarEstadosCrm({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
+    const vuelta = await forwardNotices({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
     assertEquals(vuelta.entregados, 2, "al volver el CRM, los avisos pendientes se entregan");
   } finally {
     await crm.apagar();
@@ -167,8 +167,8 @@ Deno.test("estados: un aviso que el CRM no reconoce se reintenta (no se pierde)"
   const crm = await crmDoble(() => ({ status: 200, cuerpo: { ok: false, motivo: "No hay ningun mensaje saliente con ese identificador" } }));
   try {
     const ts = Math.floor(Date.now() / 1000) - 120;
-    await wa.procesarWebhook(webhookEstados("wamid.E4", ts));
-    const r = await pasarEstadosCrm({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
+    await wa.procesarWebhook(statusWebhook("wamid.E4", ts));
+    const r = await forwardNotices({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
     assertEquals([r.entregados, r.pendientes], [0, 2], "el CRM no lo reconoce: el aviso queda pendiente");
     assert((await guardados(wa)).every((a) => !a.entregado), "no se da por entregado lo que el CRM no tiene");
   } finally {

@@ -44,7 +44,7 @@ import { PROFILE_POR_DEFECTO } from "./apps.ts";
 import type { RowAssignment } from "./assignment.ts";
 import { signatureValida } from "./signature.ts";
 import { bodyRead } from "./graph.ts";
-import { pasarEstadosCrm } from "./estados-crm.ts";
+import { forwardNotices } from "./estados-crm.ts";
 import { bodyTemplate } from "./graph.ts";
 import { bodyText } from "./graph.ts";
 import { bodyButtons } from "./graph.ts";
@@ -175,7 +175,7 @@ export function createGateway(deps: Dependencias): Gateway {
     if (reenviando) return;
     reenviando = true;
     try {
-      const r = await pasarEstadosCrm({ wa, crmApi: cfg.crmApi, canalToken: cfg.canalToken, log });
+      const r = await forwardNotices({ wa, crmApi: cfg.crmApi, canalToken: cfg.canalToken, log });
       if (r.error) log("estados_crm_error", { error: r.error });
       if (r.entregados > 0) log("estados_crm", { entregados: r.entregados, pendientes: r.pendientes });
     } finally {
@@ -1290,11 +1290,11 @@ ${withRoot}` : withRoot;
 
   // EL REENVIO PERIÓDICO: cada `REENVIO_MS` se intenta entregar lo que el CRM no tiene todavia. El temporizador
   // NO mantiene vivo el proceso (`unref`): el bot se puede apagar sin esperar al reloj.
-  const relojEstados = setInterval(() => {
+  const noticesTimer = setInterval(() => {
     void resendNotices();
   }, REENVIO_MS);
   try {
-    Deno.unrefTimer(relojEstados);
+    Deno.unrefTimer(noticesTimer);
   } catch {
     // En un entorno sin `unref` el reloj no molesta: el proceso lo cierra el supervisor.
   }

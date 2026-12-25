@@ -316,9 +316,9 @@ const NOTICE_STATES: Record<string, WaNotice["estado"]> = { sent: "enviado", del
  */
 function noticeId(wamid: string, estado: string, fh: string): string {
   let h = 2166136261;
-  const texto = `${wamid}|${estado}|${fh}`;
-  for (let i = 0; i < texto.length; i++) {
-    h ^= texto.charCodeAt(i);
+  const text = `${wamid}|${estado}|${fh}`;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
   return `e${(h >>> 0).toString(16).padStart(8, "0")}`;
@@ -355,9 +355,9 @@ async function registerNotice(plugin: ServerPlugin, input: WaNoticeInput): Promi
 
 /** Los avisos de estado que el CRM todavia no tiene (los que hay que reenviarle). */
 async function pendingNotices(plugin: ServerPlugin, limite = 50): Promise<WaNotice[]> {
-  const ahoraMs = Date.now();
+  const nowMs = Date.now();
   const rows = (await ctrl(plugin, "estados").query({ where: { entregado: false }, orderBy: ["fhcre"], pageSize: Math.min(Math.max(limite, 1), 200) } as never)).map(fila) as WaNotice[];
-  return rows.filter((r) => !r.espera || Date.parse(r.espera) <= ahoraMs);
+  return rows.filter((r) => !r.espera || Date.parse(r.espera) <= nowMs);
 }
 
 /** Cambia el estado de un aviso de estado (entregado al CRM, intentos y espera del siguiente reintento). */
