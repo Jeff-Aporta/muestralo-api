@@ -17,17 +17,17 @@ import { z } from "zod";
 import { stateFor } from "@jeff-aporta/deno-utils/free-ai/mod.mjs";
 import { COOL_LADDER, ZProposal, ZTarget } from "./schemas.ts";
 import type { Asker, CascadeConfig, CascadeResult, CoolState, Proposal, Skip, Target, Turn } from "./schemas.ts";
-import { AcpError, TimeoutError } from "./acp.ts";
+import { AcpFailure, TimeoutFailure } from "./acp.ts";
 import { parsearDsh } from "./dsh.ts";
 
 /** El error que dice que no queda ningún modelo: quien llama lo avisa a su vez. */
-export class NoTargetError extends Error {
+export class NoTargetFailure extends Error {
   /** Los motivos por los que se saltó cada objetivo. */
   readonly skips: Skip[];
 
   constructor(skips: Skip[]) {
     super(`no queda ningún modelo disponible (${skips.length} saltados)`);
-    this.name = "NoTargetError";
+    this.name = "NoTargetFailure";
     this.skips = skips;
   }
 }
@@ -82,7 +82,7 @@ export function parseProposal(text: string): { ok: true; value: Proposal } | { o
 
 /** CLASIFICA EL FALLO DE UN MODELO (la cuota, el tiempo, el formato o lo que sea). */
 export function classifyFailure(error: unknown): FailureKind {
-  if (error instanceof TimeoutError) return "timeout";
+  if (error instanceof TimeoutFailure) return "timeout";
   const text = error instanceof Error ? `${error.message} ${error.name}` : String(error);
   if (/429|402|quota|cuota|credit|insufficient|no credit/i.test(text)) return "quota";
   if (/json|contrato|formato/i.test(text)) return "format";
@@ -146,10 +146,10 @@ async function askOpenrouter(
     // El proceso murió: la salida que hay sirve.
   }
   clearTimeout(timer);
-  if (timedOut) throw new TimeoutError(`el modelo ${target.model} no respondió en ${config.timeoutMs} ms`);
+  if (timedOut) throw new TimeoutFailure(`el modelo ${target.model} no respondió en ${config.timeoutMs} ms`);
   const parsed = parsearDsh(output);
-  if (parsed.error) throw new AcpError(parsed.error);
-  if (!parsed.texto.trim()) throw new AcpError(`el modelo ${target.model} no devolvió texto`);
+  if (parsed.error) throw new AcpFailure(parsed.error);
+  if (!parsed.texto.trim()) throw new AcpFailure(`el modelo ${target.model} no devolvió texto`);
   return { text: parsed.texto, ms: Date.now() - started };
 }
 
@@ -207,7 +207,7 @@ export function createCascade(config: CascadeConfig, asker?: Asker): Cascade {
               history: input.history,
             });
             const second = parseProposal(retry.text);
-            if (!second.ok) throw new AcpError(`el JSON no cumple el contrato (${second.error})`);
+            if (!second.ok) throw new AcpFailure(`el JSON no cumple el contrato (${second.error})`);
             config.state.heal(id);
             return { proposal: second.value, target, ms: Date.now() - started, skips };
           }
@@ -220,7 +220,7 @@ export function createCascade(config: CascadeConfig, asker?: Asker): Cascade {
           skips.push({ id: target.id, reason: `${reason} (enfriado ${until} ms)`, ms: Date.now() - started });
         }
       }
-      throw new NoTargetError(skips);
+      throw new NoTargetFailure(skips);
     },
   };
 }

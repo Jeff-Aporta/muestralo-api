@@ -19,26 +19,26 @@ import { ZAcpConfig, ZNewSession, ZRpcMessage, ZSessionUpdate } from "./schemas.
 import type { AcpAnswer, AcpClient, AcpConfig, SessionOption, Turn } from "./schemas.ts";
 
 /** El error que dice que el proceso `dsh` murió (la petición se repite en un proceso nuevo). */
-export class ProcessDeadError extends Error {
+export class ProcessDeadFailure extends Error {
   constructor(message = "el proceso dsh murió") {
     super(message);
-    this.name = "ProcessDeadError";
+    this.name = "ProcessDeadFailure";
   }
 }
 
 /** El error que dice que el modelo no respondió a tiempo. */
-export class TimeoutError extends Error {
+export class TimeoutFailure extends Error {
   constructor(message = "el modelo no respondió a tiempo") {
     super(message);
-    this.name = "TimeoutError";
+    this.name = "TimeoutFailure";
   }
 }
 
 /** El error que dice que el harness no entendió la petición (o que el modelo no dijo nada). */
-export class AcpError extends Error {
+export class AcpFailure extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "AcpError";
+    this.name = "AcpFailure";
   }
 }
 
@@ -143,14 +143,14 @@ async function write(proc: Proc, message: Record<string, unknown>): Promise<void
 function rpc(proc: Proc, method: string, params: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
   return new Promise<unknown>((resolve, reject) => {
     if (!proc.alive) {
-      reject(new ProcessDeadError());
+      reject(new ProcessDeadFailure());
       return;
     }
     const id = proc.nextId + 1;
     proc.nextId = id;
     const timer = setTimeout(() => {
       proc.pending.delete(id);
-      reject(new TimeoutError(`${method} no respondió en ${timeoutMs} ms`));
+      reject(new TimeoutFailure(`${method} no respondió en ${timeoutMs} ms`));
     }, timeoutMs);
     proc.pending.set(id, { resolve, reject, timer });
     write(proc, { jsonrpc: "2.0", id, method, params }).catch(() => {
@@ -158,7 +158,7 @@ function rpc(proc: Proc, method: string, params: Record<string, unknown>, timeou
       if (!pending) return;
       proc.pending.delete(id);
       clearTimeout(pending.timer);
-      pending.reject(new ProcessDeadError());
+      pending.reject(new ProcessDeadFailure());
     });
   });
 }
@@ -190,7 +190,7 @@ function dispatch(proc: Proc, line: string): void {
   proc.pending.delete(id);
   clearTimeout(pending.timer);
   if (message.error) {
-    pending.reject(new AcpError(`${message.error.code} ${message.error.message}`));
+    pending.reject(new AcpFailure(`${message.error.code} ${message.error.message}`));
     return;
   }
   pending.resolve(message.result);
@@ -269,7 +269,7 @@ async function watchDeath(proc: Proc): Promise<void> {
   proc.alive = false;
   for (const pending of proc.pending.values()) {
     clearTimeout(pending.timer);
-    pending.reject(new ProcessDeadError());
+    pending.reject(new ProcessDeadFailure());
   }
   proc.pending.clear();
 }
@@ -345,7 +345,7 @@ async function ensureSession(inner: Inner, conversation: string, model: string):
   const proc = await ensureProc(inner);
   const created = await rpc(proc, "session/new", { cwd: config.cwd, mcpServers: [] }, config.initTimeoutMs);
   const parsed = ZNewSession.safeParse(created);
-  if (!parsed.success) throw new AcpError("session/new no devolvió una sesión");
+  if (!parsed.success) throw new AcpFailure("session/new no devolvió una sesión");
   const session: Session = {
     sessionId: parsed.data.sessionId,
     model: null,
@@ -364,10 +364,10 @@ async function setModel(inner: Inner, session: Session, model: string): Promise<
   const modelName = parts[0] ?? model;
   const effort = parts.slice(1).join(" ");
   const option = modelOption(session.options);
-  if (!option) throw new AcpError(`el perfil ${inner.config.profile} no deja elegir el modelo`);
+  if (!option) throw new AcpFailure(`el perfil ${inner.config.profile} no deja elegir el modelo`);
   const values = valuesOf(option);
   const value = pickValue(values, modelName);
-  if (!value) throw new AcpError(`el perfil ${inner.config.profile} no tiene el modelo ${model}`);
+  if (!value) throw new AcpFailure(`el perfil ${inner.config.profile} no tiene el modelo ${model}`);
   if (option.currentValue !== value) {
     await rpc(proc, "session/set_config_option", { sessionId: session.sessionId, configId: option.id, value }, inner.config.initTimeoutMs);
   }
@@ -443,10 +443,10 @@ export function createAcpClient(options?: Partial<AcpConfig>): AcpClient {
       while (true) {
         try {
           const answer = await safeTurn(inner, conversation, op);
-          if (!answer.text.trim()) throw new AcpError(`el modelo ${op.model} no devolvió texto`);
+          if (!answer.text.trim()) throw new AcpFailure(`el modelo ${op.model} no devolvió texto`);
           return answer;
         } catch (error) {
-          if (error instanceof ProcessDeadError && attempt < config.restartsMax) {
+          if (error instanceof ProcessDeadFailure && attempt < config.restartsMax) {
             // EL PROCESO MURIO A MITAD DEL TURNO: se levanta otro y el turno se repite con el historial.
             attempt += 1;
             inner.proc = null;

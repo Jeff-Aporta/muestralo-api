@@ -6,7 +6,7 @@
  */
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { createAcpClient } from "../../src/agent/acp.ts";
-import { createCascade, coolId, coolTarget, NoTargetError, parseProposal, sharedCoolState } from "../../src/agent/cascade.ts";
+import { createCascade, coolId, coolTarget, NoTargetFailure, parseProposal, sharedCoolState } from "../../src/agent/cascade.ts";
 import { COOL_LADDER, MINIMAX_MODEL_ORDER, ZAcpConfig } from "../../src/agent/schemas.ts";
 import type { CascadeConfig, Target } from "../../src/agent/schemas.ts";
 
@@ -283,10 +283,10 @@ Deno.test("cascada: cuando no queda ninguno, avisa a quien llama", async () => {
     cwd: Deno.cwd(),
     env: {},
   });
-  const error = await assertRejects(() => cascade.respond("c1", { prompt: "CONV:c1 hola", history: [] }), NoTargetError);
-  assert(error instanceof NoTargetError);
-  assertEquals(error.skips.length, 2);
-  assert(error.message.includes("no queda ningún modelo"));
+  const failure = await assertRejects(() => cascade.respond("c1", { prompt: "CONV:c1 hola", history: [] }), NoTargetFailure);
+  assert(failure instanceof NoTargetFailure);
+  assertEquals(failure.skips.length, 2);
+  assert(failure.message.includes("no queda ningún modelo"));
   client.close();
 });
 

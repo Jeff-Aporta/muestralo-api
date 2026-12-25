@@ -40,7 +40,7 @@ El que falla **se enfría**: 30 s, 2 min, 10 min. El que contesta bien **vuelve 
 se borra y el siguiente fallo vuelve a empezar por 30 s). El enfriamiento es el del módulo compartido
 `deno-utils/free-ai` (el de las llaves gratis), con su fichero en el nodo.
 
-Cuando no queda ninguno, **se avisa a quien llama**: la cascada lanza `NoTargetError`, que dice cuántos se
+Cuando no queda ninguno, **se avisa a quien llama**: la cascada lanza `NoTargetFailure`, que dice cuántos se
 saltaron y por qué.
 
 ## 4. La prueba de entrada

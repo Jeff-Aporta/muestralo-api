@@ -58,7 +58,7 @@ const result = await cascade.respond(conversationId, { prompt, history });
 ```
 
 - **Verificación**: `result.target.model` dice quién contestó; `result.skips` dice por qué se saltó cada uno.
-- **Si no hay modelo**: salta `NoTargetError` (con `skips`). El consumidor avisa a quien llama (no es un
+- **Si no hay modelo**: salta `NoTargetFailure` (con `skips`). El consumidor avisa a quien llama (no es un
   fallo del sistema: es que no hay modelo ahora mismo).
 
 ## 3. Comprobar el módulo (sin red ni cuota)
