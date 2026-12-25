@@ -260,9 +260,19 @@ export function bodyUbicacion(target: string, latitud: number, longitud: number,
   return withRecipient(body, target);
 }
 
-/** Cuerpo de una tarjeta de contacto. */
+/**
+ * Cuerpo de una tarjeta de contacto. Meta exige, ademas del nombre completo, al menos una de sus partes (131009 si falta).
+ * `wa_id` es lo que pinta el boton de escribirle: solo va con el numero completo (con indicativo).
+ */
 export function bodyContact(target: string, name: string, phones: string[]): Record<string, unknown> {
-  const body: Record<string, unknown> = { messaging_product: "whatsapp", recipient_type: "individual", type: "contacts", contacts: [{ name: { formatted_name: name }, phones: phones.map((t) => ({ phone: t, wa_id: t })) }] };
+  const tarjeta = {
+    name: { formatted_name: name, first_name: name },
+    phones: phones.map((t) => {
+      const waId = t.replace(/\D/g, "");
+      return waId.length > 10 ? { phone: `+${waId}`, type: "CELL", wa_id: waId } : { phone: t, type: "CELL" };
+    }),
+  };
+  const body: Record<string, unknown> = { messaging_product: "whatsapp", recipient_type: "individual", type: "contacts", contacts: [tarjeta] };
   return withRecipient(body, target);
 }
 
