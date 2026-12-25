@@ -242,7 +242,7 @@ Deno.test("estados: el bot no marca leido al recibir cuando el CRM atiende el nu
 });
 
 /** Adelanta el reloj de los avisos: su espera ya paso. */
-async function sinEspera(wa: Awaited<ReturnType<typeof montar>>["wa"]): Promise<void> {
+async function skipWait(wa: Awaited<ReturnType<typeof montar>>["wa"]): Promise<void> {
   for (const a of await guardados(wa)) if (!a.entregado) await wa.markNotice(a.id, false, a.intentos, new Date(0).toISOString());
 }
 
@@ -255,7 +255,7 @@ Deno.test("estados: con el CRM caido muchas horas no se descarta ninguno; el que
     await wa.procesarWebhook(statusWebhook("wamid.E5", Math.floor(Date.now() / 1000) - 120));
     for (let i = 0; i < INTENTOS_MAXIMOS + 3; i++) {
       await pasada();
-      await sinEspera(wa);
+      await skipWait(wa);
     }
     assert((await guardados(wa)).every((a) => !a.entregado), "con el CRM caido no se da por perdido ninguno");
     modo = "bien";
@@ -263,13 +263,13 @@ Deno.test("estados: con el CRM caido muchas horas no se descarta ninguno; el que
     modo = "noReconoce";
     await wa.procesarWebhook(statusWebhook("wamid.E6", Math.floor(Date.now() / 1000) - 60));
     for (let i = 0; i < INTENTOS_MAXIMOS; i++) {
-      await sinEspera(wa);
+      await skipWait(wa);
       await pasada();
     }
-    const antes = crm.recibidas.length;
-    await sinEspera(wa);
+    const before = crm.recibidas.length;
+    await skipWait(wa);
     await pasada();
-    assertEquals(crm.recibidas.length, antes, "lo que el CRM no reconoce nunca no se reintenta para siempre");
+    assertEquals(crm.recibidas.length, before, "lo que el CRM no reconoce nunca no se reintenta para siempre");
   } finally {
     await crm.apagar();
     await db.destroy();
