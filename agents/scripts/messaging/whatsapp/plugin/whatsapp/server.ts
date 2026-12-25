@@ -314,14 +314,10 @@ const NOTICE_STATES: Record<string, WaNotice["estado"]> = { sent: "enviado", del
  * Es el hash de `wamid|estado|hora`: dos avisos del mismo mensaje con estados distintos son distintos, y un
  * aviso repetido (Meta reintenta el webhook) es el mismo.
  */
-function noticeId(wamid: string, estado: string, fh: string): string {
-  let h = 2166136261;
-  const text = `${wamid}|${estado}|${fh}`;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return `e${(h >>> 0).toString(16).padStart(8, "0")}`;
+async function noticeId(wamid: string, estado: string, fh: string): Promise<string> {
+  // SHA-256 (128 bits): con un hash corto, dos avisos distintos acaban coincidiendo y uno se pierde.
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${wamid}|${estado}|${fh}`)));
+  return `e${[...bytes.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /**
@@ -333,7 +329,7 @@ function noticeId(wamid: string, estado: string, fh: string): string {
 async function registerNotice(plugin: ServerPlugin, input: WaNoticeInput): Promise<WaNotice> {
   const d = validado<WaNoticeInput>(ZWaNotice, input);
   const fh = d.fh ?? ahora();
-  const id = noticeId(d.wamid, d.estado, fh);
+  const id = await noticeId(d.wamid, d.estado, fh);
   const previous = await porPk<WaNotice>(plugin, "estados", { id });
   if (previous) return previous;
   const row: WaNotice = {
@@ -355,9 +351,8 @@ async function registerNotice(plugin: ServerPlugin, input: WaNoticeInput): Promi
 
 /** Los avisos de estado que el CRM todavia no tiene (los que hay que reenviarle). */
 async function pendingNotices(plugin: ServerPlugin, limite = 50): Promise<WaNotice[]> {
-  const nowMs = Date.now();
-  const rows = (await ctrl(plugin, "estados").query({ where: { entregado: false }, orderBy: ["fhcre"], pageSize: Math.min(Math.max(limite, 1), 200) } as never)).map(fila) as WaNotice[];
-  return rows.filter((r) => !r.espera || Date.parse(r.espera) <= nowMs);
+  // La espera se filtra EN LA CONSULTA: si no, los que estan esperando llenan el lote y los nuevos no salen nunca.
+  return (await ctrl(plugin, "estados").query({ where: { entregado: false, espera: { lte: ahora() } }, orderBy: ["fhcre"], pageSize: Math.min(Math.max(limite, 1), 200) } as never)).map(fila) as WaNotice[];
 }
 
 /** Cambia el estado de un aviso de estado (entregado al CRM, intentos y espera del siguiente reintento). */
@@ -429,7 +424,9 @@ async function procesarWebhook(plugin: ServerPlugin, payload: unknown): Promise<
         await updateState(plugin, { wamid: String(s["id"]), status: String(s["status"]), error: reason, fh });
         // EL AVISO SE GUARDA UNO POR UNO (con su hora de Meta): el CRM lo quiere saber de cada paso, no solo del
         // ultimo. Un aviso repetido no crea otra fila.
-        await registerNotice(plugin, { wamid: String(s["id"]), estado: NOTICE_STATES[String(s["status"])] ?? "fallido", error: reason, fh, iphone });
+        // Un estado que Meta estrene (o `deleted`, `warning`) NO es un fallo: no se le cuenta al CRM.
+        const notice = NOTICE_STATES[String(s["status"])];
+        if (notice) await registerNotice(plugin, { wamid: String(s["id"]), estado: notice, error: reason, fh, iphone });
         r.estados++;
       }
     }

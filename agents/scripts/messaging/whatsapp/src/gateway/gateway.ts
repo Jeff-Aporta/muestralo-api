@@ -187,25 +187,26 @@ export function createGateway(deps: Dependencias): Gateway {
    * ¿EL CRM ATIENDE ESTE NUMERO? Si lo atiende, el bot NO marca leido al recibir: quien lo marca es el CRM,
    * cuando un asesor tiene el chat abierto (el cliente ve el doble check azul solo entonces).
    *
-   * La respuesta se guarda un minuto (no se pregunta a cada mensaje). Si no se puede preguntar, se responde que
-   * no: el bot se comporta como antes.
+   * La respuesta se guarda un minuto (no se pregunta a cada mensaje). Si no se puede preguntar vale la ultima que se
+   * supo; sin ninguna, se responde que no: el bot se comporta como antes.
    */
   const attendings = new Map<string, { attends: boolean; until: number }>();
   const crmAtiende = async (iphone: string): Promise<boolean> => {
     const cached = attendings.get(iphone);
     if (cached && cached.until > Date.now()) return cached.attends;
-    let attends = false;
+    let attends = cached?.attends ?? false;
     if (cfg.crmApi && cfg.canalToken) {
       try {
         const res = await fetch(`${cfg.crmApi.replace(/\/+$/, "")}/bot/lectura`, {
           method: "POST",
           headers: { "content-type": "application/json", authorization: `Bearer ${cfg.canalToken}` },
           body: JSON.stringify({ canal: "whatsapp", icuenta: iphone }),
+          signal: AbortSignal.timeout(5_000),
         });
-        const cuerpo = res.ok ? await res.json() as { attends?: boolean; atiende?: boolean } : null;
-        attends = cuerpo?.atiende === true;
+        if (res.ok) attends = (await res.json() as { atiende?: boolean }).atiende === true;
+        else await res.body?.cancel();
       } catch {
-        attends = false;
+        // sin respuesta: vale la ultima que se supo
       }
     }
     attendings.set(iphone, { attends, until: Date.now() + 60_000 });
@@ -1149,7 +1150,9 @@ ${withRoot}` : withRoot;
       const phoneId = String(cuerpo.phoneId ?? "").trim();
       const wamid = String(cuerpo.wamid ?? "").trim();
       if (!phoneId || !wamid) return Response.json({ error: "indica el numero (phoneId) y el mensaje (wamid)" }, { status: 400 });
-      await cortesia(phoneId, bodyRead(wamid)).catch(() => {});
+      // Si Meta no lo acepta se dice: el CRM lo apunta como visto solo cuando de verdad se marco.
+      const sent = await cortesia(phoneId, bodyRead(wamid)).catch(() => null);
+      if (!sent?.ok) return Response.json({ error: "Meta no acepto el visto" }, { status: 502 });
       return Response.json({ ok: true, phoneId, wamid });
     }
     if (req.method === "POST" && url.pathname === "/otp") {

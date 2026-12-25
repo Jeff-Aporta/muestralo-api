@@ -13,7 +13,7 @@ import { assert } from "@std/assert";
 import { assertEquals } from "@std/assert";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import { createWhatsapp } from "../../plugin/whatsapp/server.ts";
-import { forwardNotices } from "../../src/gateway/estados-crm.ts";
+import { forwardNotices, INTENTOS_MAXIMOS } from "../../src/gateway/estados-crm.ts";
 import { createGateway } from "../../src/gateway/gateway.ts";
 import { createQueue } from "../../src/core/queue.ts";
 import { sign } from "../../src/gateway/signature.ts";
@@ -237,6 +237,76 @@ Deno.test("estados: el bot no marca leido al recibir cuando el CRM atiende el nu
     assertEquals(reads, ["wamid.V2"], "sin CRM, el bot marca leido al recibir (como antes)");
   } finally {
     await crm.apagar();
+    await db.destroy();
+  }
+});
+
+/** Adelanta el reloj de los avisos: su espera ya paso. */
+async function sinEspera(wa: Awaited<ReturnType<typeof montar>>["wa"]): Promise<void> {
+  for (const a of await guardados(wa)) if (!a.entregado) await wa.markNotice(a.id, false, a.intentos, new Date(0).toISOString());
+}
+
+Deno.test("estados: con el CRM caido muchas horas no se descarta ninguno; el que no reconoce nunca, si", async () => {
+  const { wa, db } = await montar();
+  let modo: "caido" | "noReconoce" | "bien" = "caido";
+  const crm = await crmDoble(() => modo === "caido" ? { status: 503, cuerpo: {} } : { status: 200, cuerpo: { ok: modo === "bien" } });
+  const pasada = () => forwardNotices({ wa, crmApi: crm.base, canalToken: "tok", log: () => {} });
+  try {
+    await wa.procesarWebhook(statusWebhook("wamid.E5", Math.floor(Date.now() / 1000) - 120));
+    for (let i = 0; i < INTENTOS_MAXIMOS + 3; i++) {
+      await pasada();
+      await sinEspera(wa);
+    }
+    assert((await guardados(wa)).every((a) => !a.entregado), "con el CRM caido no se da por perdido ninguno");
+    modo = "bien";
+    assertEquals((await pasada()).entregados, 2, "al volver el CRM se entregan todos");
+    modo = "noReconoce";
+    await wa.procesarWebhook(statusWebhook("wamid.E6", Math.floor(Date.now() / 1000) - 60));
+    for (let i = 0; i < INTENTOS_MAXIMOS; i++) {
+      await sinEspera(wa);
+      await pasada();
+    }
+    const antes = crm.recibidas.length;
+    await sinEspera(wa);
+    await pasada();
+    assertEquals(crm.recibidas.length, antes, "lo que el CRM no reconoce nunca no se reintenta para siempre");
+  } finally {
+    await crm.apagar();
+    await db.destroy();
+  }
+});
+
+Deno.test("estados: los avisos que esperan no tapan a los nuevos y un estado desconocido no es un fallo", async () => {
+  const { wa, db } = await montar();
+  try {
+    const luego = new Date(Date.now() + 3_600_000).toISOString();
+    for (let i = 0; i < 6; i++) {
+      const a = await wa.registerNotice({ wamid: `wamid.W${i}`, estado: "enviado", fh: new Date(i).toISOString(), iphone: PH });
+      await wa.markNotice(a.id, false, 5, luego);
+    }
+    await wa.registerNotice({ wamid: "wamid.NUEVO", estado: "enviado", iphone: PH });
+    assertEquals((await wa.pendingNotices(5)).map((a) => a.wamid), ["wamid.NUEVO"], "sale el que ya puede salir");
+    const raro = statusWebhook("wamid.RARO", Math.floor(Date.now() / 1000));
+    for (const s of raro.entry[0]!.changes[0]!.value.statuses) s.status = "deleted";
+    await wa.procesarWebhook(raro);
+    assertEquals((await guardados(wa)).filter((a) => a.wamid === "wamid.RARO").length, 0, "un estado que no conocemos no se cuenta como fallido");
+  } finally {
+    await db.destroy();
+  }
+});
+
+Deno.test("estados: si Meta no acepta el visto, el bot lo dice (el CRM no lo da por hecho)", async () => {
+  const extras = await extrasGateway({ appSecret: "secreto", db: ":memory:" });
+  const { wa, db } = await montar();
+  let ok = false;
+  const reply = () => Promise.resolve({ ok, wamid: null, error: null, codigo: null, intentos: 1, reintentable: false });
+  const gw = createGateway({ ...extras, wa, apps: [], cola: createQueue(1), enviar: reply, cortesia: reply, bot: () => Promise.resolve("Hola.") });
+  const pedir = () => gw.fetch(new Request("http://t/leido", { method: "POST", headers: { "x-admin-token": extras.cfg.adminToken }, body: JSON.stringify({ phoneId: PH, wamid: "wamid.V9" }) }));
+  try {
+    assertEquals((await pedir()).status, 502, "Meta lo rechazo");
+    ok = true;
+    assertEquals((await pedir()).status, 200, "Meta lo acepto");
+  } finally {
     await db.destroy();
   }
 });

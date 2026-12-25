@@ -9,7 +9,7 @@
  *  - Con el CRM caido, el aviso NO se pierde: queda guardado y se reintenta (1 s, 5 s, 30 s, 5 min, 1 h).
  *  - Al arrancar, el bot retoma los pendientes: no se pierde ni uno.
  *  - Un aviso que el CRM no reconoce (Todavia no guardo el `wamid`) se reintenta; si el CRM no lo reconoce nunca,
- *    se deja (se registra y se ignora): no se reintenta para siempre.
+ *    se deja (se registra y se ignora): no se reintenta para siempre. Con el CRM CAIDO no se deja ninguno.
  *
  * LA HORA: la que mando Meta (`fh`), no la de llegada: es la hora real de cada paso.
  */
@@ -29,6 +29,9 @@ export const ESPERAS_MS = [1_000, 5_000, 30_000, 300_000, 3_600_000];
 
 /** Cuantos intentos se dan antes de dejar un aviso (el CRM no lo reconoce nunca). */
 export const INTENTOS_MAXIMOS = 12;
+
+/** Lo que se espera a que el CRM conteste: una peticion colgada no puede parar el reenvio. */
+const TIMEOUT_MS = 10_000;
 
 /** Lo que devuelve una pasada del reenvio. */
 export type NoticeResult = { entregados: number; pendientes: number; descartados: number; error: string | null };
@@ -76,11 +79,13 @@ export async function forwardNotices(deps: DepsNotices): Promise<NoticeResult> {
           ...(aviso.error ? { error: aviso.error.slice(0, 500) } : {}),
           fh: aviso.fh,
         }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!res.ok) {
         await res.body?.cancel();
         r.pendientes++;
-        await reintentar(deps, aviso, `el CRM respondio ${res.status}`);
+        // 400 y 422: el CRM contesto y no lo quiere. Lo demas (5xx, 401, 404...) es que ahora no puede atenderlo.
+        await reintentar(deps, aviso, `el CRM respondio ${res.status}`, res.status !== 400 && res.status !== 422);
         continue;
       }
       const cuerpo = await res.json() as { ok?: boolean; motivo?: string };
@@ -94,15 +99,18 @@ export async function forwardNotices(deps: DepsNotices): Promise<NoticeResult> {
       r.entregados++;
     } catch (e) {
       r.pendientes++;
-      await reintentar(deps, aviso, e instanceof Error ? e.message : String(e));
+      await reintentar(deps, aviso, e instanceof Error ? e.message : String(e), true);
     }
   }
   return r;
 }
 
-/** Un aviso que no se pudo entregar: cuenta el intento y programa el siguiente. */
-async function reintentar(deps: DepsNotices, aviso: WaNotice, motivo: string): Promise<void> {
-  const intentos = aviso.intentos + 1;
+/**
+ * Un aviso que no se pudo entregar: cuenta el intento y programa el siguiente. Con el CRM caido (`down`) la cuenta no
+ * pasa de la ultima espera: se reintenta cada hora hasta que vuelva y nunca se descarta por eso.
+ */
+async function reintentar(deps: DepsNotices, aviso: WaNotice, motivo: string, down = false): Promise<void> {
+  const intentos = down ? Math.min(aviso.intentos + 1, Math.max(aviso.intentos, ESPERAS_MS.length)) : aviso.intentos + 1;
   if (intentos >= INTENTOS_MAXIMOS) {
     // El CRM no lo reconoce NUNCA: se deja (se registra y se ignora). No se reintenta para siempre.
     await deps.wa.markNotice(aviso.id, true, intentos, aviso.espera);
