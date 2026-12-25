@@ -240,7 +240,7 @@ export function bodyButtons(target: string, text: string, buttons: { id?: string
 }
 
 /** Cuerpo de una lista de opciones. `button` es el texto que la abre: sin él, Meta la rechaza (131009). */
-export function bodyList(target: string, text: string, secciones: { titulo?: string; filas: { id?: string; titulo: string }[] }[], button = "Ver opciones"): Record<string, unknown> {
+export function bodyList(target: string, text: string, secciones: { titulo?: string; filas: { id?: string; titulo: string; descripcion?: string }[] }[], button = "Ver opciones"): Record<string, unknown> {
   const body: Record<string, unknown> = {
     messaging_product: "whatsapp",
     recipient_type: "individual",
@@ -248,7 +248,7 @@ export function bodyList(target: string, text: string, secciones: { titulo?: str
     interactive: {
       type: "list",
       body: { text: text },
-      action: { button: (button.trim() || "Ver opciones").slice(0, 20), sections: secciones.map((s) => ({ title: (s.titulo ?? "Opciones").slice(0, 24), rows: s.filas.slice(0, 10).map((f, i) => ({ id: f.id ?? String(i + 1), title: f.titulo.slice(0, 24) })) })) },
+      action: { button: (button.trim() || "Ver opciones").slice(0, 20), sections: secciones.map((s) => ({ title: (s.titulo ?? "Opciones").slice(0, 24), rows: s.filas.slice(0, 10).map((f, i) => ({ id: f.id ?? String(i + 1), title: f.titulo.slice(0, 24), ...(f.descripcion ? { description: f.descripcion.slice(0, 72) } : {}) })) })) },
     },
   };
   return withRecipient(body, target);

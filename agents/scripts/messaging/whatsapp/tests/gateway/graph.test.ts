@@ -91,6 +91,13 @@ Deno.test("graph: una lista SIEMPRE lleva el botón que la abre (sin él Meta la
   assertEquals((bodyList("57300", "Elige", [{ filas }], "Ver el menú completo de hoy") as Interactive).interactive.action.button.length, 20);
 });
 
+Deno.test("graph: una opción que no cabe en el título va entera en la descripción de su fila", () => {
+  type Rows = { interactive: { action: { sections: { rows: { title: string; description?: string }[] }[] } } };
+  const larga = "Quiero recoger el pedido en la sede del centro";
+  const cuerpo = bodyList("57300", "Elige", [{ filas: [{ titulo: "Quiero recoger el", descripcion: larga }, { titulo: "Sí" }] }]) as Rows;
+  assertEquals(cuerpo.interactive.action.sections[0]?.rows.map((r) => r.description), [larga, undefined]);
+});
+
 Deno.test("graph: un rechazo definitivo se intenta UNA vez y así lo dice", async () => {
   const { f, pedidos } = fetchFalse([[400, { error: { code: 131009, message: "Parameter value is not valid" } }]]);
   const r = await createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0 })("PH1", bodyText("57300", "hola"));
