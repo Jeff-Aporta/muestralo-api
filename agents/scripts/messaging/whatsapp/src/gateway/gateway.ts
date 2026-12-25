@@ -44,6 +44,7 @@ import { PROFILE_POR_DEFECTO } from "./apps.ts";
 import type { RowAssignment } from "./assignment.ts";
 import { signatureValida } from "./signature.ts";
 import { bodyRead } from "./graph.ts";
+import { forwardNotices } from "./estados-crm.ts";
 import { validateMedia } from "./meta-doble.ts";
 import { bodyTemplate } from "./graph.ts";
 import { bodyText } from "./graph.ts";
@@ -104,6 +105,9 @@ export function idMedioAudio(jpayload: unknown): string | null {
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Cada cuanto se reintenta el reenvio de los avisos de estado al CRM (la espera la lleva cada aviso). */
+const REENVIO_MS = 30_000;
+
 /** Comparación de textos en tiempo constante (tokens de admin). */
 function iguales(a: string, b: string): boolean {
   if (!a || a.length !== b.length) return false;
@@ -159,6 +163,55 @@ export function createGateway(deps: Dependencias): Gateway {
     const r = cadena.then(f, f);
     cadena = r.catch(() => {});
     return r;
+  };
+
+  /**
+   * EL REENVIO DE LOS AVISOS DE ESTADO AL CRM: lo que Meta dijo de cada mensaje nuestro.
+   *
+   * Con el CRM caido no se pierde ninguno: el aviso queda guardado en la base del bot y se reintenta (1 s, 5 s,
+   * 30 s, 5 min, 1 h). Al arrancar se retoman los pendientes.
+   */
+  let reenviando = false;
+  const resendNotices = async (): Promise<void> => {
+    if (reenviando) return;
+    reenviando = true;
+    try {
+      const r = await forwardNotices({ wa, crmApi: cfg.crmApi, canalToken: cfg.canalToken, log });
+      if (r.error) log("estados_crm_error", { error: r.error });
+      if (r.entregados > 0) log("estados_crm", { entregados: r.entregados, pendientes: r.pendientes });
+    } finally {
+      reenviando = false;
+    }
+  };
+
+  /**
+   * ¿EL CRM ATIENDE ESTE NUMERO? Si lo atiende, el bot NO marca leido al recibir: quien lo marca es el CRM,
+   * cuando un asesor tiene el chat abierto (el cliente ve el doble check azul solo entonces).
+   *
+   * La respuesta se guarda un minuto (no se pregunta a cada mensaje). Si no se puede preguntar vale la ultima que se
+   * supo; sin ninguna, se responde que no: el bot se comporta como antes.
+   */
+  const attendings = new Map<string, { attends: boolean; until: number }>();
+  const crmAtiende = async (iphone: string): Promise<boolean> => {
+    const cached = attendings.get(iphone);
+    if (cached && cached.until > Date.now()) return cached.attends;
+    let attends = cached?.attends ?? false;
+    if (cfg.crmApi && cfg.canalToken) {
+      try {
+        const res = await fetch(`${cfg.crmApi.replace(/\/+$/, "")}/bot/lectura`, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${cfg.canalToken}` },
+          body: JSON.stringify({ canal: "whatsapp", icuenta: iphone }),
+          signal: AbortSignal.timeout(5_000),
+        });
+        if (res.ok) attends = (await res.json() as { atiende?: boolean }).atiende === true;
+        else await res.body?.cancel();
+      } catch {
+        // sin respuesta: vale la ultima que se supo
+      }
+    }
+    attendings.set(iphone, { attends, until: Date.now() + 60_000 });
+    return attends;
   };
 
   /**
@@ -792,13 +845,13 @@ ${withRoot}` : withRoot;
       // ¿ES UNA NOTA DE VOZ (o un audio)? Entonces se transcribe y el bot contesta con lo que oyó.
       // Si el STT falla, el bot pide el mensaje por texto (nunca se queda mudo).
       if (esAudio(e.mensaje.tipo)) {
-        if (cfg.marcarLeido && e.mensaje.wamid) cortesia(e.conversacion.iphone, bodyRead(e.mensaje.wamid)).catch(() => {});
+        if (cfg.marcarLeido && e.mensaje.wamid && !(await crmAtiende(e.conversacion.iphone))) cortesia(e.conversacion.iphone, bodyRead(e.mensaje.wamid)).catch(() => {});
         queue.encolar({ iconversacion: e.conversacion.id, idMensaje: e.mensaje.id, ejecutar: () => answerAudio(e, app, generic) });
         return;
       }
       return log("sin_texto", { ...data, tipo: e.mensaje.tipo });
     }
-    if (cfg.marcarLeido && e.mensaje.wamid) cortesia(e.conversacion.iphone, bodyRead(e.mensaje.wamid)).catch(() => {});
+    if (cfg.marcarLeido && e.mensaje.wamid && !(await crmAtiende(e.conversacion.iphone))) cortesia(e.conversacion.iphone, bodyRead(e.mensaje.wamid)).catch(() => {});
     queue.encolar({ iconversacion: e.conversacion.id, idMensaje: e.mensaje.id, ejecutar: () => answer(e, app, generic) });
   };
 
@@ -1081,6 +1134,9 @@ ${withRoot}` : withRoot;
       try {
         const r = await ingest(() => wa.procesarWebhook(normalizado));
         log("webhook", { entrantes: r.entrantes, nuevos: r.nuevos.length, estados: r.estados, eventos: r.eventos, bsuid });
+        // LOS AVISOS DE ESTADO (lo que dijo Meta de lo que mandamos) van al CRM: se entregan ahora y, si el CRM
+        // esta caido, quedan guardados para el siguiente intento.
+        void resendNotices();
         for (const e of r.nuevos) await programar(e);
       } catch (e) {
         logFailure("webhook_ingesta", e);
@@ -1091,6 +1147,19 @@ ${withRoot}` : withRoot;
     if (req.method === "POST" && url.pathname === "/enviar") {
       if (!admin(req)) return new Response("No autorizado", { status: 401 });
       return await sendAdmin(req);
+    }
+    if (req.method === "POST" && url.pathname === "/leido") {
+      if (!admin(req)) return new Response("No autorizado", { status: 401 });
+      // EL DOBLE CHECK AZUL: el CRM lo pide cuando un asesor tiene el chat abierto (con la pestaña visible y el
+      // ultimo mensaje en pantalla). Meta marca los anteriores solo con este.
+      const cuerpo = await req.json().catch(() => ({})) as { phoneId?: unknown; wamid?: unknown };
+      const phoneId = String(cuerpo.phoneId ?? "").trim();
+      const wamid = String(cuerpo.wamid ?? "").trim();
+      if (!phoneId || !wamid) return Response.json({ error: "indica el numero (phoneId) y el mensaje (wamid)" }, { status: 400 });
+      // Si Meta no lo acepta se dice: el CRM lo apunta como visto solo cuando de verdad se marco.
+      const sent = await cortesia(phoneId, bodyRead(wamid)).catch(() => null);
+      if (!sent?.ok) return Response.json({ error: "Meta no acepto el visto" }, { status: 502 });
+      return Response.json({ ok: true, phoneId, wamid });
     }
     if (req.method === "POST" && url.pathname === "/otp") {
       if (!admin(req)) return new Response("No autorizado", { status: 401 });
@@ -1230,6 +1299,19 @@ ${withRoot}` : withRoot;
     }
     return new Response("No encontrado", { status: 404 });
   };
+
+  // EL REENVIO PERIÓDICO: cada `REENVIO_MS` se intenta entregar lo que el CRM no tiene todavia. El temporizador
+  // NO mantiene vivo el proceso (`unref`): el bot se puede apagar sin esperar al reloj.
+  const noticesTimer = setInterval(() => {
+    void resendNotices();
+  }, REENVIO_MS);
+  try {
+    Deno.unrefTimer(noticesTimer);
+  } catch {
+    // En un entorno sin `unref` el reloj no molesta: el proceso lo cierra el supervisor.
+  }
+  // AL ARRANCAR se retoman los avisos pendientes (los que el CRM no recibio antes).
+  void resendNotices();
 
   return { fetch: fetchHandler, ingest: ingest, avisar };
 }

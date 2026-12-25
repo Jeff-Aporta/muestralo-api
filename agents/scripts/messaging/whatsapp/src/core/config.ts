@@ -105,6 +105,7 @@ export function loadConfig(sec: Secrets): Config {
     envFile: routeEnvFile(),
     ramas: env("WA_RAMAS", join(raiz, "config", "branches.yml")),
     crmApi: env("WA_CRM_API", ""),
+    canalToken: env("WA_CANAL_TOKEN", ""),
     crmToken: env("WA_CRM_TOKEN", ""),
     crmLlave: env("WA_CRM_LLAVE", ""),
     archivoErrores: env("WA_ERRORES", join(data, "errores.json")),

@@ -10,6 +10,8 @@
  *   whatsapp_conversaciones  (id, icontacto, iphone, app, estado, fhventana, fhabierta, fhult)
  *   whatsapp_mensajes        (id, wamid, iconversacion, direccion, tipo, texto, estado, error, jpayload, fhcre, fhestado)
  *   whatsapp_eventos         (id, iphone, campo, jpayload, fhcre)                         ← todo lo que llega, crudo
+ *   whatsapp_estados         (id, wamid, estado, error, fh, fhcre, iphone, intentos, espera, entregado, fhultimo)
+ *                                 ← un aviso de estado de Meta por fila (cada paso tiene su hora)
  *
  * Rutas (irregulares y `protected`): `GET whatsapp/conversaciones`, `GET whatsapp/historial` y
  * `POST whatsapp/vincular`. El webhook NO es una ruta del plugin: la firma de Meta se verifica sobre el cuerpo
@@ -130,6 +132,28 @@ export const whatsappPlugin: PluginDef = {
           jpayload: { type: "json" },
           fhcre: { type: "datetime", nullable: false, listar },
           fhestado: { type: "datetime" },
+        },
+      },
+    },
+    estados: {
+      name: "whatsapp.estado",
+      singular: "estado",
+      plural: "estados",
+      table: "whatsapp_estados",
+      ...base,
+      schema: {
+        columns: {
+          id: { type: "string", pk, length: 40 },
+          wamid: { type: "string", length: 160, nullable: false, listar },
+          estado: { type: "string", enum: ["enviado", "entregado", "leido", "fallido"], nullable: false, listar },
+          error: { type: "text" },
+          fh: { type: "datetime", nullable: false, listar },
+          fhcre: { type: "datetime", nullable: false },
+          iphone: { type: "string", length: 40, nullable: true, listar },
+          intentos: { type: "int", default: 0 },
+          espera: { type: "datetime", nullable: true },
+          entregado: { type: "bool", default: false, listar },
+          fhultimo: { type: "datetime", nullable: true },
         },
       },
     },

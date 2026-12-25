@@ -45,8 +45,14 @@ El `seed` es idempotente: se puede volver a correr (sirve para cambiar de motor 
 | `conversaciones` | `whatsapp_conversaciones` | `id` (pk), `icontacto`, `iphone`, `app`, `estado` (`abierta`/`cerrada`), `fhventana`, `fhabierta`, `fhult` |
 | `mensajes` | `whatsapp_mensajes` | `id` (pk), `wamid` (único), `iconversacion`, `direccion` (`entrante`/`saliente`), `tipo`, `texto`, `estado`, `error`, `jpayload`, `fhcre`, `fhestado` |
 | `eventos` | `whatsapp_eventos` | `id` (pk), `iphone`, `campo`, `jpayload`, `fhcre` |
+| `estados` | `whatsapp_estados` | `id` (pk), `wamid`, `estado` (`enviado`/`entregado`/`leido`/`fallido`), `error`, `fh` (la hora que dijo Meta), `fhcre`, `iphone`, `intentos`, `espera`, `entregado`, `fhultimo` |
 
 Los estados de un mensaje: `recibido`, `pendiente`, `enviado`, `entregado`, `leido`, `fallido`.
+
+**Los avisos de estado de Meta** (lo que Meta dice de cada mensaje nuestro) se guardan UNO POR AVISO en
+`whatsapp_estados`: así cada paso (enviado, entregado, visto) tiene su hora, que es la que dice Meta. De ahí los
+entrega el bot al CRM (`POST bot/estado`), con reintentos: si el CRM está caído, el aviso no se pierde (queda
+guardado y se vuelve a intentar; al arrancar se retoman los pendientes).
 
 El listado de cada entidad sale con sus **datos públicos** (los marcados con `listar`): el contrato de una app y su
 configuración no se publican.
@@ -57,7 +63,7 @@ Lo que se le puede pedir (los verbos de servidor; el mismo contrato en el client
 
 `vincularApp` · `vincularNumero` · `numeros` · `appDeNumero` · `registrarEntrante` · `abrirConversacion` ·
 `guardarSaliente` · `actualizarEstado` · `historial` · `ventanaAbierta` · `registrarEvento` · `procesarWebhook` ·
-`conversaciones`
+`conversaciones` · `registerNotice` · `pendingNotices` · `markNotice`
 
 ## Las rutas
 

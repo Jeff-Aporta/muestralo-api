@@ -98,6 +98,8 @@ export type Config = {
   ramas: string;
   /** Base de la API de api-crm (vacía = sin API: cola local de errores). */
   crmApi: string;
+  /** EL TOKEN DEL CANAL del CRM: el que permite entregar los avisos de estado (`POST bot/estado`). */
+  canalToken: string;
   /** Token de canal/sesión para api-crm (opcional). */
   crmToken: string;
   /** Llave para reportar errores sin sesión (si no, se pide al API). */
