@@ -30,7 +30,7 @@ perfil: dsh-chat-assistant
 |---|---|---|
 | Este repo (la API, la base) | `D:/VPS/transversales/muestralo-full/base/muestralo-api` | `/root/work/transversales/muestralo-full/base/muestralo-api` |
 | La raíz de la app | `<repo de la API privada de la app>/root` | lo mismo (el repo se despliega) |
-| El repo del bot | `D:/VPS/transversales/whatsapp-bot` | `/opt/muestralo-wpp` |
+| El repo del bot | `D:/VPS/transversales/muestralo-full/base/muestralo-api` | `/opt/muestralo-wpp` |
 | Copia de solo lectura (la que usa el bot) | — | `/var/lib/wa-dsh/raices/<slug>` |
 | Tabla de raíces | `datos/raices.json` del bot | `/var/lib/whatsapp-bot/raices.json` |
 | Variables del bot | `env/local.env` | `/etc/whatsapp-bot/whatsapp.env` (se lee, no se copia) |
@@ -94,7 +94,7 @@ El bot solo monta lo que dice su tabla (`WA_RAICES`). La raíz vive en la API, a
 
 ```bash
 # en el repo del bot: el instalador copia cada raíz en solo lectura a /var/lib/wa-dsh/raices/<slug>
-cd D:/VPS/transversales/whatsapp-bot
+cd D:/VPS/transversales/muestralo-full/base/muestralo-api
 RAICES="<slug>=<ruta-de-la-raiz>" bash infra/install-public-dsh.sh
 ```
 

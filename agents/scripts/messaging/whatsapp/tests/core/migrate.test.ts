@@ -13,7 +13,7 @@ CREATE TABLE contactos (id INTEGER PRIMARY KEY AUTOINCREMENT, wa_id TEXT NOT NUL
 CREATE TABLE conversaciones (id INTEGER PRIMARY KEY AUTOINCREMENT, contacto_id INTEGER NOT NULL, wa_phone_id TEXT, estado TEXT NOT NULL DEFAULT 'abierta', ventana_hasta TEXT, abierta_en TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE mensajes (id INTEGER PRIMARY KEY AUTOINCREMENT, wa_message_id TEXT UNIQUE, conversacion_id INTEGER NOT NULL, direccion TEXT NOT NULL, tipo TEXT NOT NULL DEFAULT 'text', texto TEXT, estado TEXT, payload TEXT, creado_en TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE eventos_webhook (id INTEGER PRIMARY KEY AUTOINCREMENT, campo TEXT, payload TEXT, recibido_en TEXT NOT NULL DEFAULT (datetime('now')));
-INSERT INTO contactos (wa_id, nombre, creado_en) VALUES ('573239179004', 'Jeff', '2026-11-24 21:30:00');
+INSERT INTO contactos (wa_id, nombre, creado_en) VALUES ('573000001002', 'Jeff', '2026-11-24 21:30:00');
 INSERT INTO conversaciones (contacto_id, wa_phone_id, ventana_hasta, abierta_en) VALUES (1, '1522115044307992', '2026-11-25 21:30:00', '2026-11-24 21:30:00');
 INSERT INTO mensajes (wa_message_id, conversacion_id, direccion, texto, estado, payload, creado_en) VALUES ('wamid.V1', 1, 'entrante', 'hola', 'recibido', '{"id":"wamid.V1"}', '2026-11-24 21:30:00');
 INSERT INTO mensajes (wa_message_id, conversacion_id, direccion, texto, estado, creado_en) VALUES ('wamid.V2', 1, 'entrante', 'otra vez', 'delivered', '2026-11-24 21:31:00');

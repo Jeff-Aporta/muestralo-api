@@ -73,7 +73,7 @@ export function configOfTest(dir: string): Config {
     archivoSeguimiento: join(dir, "seguimiento.json"),
     archivoTema: join(dir, "tema.json"),
     seguimientoMs: 0,
-    roots: ["573107257814"],
+    roots: ["573000001000"],
     appGenerica: "chat-assistant",
     registroDb: "",
     registroActivo: false,

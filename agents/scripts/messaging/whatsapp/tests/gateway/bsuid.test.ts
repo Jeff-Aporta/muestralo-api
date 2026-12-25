@@ -18,19 +18,19 @@ import type { Dispatch } from "../../src/core/schemas.ts";
 const SECRET = "app-secret-de-prueba";
 const PH = "1376983168842821";
 const BSUID = "CO.2067729293934085";
-const PHONE = "573107257814";
+const PHONE = "573000001000";
 
 const EXTRAS = await extrasGateway({ appSecret: SECRET, db: ":memory:" });
 const CFG: Config = EXTRAS.cfg;
 
 /** El webhook tal como lo manda Meta para un usuario con username: sin `from` y sin `wa_id`. */
 function payloadBsuid(text: string, id: string) {
-  return { object: "whatsapp_business_account", entry: [{ id: "waba", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "573239179004", phone_number_id: PH }, contacts: [{ profile: { name: "Pharanox", username: "pharanox" }, user_id: BSUID }], messages: [{ from_user_id: BSUID, id, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }] } }] }] };
+  return { object: "whatsapp_business_account", entry: [{ id: "waba", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "573000001002", phone_number_id: PH }, contacts: [{ profile: { name: "Pharanox", username: "pharanox" }, user_id: BSUID }], messages: [{ from_user_id: BSUID, id, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }] } }] }] };
 }
 
 /** El webhook de siempre: con `from` y `wa_id`. */
 function payloadPhone(text: string, id: string) {
-  return { object: "whatsapp_business_account", entry: [{ id: "waba", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "573239179004", phone_number_id: PH }, contacts: [{ profile: { name: "Jeffrey Agudelo" }, wa_id: PHONE }], messages: [{ from: PHONE, id, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }] } }] }] };
+  return { object: "whatsapp_business_account", entry: [{ id: "waba", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "573000001002", phone_number_id: PH }, contacts: [{ profile: { name: "Jeffrey Agudelo" }, wa_id: PHONE }], messages: [{ from: PHONE, id, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }] } }] }] };
 }
 
 async function montar(responseMeta: (body: Record<string, unknown>) => Dispatch) {

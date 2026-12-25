@@ -33,7 +33,7 @@ clientes de **todas** las apps.
 import { crearClientes } from "@jeff-aporta/muestralo-api/utils/plugins/clients/server.ts";
 const clientes = crearClientes({ db });
 await clientes.seed();
-await clientes.registrar({ iapp: "tienda", nombre: "Ana", contacto: { canal: "wpp", valor: "573001234567" } });
+await clientes.registrar({ iapp: "tienda", nombre: "Ana", contacto: { canal: "wpp", valor: "573000001003" } });
 ```
 
 Sin negocio: nada de precios, catálogos ni reglas de una industria.

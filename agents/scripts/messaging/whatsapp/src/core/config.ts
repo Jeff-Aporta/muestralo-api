@@ -123,7 +123,7 @@ export function loadConfig(sec: Secrets): Config {
     archivoSeguimiento: env("WA_SEGUIMIENTO", join(data, "seguimiento.json")),
     archivoTema: env("WA_TEMA", join(data, "tema.json")),
     seguimientoMs: Number(env("WA_SEGUIMIENTO_MS", "120000")),
-    roots: env("WA_ROOTS", "573107257814").split(",").map((t) => t.trim()).filter(Boolean),
+    roots: env("WA_ROOTS", "").split(",").map((t) => t.trim()).filter(Boolean),
     appGenerica: env("WA_APP_GENERICA", "chat-assistant").trim() || "chat-assistant",
     // EL REGISTRO GENERAL (el del meta repo `muestralo-full`): dónde está su base y si se lee.
     // El flag va APAGADO por defecto: con él apagado, el bot se comporta exactamente igual que antes.

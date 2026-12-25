@@ -11,7 +11,7 @@
  * ```ts
  * const clientes = crearClientes({ db });
  * await clientes.seed();
- * const c = await clientes.registrar({ iapp: "tienda", nombre: "Ana", contacto: { canal: "wpp", valor: "573001234567" } });
+ * const c = await clientes.registrar({ iapp: "tienda", nombre: "Ana", contacto: { canal: "wpp", valor: "573000001003" } });
  * ```
  */
 import { Obj, ValidationError } from "@Jeff-Aporta/DER/src/00-common/base.ts";

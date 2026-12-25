@@ -36,7 +36,7 @@ export type RowAssignment = {
   generica: boolean;
   /** Por qué no se atiende por la app asignada (`null` si no hay problema). */
   motivo: string | null;
-  /** El teléfono visible del número (`+57 323 917 9004`). */
+  /** El teléfono visible del número (`+57 300 000 1002`). */
   display: string | null;
   /** El nombre verificado del número en Meta. */
   nombre: string | null;

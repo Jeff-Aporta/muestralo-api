@@ -22,7 +22,7 @@ import { crmClientFalse, extrasGateway, launcherFalse } from "../gateway/_helper
 
 const SECRET = "app-secret-de-prueba";
 const PHONE = "1376983168842821";
-const DESDE = "573001112233";
+const SENDER = "573000001001";
 
 /** La respuesta del `dsh`: una recomendación de texto y una acción. */
 const RESPUESTA_DSH = JSON.stringify({
@@ -42,8 +42,8 @@ function payload(id: string, text: string) {
         value: {
           messaging_product: "whatsapp",
           metadata: { display_phone_number: "15551833219", phone_number_id: PHONE },
-          contacts: [{ profile: { name: "Lucía" }, wa_id: DESDE }],
-          messages: [{ from: DESDE, id, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }],
+          contacts: [{ profile: { name: "Lucía" }, wa_id: SENDER }],
+          messages: [{ from: SENDER, id, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }],
         },
       }],
     }],
@@ -146,7 +146,7 @@ Deno.test("despertador: un evento firmado se guarda en SQLite y deja la recomend
     assertEquals(llamada.datos["metodo"], "POST");
     const cuerpo = llamada.datos["cuerpo"] as { icuenta: string; telefono: string; recomendaciones: { clave: string; tipo: string }[] };
     assertEquals(cuerpo.icuenta, PHONE, "la app se identifica por su número (phone_number_id)");
-    assertEquals(cuerpo.telefono, DESDE);
+    assertEquals(cuerpo.telefono, SENDER);
     assertEquals(cuerpo.recomendaciones.map((r) => r.clave), ["respuesta", "carrito.agregar"]);
 
     // 3) NUNCA SE ENVÍA: con la respuesta automática apagada, al cliente no le sale nada.
@@ -174,7 +174,7 @@ Deno.test("despertador: un número sin app que lo atienda no despierta nada", as
   const m = await montar();
   try {
     // el número que no tiene app asignada (el que atiende el asistente genérico)
-    const otro = { ...payload("wamid.3", "hola"), entry: [{ id: "waba", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { phone_number_id: "999" }, contacts: [{ profile: { name: "X" }, wa_id: DESDE }], messages: [{ from: DESDE, id: "wamid.3", timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: "hola" } }] } }] }] };
+    const otro = { ...payload("wamid.3", "hola"), entry: [{ id: "waba", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { phone_number_id: "999" }, contacts: [{ profile: { name: "X" }, wa_id: SENDER }], messages: [{ from: SENDER, id: "wamid.3", timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: "hola" } }] } }] }] };
     assertEquals((await m.post(otro)).status, 200);
     await m.cola.drenar(2000);
     assertEquals(m.crm.llamadas.filter((c) => c.datos["ruta"] === "/wpp/recomendaciones").length, 0, "sin app no hay recomendación");

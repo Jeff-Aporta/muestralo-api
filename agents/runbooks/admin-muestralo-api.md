@@ -184,7 +184,7 @@ DETALLE: <una linea por paso>
 ## Vista protegida del agente administrador (`admin-agentes`)
 
 - `GET /views/admin-agentes?app=<app>` y `GET /api/admin.json?app=<app>` (componente `admin-agents-view` de
-  muestralo-api-utils). Entran: rol GLOBAL `root` o rol `admn_main` EN ESA app (`id-roles`). Sin sesión 401 (login),
+  utils/). Entran: rol GLOBAL `root` o rol `admn_main` EN ESA app (`id-roles`). Sin sesión 401 (login),
   sin rol 403.
 - Sesión: JWT de 48 h, cookie HttpOnly `der_sesion`, `POST /api/usuario/renovar` la extiende.
 - Catálogo de roles: el de la config de muestralo (`CATALOGO_ROLES_POR_DEFECTO`; el archivo de app puede traer «roles»).

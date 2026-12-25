@@ -189,8 +189,8 @@ function webhookEntrante(wamid: string, phone = PH) {
         value: {
           messaging_product: "whatsapp",
           metadata: { display_phone_number: "15551833219", phone_number_id: phone },
-          contacts: [{ profile: { name: "Jeff" }, wa_id: "573001234567" }],
-          messages: [{ from: "573001234567", id: wamid, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: "hola" } }],
+          contacts: [{ profile: { name: "Jeff" }, wa_id: "573000001003" }],
+          messages: [{ from: "573000001003", id: wamid, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: "hola" } }],
         },
       }],
     }],

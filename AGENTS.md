@@ -16,10 +16,10 @@ aliases: [AGENTS, agents]
 
 |             |                                                                                                                      |
 | ----------- | -------------------------------------------------------------------------------------------------------------------- |
-| Qué         | La base privada del backend: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión. |
+| Qué         | La base del backend: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión. |
 | Para quién  | Las APIs privadas de cada app (`muestralo-<prefijo>-api`), que la extienden.                                         |
 | Dónde       | `D:/VPS/transversales/muestralo-full/base/muestralo-api` (VPS) y su equivalente en el PC.                                                |
-| Visibilidad | **Privado**. Aun así: sin secretos y sin datos de clientes.                                                          |
+| Visibilidad | **Público**. Sin secretos, sin teléfonos reales y sin datos de clientes (`tests/public-repo.test.ts`).                                                          |
 
 ## 2. Las reglas que no se rompen
 
@@ -226,7 +226,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 
 ## Documentación
 
-- [README](README.md) — La base privada del backend de las apps de la familia Muéstralo: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión.
+- [README](README.md) — La base del backend de las apps de la familia Muéstralo: servidor Deno sobre DER, plugins genéricos, configuración por app y punto de extensión.
 
 ## Excepciones
 

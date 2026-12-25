@@ -50,7 +50,7 @@ export const extension: ExtensionApp = {
 | `E-04` | Las reglas se publican en `GET /api/reglas`, que **pide sesión**.                                                                                              |
 | `E-05` | Las tareas de la app se corren con el mismo supervisor que las de la base: si una falla, no tumba el API.                                                      |
 | `E-06` | El ámbito (`iambito`) es lo que aísla los datos: el mismo valor que usa el plugin de tiquetes y el de permisos.                                                |
-| `E-07` | Un transversal que la app pide por su clave se monta con **su** definición (la de `muestralo-api-utils`, no una copia): sus tablas, sus rutas y sus verbs. |
+| `E-07` | Un transversal que la app pide por su clave se monta con **su** definición (la de `utils/`, no una copia): sus tablas, sus rutas y sus verbs. |
 
 ## 3. Lo que la app NO puede hacer
 

@@ -255,8 +255,8 @@ Deno.test("errores: el root (autor) pide el reporte directo y se anota aunque el
 Deno.test("errores: el rol se consulta a api-crm y el autor es root sin consultar", async () => {
   const { createResolvedorRoles } = await import("../../src/clients/roles.ts");
   const crm = crmClientFalse({ roles: { "573000000001": "admin" } });
-  const roles = createResolvedorRoles(["573107257814"], crm);
-  assertEquals(await roles("573107257814", "demo"), "root");
+  const roles = createResolvedorRoles(["573000001000"], crm);
+  assertEquals(await roles("573000001000", "demo"), "root");
   assertEquals(crm.llamadas.length, 0, "el root no consulta la API");
   assertEquals(await roles("573000000001", "demo"), "admin");
   assertEquals(await roles("573000000002", "demo"), "usuario");

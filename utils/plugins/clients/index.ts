@@ -15,7 +15,7 @@ monta en cualquier API.
  *
  * ```ts
  * const clientes = createClient(clientesPlugin, { baseUrl: "/api", headers: auth.headers });
- * const c = await clientes.porContacto({ iapp: "tienda", canal: "wpp", valor: "573001234567" });
+ * const c = await clientes.porContacto({ iapp: "tienda", canal: "wpp", valor: "573000001003" });
  * ```
  */
 import { listar, pk, security } from "@Jeff-Aporta/DER/src/00-common/banderas.ts";

@@ -34,7 +34,7 @@ async function montar() {
   const central = createCentralRegistry({ activo: true, raiz: tmp });
   const gw = createGateway({
     ...EXTRAS,
-    cfg: { ...EXTRAS.cfg, roots: ["573107257814"] },
+    cfg: { ...EXTRAS.cfg, roots: ["573000001000"] },
     wa,
     apps: [],
     cola: queue,
