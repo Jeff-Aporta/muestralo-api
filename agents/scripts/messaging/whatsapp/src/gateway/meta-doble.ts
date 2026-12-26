@@ -413,7 +413,8 @@ function problemOfReaction(body: Record<string, unknown>): MetaProblem | null {
   if (!asText(reaction["message_id"])?.trim()) {
     return { code: 131008, field: "reaction.message_id", detail: "La reacción necesita el mensaje al que reacciona." };
   }
-  if (!asText(reaction["emoji"])?.trim()) {
+  // Un emoji vacío es válido: así se QUITA una reacción en Meta. Lo que no puede faltar es el campo.
+  if (asText(reaction["emoji"]) === null) {
     return { code: 131008, field: "reaction.emoji", detail: "La reacción necesita el emoji." };
   }
   return null;
@@ -719,7 +720,8 @@ export function validateMedia(type: string, mime: string, bytes: number): MetaVa
       ),
     };
   }
-  const clean = mime.trim().toLowerCase();
+  // Los parámetros del tipo no cuentan: las notas de voz llegan como «audio/ogg; codecs=opus» y Meta las admite.
+  const clean = (mime.split(";")[0] ?? "").trim().toLowerCase();
   if (!rule.mimes.includes(clean)) {
     return {
       ok: false,

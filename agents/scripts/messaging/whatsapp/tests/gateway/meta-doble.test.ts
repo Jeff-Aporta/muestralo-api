@@ -253,3 +253,16 @@ Deno.test("el bot: el texto del botón del enlace cabe ya en los 20 caracteres q
   assert((String(parameters["display_text"])).length <= 20);
   assertEquals(validateBody(body).ok, true);
 });
+
+Deno.test("meta-doble: una nota de voz con su codec en el tipo («audio/ogg; codecs=opus») se admite", () => {
+  assertEquals(validateMedia("audio", "audio/ogg; codecs=opus", 1024).ok, true);
+  assertEquals(validateMedia("audio", "Audio/OGG;codecs=opus", 1024).ok, true);
+  assertEquals(validateMedia("audio", "audio/wav; codecs=1", 1024).ok, false);
+});
+
+Deno.test("meta-doble: quitar una reacción (emoji vacío) vale; una reacción sin el campo, no", () => {
+  const base = { messaging_product: "whatsapp", to: "573001112233", type: "reaction" };
+  assertEquals(validateBody({ ...base, reaction: { message_id: "wamid.1", emoji: "" } }).ok, true);
+  const missing = validateBody({ ...base, reaction: { message_id: "wamid.1" } });
+  assertEquals(missing.ok ? 0 : missing.error.code, 131008);
+});
