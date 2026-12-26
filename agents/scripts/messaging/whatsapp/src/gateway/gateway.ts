@@ -554,10 +554,15 @@ ${withRoot}` : withRoot;
     target: string,
   ): Promise<{ ok: boolean; wamid: string | null; error: string | null }> => {
     const dispatch = await send(conv.iphone, body);
-    const saved = await ingest(() => wa.guardarSaliente({ iconversacion: conv.id, texto: text, tipo, wamid: dispatch.wamid, estado: dispatch.ok ? "enviado" : "fallido", error: dispatch.error, payload: { intentos: dispatch.intentos, codigo: dispatch.codigo } }));
+    // META YA CONTESTO: que falle el registro no cambia si el mensaje salio. Decir «no salio» haria que alguien lo repita.
+    const save = () => wa.guardarSaliente({ iconversacion: conv.id, texto: text, tipo, wamid: dispatch.wamid, estado: dispatch.ok ? "enviado" : "fallido", error: dispatch.error, payload: { intentos: dispatch.intentos, codigo: dispatch.codigo } });
+    const saved = await ingest(save).catch(() => ingest(save)).catch((e: unknown) => {
+      logFailure("saliente_sin_registrar", e, { iconversacion: conv.id, wamid: dispatch.wamid });
+      return null;
+    });
     // EL REGISTRO CENTRAL: el mismo mensaje, en la base de SU app (con el esquema del bus). Apagado por
     // defecto (WA_BUS_REGISTRO=0): con el flag apagado, aquí no pasa nada y el bot se comporta igual que antes.
-    await registrarCentralOutgoing(conv, target, saved, dispatch);
+    if (saved) await registrarCentralOutgoing(conv, target, saved, dispatch);
     if (!dispatch.ok) {
       logFailure("envio_error", dispatch.error, { iconversacion: conv.id, iphone: conv.iphone, codigo: dispatch.codigo, intentos: dispatch.intentos });
       return { ok: false, wamid: null, error: dispatch.error };

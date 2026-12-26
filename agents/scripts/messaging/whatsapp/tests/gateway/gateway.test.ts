@@ -232,6 +232,17 @@ Deno.test("gateway: /enviar acepta la peticion multimedia (el archivo viaja por 
   await db.destroy();
 });
 
+Deno.test("gateway: si Meta acepto el mensaje, un fallo al guardarlo no lo da por perdido", async () => {
+  const { gw, post, drenar, db, wa } = await montar(OK);
+  await post(payload(PH1, "573100000000", "wamid.L", "hola"));
+  await drenar();
+  wa.guardarSaliente = () => Promise.reject(new Error("database is locked"));
+  const res = await gw.fetch(new Request("http://t/enviar", { method: "POST", headers: { "x-admin-token": "adm" }, body: JSON.stringify({ para: "573100000000", phoneId: PH1, texto: "ya va" }) }));
+  const out = await res.json();
+  assertEquals([res.status, out.ok], [200, true]);
+  await db.destroy();
+});
+
 Deno.test("gateway: /enviar y /apps piden x-admin-token; fuera de ventana un texto es 409", async () => {
   const { gw, db } = await montar(OK);
   assertEquals((await gw.fetch(new Request("http://t/enviar", { method: "POST", body: "{}" }))).status, 401);

@@ -7,7 +7,7 @@
  * `deno task iniciar` · ver README.md.
  */
 import { dirname } from "@std/path";
-import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
+import { openDatabase } from "./open-database.ts";
 import { createWhatsapp } from "../../plugin/whatsapp/server.ts";
 import { createAcortador } from "../gateway/shortener.ts";
 import { createCdn } from "../gateway/public.ts";
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
   const apps = loadApps(cfg.appsDir);
   const registry = loadRegistry(cfg.ramas);
   await Deno.mkdir(dirname(cfg.db), { recursive: true });
-  const db = sqliteDatabase(cfg.db);
+  const db = openDatabase(cfg.db);
   const wa = createWhatsapp({ db, cfg: cfgOfPlugin(apps, sec, cfg.appGenerica) });
   await wa.seed();
   // EL ACORTADOR DE ENLACES: la URL corta que se manda al cliente (el enlace directo de la pasarela no sale nunca).
