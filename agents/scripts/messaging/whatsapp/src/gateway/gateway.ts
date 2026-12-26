@@ -36,28 +36,19 @@ import type { WaIncoming } from "../../plugin/whatsapp/schemas.ts";
 import type { WaApp } from "../../plugin/whatsapp/schemas.ts";
 import type { WaNumber } from "../../plugin/whatsapp/schemas.ts";
 import { assemblePrompt } from "../agent/dsh-bot.ts";
-import { destinatario, normalizePayload } from "./bsuid.ts";
+import { destinatario } from "./bsuid.ts";
 import { rulesOf, reviewLeak } from "../agent/clean-response.ts";
 import { RULES_CANAL } from "../agent/dsh-bot.ts";
 import { POLICY_CANAL } from "../agent/policy.ts";
 import { PROFILE_POR_DEFECTO } from "./apps.ts";
 import type { RowAssignment } from "./assignment.ts";
 import { signatureValida } from "./signature.ts";
-import { bodyRead } from "./graph.ts";
 import { forwardNotices } from "./estados-crm.ts";
 import { validateMedia } from "./meta-doble.ts";
-import { bodyTemplate } from "./graph.ts";
-import { bodyText } from "./graph.ts";
-import { bodyButtons } from "./graph.ts";
-import { bodyContact } from "./graph.ts";
-import { bodyLink } from "./graph.ts";
-import { bodyList } from "./graph.ts";
-import { bodyMedio } from "./graph.ts";
-import { bodyReaccion } from "./graph.ts";
-import { bodyUbicacion } from "./graph.ts";
 import { bytesOfContent } from "./graph.ts";
 import { mimeOfContent } from "./graph.ts";
-import { split } from "./graph.ts";
+import { aMeta, archivoDeCrudo, cuerpoLeido, cuerpoPlantilla, deSolicitudCrm, normalizarWebhook, partirTexto } from "./traductor.ts";
+import type { Envio } from "./traductor.ts";
 import { log } from "../core/log.ts";
 import { logFailure } from "../core/log.ts";
 import { resolverPage } from "./public.ts";
@@ -89,18 +80,12 @@ export const VERSION = "1.1.0";
  */
 export const TEXT_WITHOUT_AUDIO = "No pude entender el audio. ¿Me lo escribes por texto, por favor?";
 
-/** ¿Es una nota de voz (o un audio)? (Meta manda `type: "audio"` con `voice: true` en las notas de voz). */
-export const esAudio = (tipo: string): boolean => {
-  const t = String(tipo ?? "").trim().toLowerCase();
-  return t === "audio" || t === "voice" || t === "ptt";
-};
-
-/** El `media_id` del audio que viene en el webhook (Meta manda el id dentro del mensaje crudo). */
-export function idMedioAudio(jpayload: unknown): string | null {
-  const m = (jpayload ?? {}) as Record<string, any>;
-  const medio = m["audio"] ?? m["voice"] ?? m["ptt"] ?? null;
-  const id = medio?.["id"];
-  return id ? String(id) : null;
+/**
+ * El archivo que trae un entrante (su id y su clase): del mensaje de DER si validó; si no, del crudo (así una nota de
+ * voz no se pierde porque otro campo no validara). Lo que Meta llama `voice` o `ptt` es un `audio` para el contrato.
+ */
+export function archivoDeEntrante(e: WaIncoming): { iarchivo: string; clase: string } | null {
+  return e.der?.archivos[0] ?? archivoDeCrudo(e.mensaje.jpayload);
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -517,7 +502,7 @@ ${withRoot}` : withRoot;
   const answerAudio = async (e: WaIncoming, app: WaApp | null, generic: boolean): Promise<void> => {
     const conv = e.conversacion;
     const data = { iconversacion: conv.id, wamid: e.mensaje.id, app: app?.slug ?? null };
-    const mediaId = idMedioAudio(e.mensaje.jpayload);
+    const mediaId = archivoDeEntrante(e)?.iarchivo ?? null;
     if (!deps.stt || !deps.descargarMedio || !mediaId) {
       log("stt_no_disponible", { ...data, hayMedio: !!mediaId });
       await pedirPorText(e, app);
@@ -644,6 +629,21 @@ ${withRoot}` : withRoot;
     }
   };
 
+  /** Manda los mensajes de Meta que armó el traductor, uno tras otro; se detiene en el primero que falla. */
+  const enviarSalida = async (
+    conv: WaConversation,
+    target: string,
+    envios: Envio[],
+  ): Promise<{ ok: boolean; wamids: (string | null)[]; error: string | null }> => {
+    const wamids: (string | null)[] = [];
+    for (const envio of envios) {
+      const r = await sendBody(conv, envio.cuerpo, envio.texto, envio.tipo, target);
+      wamids.push(r.wamid);
+      if (!r.ok) return { ok: false, wamids, error: r.error };
+    }
+    return { ok: true, wamids, error: null };
+  };
+
   /**
    * MANDA UN MEDIO (el QR del cobro): los bytes se suben a Meta y el mensaje sale con su `media_id`.
    *
@@ -667,9 +667,12 @@ ${withRoot}` : withRoot;
       logFailure("medio_subida_error", subida.error, { iconversacion: conv.id, tipo: medio.tipo });
       return false;
     }
-    const body = bodyMedio(target, medio.tipo, subida.id, medio.pie ?? null, medio.nombre ?? null);
-    const r = await sendBody(conv, body, medio.pie ?? "", medio.tipo, target);
-    return r.ok;
+    const salida = aMeta({ archivos: [{ iarchivo: subida.id, clase: medio.tipo, ...(medio.pie ? { pie: medio.pie } : {}), ...(medio.nombre ? { nombre: medio.nombre } : {}), mime }] }, target);
+    if (!salida.ok) {
+      logFailure("medio_cuerpo_error", salida.error, { iconversacion: conv.id, tipo: medio.tipo });
+      return false;
+    }
+    return (await enviarSalida(conv, target, salida.envios)).ok;
   };
 
   /**
@@ -702,16 +705,19 @@ ${withRoot}` : withRoot;
       log("respuesta_plantilla_desactivada", { iconversacion: conv.id });
       return { ok: false, wamids: [], error: "plantillas desactivadas", plantilla: false };
     }
-    const bodies = abierta
-      ? split(text).map((t, i) => ({ texto: t, cuerpo: bodyText(target, t, i === 0 ? answerA : null) }))
-      : [{ texto: `[plantilla ${template!.nombre}]`, cuerpo: bodyTemplate(target, template!.nombre, template!.idioma, template!.parametros ?? []) }];
-    const wamids: (string | null)[] = [];
-    for (const c of bodies) {
-      const r = await sendBody(conv, c.cuerpo, c.texto, abierta ? "text" : "template", target);
-      wamids.push(r.wamid);
-      if (!r.ok) return { ok: false, wamids, error: r.error, plantilla: !abierta };
+    // Fuera de la ventana solo vale la plantilla (fuera del contrato); dentro, el texto en trozos de lo que admite Meta.
+    const envios: Envio[] = [];
+    if (abierta) {
+      for (const [i, parte] of partirTexto(text).entries()) {
+        const salida = aMeta({ texto: parte }, target, { citar: i === 0 ? answerA : null });
+        if (!salida.ok) return { ok: false, wamids: [], error: salida.error, plantilla: false };
+        envios.push(...salida.envios);
+      }
+    } else {
+      envios.push({ orden: 1, cuerpo: cuerpoPlantilla(target, template!.nombre, template!.idioma, template!.parametros ?? []), texto: `[plantilla ${template!.nombre}]`, tipo: "template" });
     }
-    return { ok: true, wamids, error: null, plantilla: !abierta };
+    const r = await enviarSalida(conv, target, envios);
+    return { ok: r.ok, wamids: r.wamids, error: r.error, plantilla: !abierta };
   };
 
   /**
@@ -844,14 +850,14 @@ ${withRoot}` : withRoot;
     if (!e.mensaje.texto) {
       // ¿ES UNA NOTA DE VOZ (o un audio)? Entonces se transcribe y el bot contesta con lo que oyó.
       // Si el STT falla, el bot pide el mensaje por texto (nunca se queda mudo).
-      if (esAudio(e.mensaje.tipo)) {
-        if (cfg.marcarLeido && e.mensaje.wamid && !(await crmAtiende(e.conversacion.iphone))) cortesia(e.conversacion.iphone, bodyRead(e.mensaje.wamid)).catch(() => {});
+      if (archivoDeEntrante(e)?.clase === "audio") {
+        if (cfg.marcarLeido && e.mensaje.wamid && !(await crmAtiende(e.conversacion.iphone))) cortesia(e.conversacion.iphone, cuerpoLeido(e.mensaje.wamid)).catch(() => {});
         queue.encolar({ iconversacion: e.conversacion.id, idMensaje: e.mensaje.id, ejecutar: () => answerAudio(e, app, generic) });
         return;
       }
       return log("sin_texto", { ...data, tipo: e.mensaje.tipo });
     }
-    if (cfg.marcarLeido && e.mensaje.wamid && !(await crmAtiende(e.conversacion.iphone))) cortesia(e.conversacion.iphone, bodyRead(e.mensaje.wamid)).catch(() => {});
+    if (cfg.marcarLeido && e.mensaje.wamid && !(await crmAtiende(e.conversacion.iphone))) cortesia(e.conversacion.iphone, cuerpoLeido(e.mensaje.wamid)).catch(() => {});
     queue.encolar({ iconversacion: e.conversacion.id, idMensaje: e.mensaje.id, ejecutar: () => answer(e, app, generic) });
   };
 
@@ -895,7 +901,7 @@ ${withRoot}` : withRoot;
     // (Meta no admite archivos fuera de las 24 h).
     if (options?.documento && !r.plantilla) {
       await sendMedio(conv, target, {
-        tipo: "document",
+        tipo: "documento",
         contenido: options.documento.contenido,
         mime: options.documento.mime ?? "application/pdf",
         nombre: options.documento.nombre ?? "comprobante.pdf",
@@ -929,63 +935,34 @@ ${withRoot}` : withRoot;
     peticion: WaRequest,
     target: string,
     iphone: string,
-  ): Promise<{ cuerpo: Record<string, unknown>; texto: string; tipo: string; error: string | null }> => {
-    switch (peticion.tipo) {
-      case "texto":
-        return { cuerpo: bodyText(target, peticion.texto, peticion.citar ?? null), texto: peticion.texto, tipo: "text", error: null };
-      case "botones":
-        return { cuerpo: bodyButtons(target, peticion.texto, peticion.botones ?? []), texto: peticion.texto, tipo: "interactive", error: null };
-      case "lista":
-        return { cuerpo: bodyList(target, peticion.texto, peticion.secciones ?? [], peticion.boton), texto: peticion.texto, tipo: "interactive", error: null };
-      case "enlace": {
-        const button = peticion.botones?.[0];
-        if (!button?.url) return { cuerpo: {}, texto: "", tipo: "interactive", error: "la peticion de enlace no trae url" };
-        return { cuerpo: bodyLink(target, button.url, peticion.texto), texto: peticion.texto, tipo: "interactive", error: null };
-      }
-      case "ubicacion":
-        return {
-          cuerpo: bodyUbicacion(target, Number(peticion.latitud), Number(peticion.longitud), peticion.nombre, peticion.direccion ?? null),
-          texto: peticion.nombre,
-          tipo: "location",
-          error: null,
-        };
-      case "contacto":
-        return { cuerpo: bodyContact(target, peticion.nombre, peticion.telefonos ?? []), texto: peticion.nombre, tipo: "contacts", error: null };
-      case "reaccion":
-        return { cuerpo: bodyReaccion(target, peticion.idMensaje, peticion.emoji), texto: `reaccion ${peticion.emoji}`, tipo: "reaction", error: null };
-      case "plantilla":
-        return {
-          cuerpo: bodyTemplate(target, peticion.nombre, peticion.idioma, peticion.parametros ?? []),
-          texto: `[plantilla ${peticion.nombre}]`,
-          tipo: "template",
-          error: null,
-        };
-      case "imagen":
-      case "audio":
-      case "video":
-      case "sticker":
-      case "documento": {
-        // El tipo de la peticion va en español; el de Meta, en inglés.
-        const tipo = peticion.tipo === "documento" ? "document" : peticion.tipo === "imagen" ? "image" : peticion.tipo;
-        const bytes = bytesOfContent(peticion.contenido ?? "");
-        if (!bytes?.length) return { cuerpo: {}, texto: "", tipo, error: "el archivo no vino: falta `contenido` con los bytes en base64" };
-        const mime = peticion.mime || mimeOfContent(peticion.contenido ?? "");
-        // EL DOBLE DE META JUZA EL ARCHIVO ANTES DE SUBIRLO: si Meta no lo admitiría (tipo o peso), no se sube.
-        const medio = validateMedia(peticion.tipo, mime, bytes.length);
-        if (!medio.ok) {
-          return { cuerpo: {}, texto: "", tipo, error: `${medio.error.code} ${medio.error.message}. ${medio.error.details}` };
-        }
-        const subidor = deps.subirMedio;
-        if (!subidor) return { cuerpo: {}, texto: "", tipo, error: "este servicio no puede subir archivos a Meta" };
-        const subida = await subidor(iphone, bytes, mime);
-        if (!subida.ok || !subida.id) return { cuerpo: {}, texto: "", tipo, error: subida.error ?? "no se pudo subir el archivo a Meta" };
-        const body = bodyMedio(target, tipo, subida.id, peticion.pie ?? null, peticion.nombre ?? null);
-        if (peticion.citar) body["context"] = { message_id: peticion.citar };
-        return { cuerpo: body, texto: peticion.pie ?? "", tipo, error: null };
-      }
-      default:
-        return { cuerpo: {}, texto: "", tipo: "text", error: `tipo de peticion desconocido: ${String((peticion as { tipo?: string }).tipo)}` };
+  ): Promise<{ envios: Envio[]; error: string | null }> => {
+    const fallo = (error: string) => ({ envios: [] as Envio[], error });
+    const leida = deSolicitudCrm(peticion);
+    if (leida.tipo === "error") return fallo(leida.error);
+    if (leida.tipo === "plantilla") {
+      return { envios: [{ orden: 1, cuerpo: cuerpoPlantilla(target, leida.nombre, leida.idioma, leida.parametros), texto: `[plantilla ${leida.nombre}]`, tipo: "template" }], error: null };
     }
+    if (leida.tipo === "contenido") {
+      const salida = aMeta(leida.contenido, target, leida.opciones);
+      return salida.ok ? { envios: salida.envios, error: null } : fallo(salida.error);
+    }
+    // Un archivo: los bytes se suben a Meta y el mensaje lleva su `media_id`.
+    const bytes = bytesOfContent(leida.contenido);
+    if (!bytes?.length) return fallo("el archivo no vino: falta `contenido` con los bytes en base64");
+    const mime = leida.mime || mimeOfContent(leida.contenido);
+    // EL DOBLE DE META JUZA EL ARCHIVO ANTES DE SUBIRLO: si Meta no lo admitiría (tipo o peso), no se sube.
+    const medio = validateMedia(peticion.tipo, mime, bytes.length);
+    if (!medio.ok) return fallo(`${medio.error.code} ${medio.error.message}. ${medio.error.details}`);
+    const subidor = deps.subirMedio;
+    if (!subidor) return fallo("este servicio no puede subir archivos a Meta");
+    const subida = await subidor(iphone, bytes, mime);
+    if (!subida.ok || !subida.id) return fallo(subida.error ?? "no se pudo subir el archivo a Meta");
+    const salida = aMeta(
+      { archivos: [{ iarchivo: subida.id, clase: leida.clase, ...(leida.pie ? { pie: leida.pie } : {}), ...(leida.nombre ? { nombre: leida.nombre } : {}), mime }] },
+      target,
+      { citar: leida.citar },
+    );
+    return salida.ok ? { envios: salida.envios, error: null } : fallo(salida.error);
   };
 
   /** POST /enviar: un mensaje iniciado por el negocio (texto si hay ventana; si no, plantilla). */
@@ -1022,8 +999,8 @@ ${withRoot}` : withRoot;
     if (peticion) {
       const armado = await bodyOfPeticion(peticion, target, iphone);
       if (armado.error) return Response.json({ error: armado.error }, { status: 400 });
-      const r = await sendBody(conv, armado.cuerpo, armado.texto, armado.tipo, target);
-      return Response.json({ iconversacion: conv.id, ok: r.ok, wamid: r.wamid, error: r.error }, { status: r.ok ? 200 : 502 });
+      const r = await enviarSalida(conv, target, armado.envios);
+      return Response.json({ iconversacion: conv.id, ok: r.ok, wamid: r.wamids[0] ?? null, error: r.error }, { status: r.ok ? 200 : 502 });
     }
     const r = await sendAConversacion(conv, target, String(b.texto ?? ""), null, template);
     return Response.json({ iconversacion: conv.id, ...r }, { status: r.ok ? 200 : 502 });
@@ -1130,7 +1107,7 @@ ${withRoot}` : withRoot;
         return new Response("JSON invalido", { status: 400 });
       }
       // Los usuarios con username (BSUID) llegan sin `from`: se normalizan para que no se pierdan.
-      const { payload: normalizado, bsuid } = normalizePayload(payload);
+      const { payload: normalizado, bsuid } = normalizarWebhook(payload);
       try {
         const r = await ingest(() => wa.procesarWebhook(normalizado));
         log("webhook", { entrantes: r.entrantes, nuevos: r.nuevos.length, estados: r.estados, eventos: r.eventos, bsuid });
@@ -1157,7 +1134,7 @@ ${withRoot}` : withRoot;
       const wamid = String(cuerpo.wamid ?? "").trim();
       if (!phoneId || !wamid) return Response.json({ error: "indica el numero (phoneId) y el mensaje (wamid)" }, { status: 400 });
       // Si Meta no lo acepta se dice: el CRM lo apunta como visto solo cuando de verdad se marco.
-      const sent = await cortesia(phoneId, bodyRead(wamid)).catch(() => null);
+      const sent = await cortesia(phoneId, cuerpoLeido(wamid)).catch(() => null);
       if (!sent?.ok) return Response.json({ error: "Meta no acepto el visto" }, { status: 502 });
       return Response.json({ ok: true, phoneId, wamid });
     }

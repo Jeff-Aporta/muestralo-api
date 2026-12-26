@@ -356,7 +356,7 @@ Deno.test("pagos: el link de pago se manda con el QR como imagen (WhatsApp no ac
   assertEquals(r.rama, "pago");
   assertEquals(r.medios?.length, 1, "el QR se manda como imagen aparte");
   const medio = r.medios![0]!;
-  assertEquals(medio.tipo, "image");
+  assertEquals(medio.tipo, "imagen");
   assertEquals(medio.mime, "image/png");
   assert(medio.contenido.startsWith("data:image/png;base64,"), "el PNG viaja en base64 (data URL)");
   assert(r.respuesta!.includes("https://bot.ejemplo#u-000001"), "el texto lleva el enlace corto");

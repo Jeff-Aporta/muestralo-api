@@ -23,8 +23,9 @@ import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.
 import type { ExtraRouteInput, ServerPlugin, ServerPluginDef, ServerPluginRuntime } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import { ahora, ctrl, fila, guardar, idNuevo, ms, porPk, validado } from "@Jeff-Aporta/DER/src/03-plugins/common/tablas.ts";
 import { whatsappPlugin } from "./index.ts";
+import { aMensaje, estadoDeMeta, leerWebhook } from "../../src/gateway/traductor.ts";
+import { ZMensaje } from "../../src/gateway/contrato.ts";
 import {
-  STATES_META,
   ORDER_STATES,
   WINDOW_HOURS,
   type WhatsappVerbs,
@@ -297,16 +298,15 @@ async function updateState(plugin: ServerPlugin, input: WaStateInput): Promise<W
   const d = validado<WaStateInput>(ZWaState, input);
   const m = await porWamid(plugin, d.wamid);
   if (!m) return null;
-  const state = STATES_META[d.status] ?? "fallido";
+  // Un estado que Meta estrene (o `deleted`, `warning`) no es un fallo: el mensaje se queda como estaba.
+  const state = estadoDeMeta(d.status);
+  if (!state) return m;
   if (ORDER_STATES[state] < ORDER_STATES[m.estado]) return m;
   const cambio: WaMessage = { ...m, estado: state, error: d.error ?? m.error, fhestado: d.fh ?? ahora() };
   const c = ctrl(plugin, "mensajes");
   await c.put(c.pojo(cambio));
   return cambio;
 }
-
-/** Los estados de Meta que son AVISO DE UN MENSAJE NUESTRO (los que se le delivered al CRM). */
-const NOTICE_STATES: Record<string, WaNotice["estado"]> = { sent: "enviado", delivered: "entregado", read: "leido", failed: "fallido" };
 
 /**
  * EL IDENTIFICADOR DE UN AVISO DE ESTADO: el mismo aviso da siempre el mismo id (asi se guarda UNA vez).
@@ -386,49 +386,35 @@ async function registrarEvent(plugin: ServerPlugin, field: string, payload: unkn
   return e;
 }
 
-/** El texto legible de un mensaje de Meta (texto, botón, lista, pie de foto, reacción o ubicación). */
-function textOf(m: Record<string, any>): string | null {
-  const t = m["text"]?.body ?? m["button"]?.text ?? m["interactive"]?.button_reply?.title ?? m["interactive"]?.list_reply?.title ?? m["image"]?.caption ?? m["video"]?.caption ?? m["document"]?.caption ?? m["reaction"]?.emoji ?? m["location"]?.name ?? null;
-  return t === null || t === undefined ? null : String(t);
-}
-
-/** Fecha ISO de un `timestamp` de Meta (segundos); ahora si no viene o no es válido. */
-function fhOf(ts: unknown): string {
-  const n = Number(ts);
-  return Number.isFinite(n) && n > 0 ? new Date(n * 1000).toISOString() : ahora();
-}
-
-/** Recorre el JSON del webhook de Meta: evento crudo por cambio, entrantes (idempotentes) y estados. */
+/**
+ * Recorre el JSON del webhook de Meta: evento crudo por cambio, entrantes (idempotentes) y estados.
+ *
+ * QUIEN LEE LA FORMA DE META ES EL TRADUCTOR (`leerWebhook`): aquí solo se guarda lo que él entrega. La hora de un
+ * entrante y la de un aviso de estado son las que registró Meta; solo si Meta no la dio se usa la de llegada.
+ */
 async function procesarWebhook(plugin: ServerPlugin, payload: unknown): Promise<WaWebhook> {
   const r: WaWebhook = { nuevos: [], entrantes: 0, estados: 0, eventos: 0 };
-  const inputs = ((payload as { entry?: unknown[] } | null)?.entry ?? []) as Record<string, any>[];
-  for (const entry of inputs) {
-    for (const change of (entry?.["changes"] ?? []) as Record<string, any>[]) {
-      const value = (change?.["value"] ?? {}) as Record<string, any>;
-      const iphone = value["metadata"]?.phone_number_id ? String(value["metadata"].phone_number_id) : null;
-      await registrarEvent(plugin, String(change?.["field"] ?? "desconocido"), value, iphone);
-      r.eventos++;
-      const contacts = (value["contacts"] ?? []) as Record<string, any>[];
-      for (const m of (value["messages"] ?? []) as Record<string, any>[]) {
-        if (!iphone || !m?.["from"] || !m?.["id"]) continue;
-        const contact = contacts.find((x) => x?.["wa_id"] === m["from"]) ?? contacts[0];
-        const e = await registrarIncoming(plugin, { iphone, waid: String(m["from"]), wamid: String(m["id"]), nombre: contact?.["profile"]?.name ?? null, tipo: String(m["type"] ?? "text"), texto: textOf(m), payload: m, fh: fhOf(m["timestamp"]), display: value["metadata"]?.["display_phone_number"] ?? null });
-        r.entrantes++;
-        if (e.nuevo) r.nuevos.push(e);
-      }
-      for (const s of (value["statuses"] ?? []) as Record<string, any>[]) {
-        if (!s?.["id"] || !s?.["status"]) continue;
-        const err = (s["errors"] ?? [])[0] as Record<string, any> | undefined;
-        const fh = fhOf(s["timestamp"]);
-        const reason = err ? `${err["code"] ?? ""} ${err["title"] ?? err["message"] ?? ""}`.trim() : null;
-        await updateState(plugin, { wamid: String(s["id"]), status: String(s["status"]), error: reason, fh });
-        // EL AVISO SE GUARDA UNO POR UNO (con su hora de Meta): el CRM lo quiere saber de cada paso, no solo del
-        // ultimo. Un aviso repetido no crea otra fila.
-        // Un estado que Meta estrene (o `deleted`, `warning`) NO es un fallo: no se le cuenta al CRM.
-        const notice = NOTICE_STATES[String(s["status"])];
-        if (notice) await registerNotice(plugin, { wamid: String(s["id"]), estado: notice, error: reason, fh, iphone });
-        r.estados++;
-      }
+  for (const cambio of leerWebhook(payload)) {
+    await registrarEvent(plugin, cambio.campo, cambio.valor, cambio.iphone);
+    r.eventos++;
+    for (const e of cambio.entrantes) {
+      if (!cambio.iphone) continue;
+      const registrado = await registrarIncoming(plugin, { iphone: cambio.iphone, waid: e.de, wamid: e.iexterno, nombre: e.nombre, tipo: e.tipoCanal, texto: e.legible, payload: e.crudo, fh: e.hora ?? ahora(), display: cambio.display });
+      r.entrantes++;
+      if (!registrado.nuevo) continue;
+      // El mismo mensaje en el contrato de DER: es lo que lee el resto del bot. Si no valida, se guarda igual (con su crudo).
+      const der = ZMensaje.safeParse(aMensaje(e, { id: registrado.mensaje.id, iempresa: registrado.app?.slug ?? "sin-app", ichat: registrado.conversacion.id, fhcre: registrado.mensaje.fhcre }));
+      const fallo = der.success ? null : `${der.error.issues[0]?.path.join(".") ?? ""}: ${der.error.issues[0]?.message ?? "no vale"}`;
+      r.nuevos.push({ ...registrado, der: der.success ? der.data : null, derError: fallo });
+    }
+    for (const s of cambio.estados) {
+      const fh = s.hora ?? ahora();
+      await updateState(plugin, { wamid: s.iexterno, status: s.status, error: s.error, fh });
+      // EL AVISO SE GUARDA UNO POR UNO (con su hora de Meta): el CRM lo quiere saber de cada paso, no solo del
+      // ultimo. Un aviso repetido no crea otra fila.
+      // Un estado que Meta estrene (o `deleted`, `warning`) NO es un fallo: no se le cuenta al CRM.
+      if (s.estado) await registerNotice(plugin, { wamid: s.iexterno, estado: s.estado, error: s.error, fh, iphone: cambio.iphone });
+      r.estados++;
     }
   }
   return r;

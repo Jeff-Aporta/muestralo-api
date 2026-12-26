@@ -10,9 +10,8 @@ import { createQueue } from "../../src/core/queue.ts";
 import { createGateway } from "../../src/gateway/gateway.ts";
 import { sign } from "../../src/gateway/signature.ts";
 import { createEnviador } from "../../src/gateway/graph.ts";
-import { bodyText } from "../../src/gateway/graph.ts";
 import type { Config } from "../../src/core/schemas.ts";
-import { extrasGateway } from "./_helpers.ts";
+import { cuerpoTexto, extrasGateway } from "./_helpers.ts";
 import type { Dispatch } from "../../src/core/schemas.ts";
 
 const SECRET = "app-secret-de-prueba";
@@ -116,7 +115,7 @@ Deno.test("bsuid: si Meta rechaza recipient por parámetro, se reintenta con to"
     return Promise.resolve(new Response(JSON.stringify({ messages: [{ id: "wamid.OK" }] }), { status: 200, headers: { "content-type": "application/json" } }));
   }) as typeof fetch;
   const send = createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0, intentos: 2 });
-  const r = await send(PH, bodyText(BSUID, "hola"));
+  const r = await send(PH, cuerpoTexto(BSUID, "hola"));
   assertEquals([r.ok, r.wamid], [true, "wamid.OK"]);
   assertEquals(orders.length, 2);
   assertEquals(orders[0]?.["recipient"], BSUID);

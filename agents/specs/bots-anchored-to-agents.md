@@ -60,7 +60,8 @@ Los intermediarios **no son bots**: son las herramientas de mensajería que cone
 | Intermediario | Dónde | Qué hace |
 | --- | --- | --- |
 | Webhook de Meta | `whatsapp/src/gateway.ts` | Recibe el webhook, verifica la firma, normaliza el mensaje y encola |
-| Envío por Graph API | `whatsapp/src/graph.ts` | Manda texto, medios, botones y plantillas; reintenta lo reintentable |
+| Traductor Meta ↔ mensaje de DER | `whatsapp/src/gateway/traductor.ts` | El único que conoce la forma de Meta: traduce lo que llega y lo que sale al mensaje de DER ([traductor-mensaje.md](traductor-mensaje.md)) |
+| Envío por Graph API | `whatsapp/src/graph.ts` | Manda los cuerpos que arma el traductor (y sube medios); reintenta lo reintentable |
 | Acortador y CDN | `whatsapp/src/shortener.ts`, `whatsapp/src/public.ts` | El enlace corto del cobro y el CDN propio del bot |
 | Firma y BSUID | `whatsapp/src/firma.ts`, `whatsapp/src/bsuid.ts` | La firma del webhook y el identificador de Meta |
 | Bus de mensajería | `whatsapp/src/bus.ts`, `whatsapp/src/central.ts` | El único camino de salida del sistema central |

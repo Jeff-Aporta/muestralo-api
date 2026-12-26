@@ -10,12 +10,10 @@
  * Este plugin es de ESTA app (ya no vive en el core): el bot es su único dueño y su base es su propia.
  */
 import { z } from "zod";
+import type { MensajeAtencion } from "../../src/gateway/contrato.ts";
 
 /** Estados de un mensaje (en español). `pendiente` = saliente en cola, aún sin respuesta de Meta. */
 export const STATES_WA = ["recibido", "pendiente", "enviado", "entregado", "leido", "fallido"] as const;
-
-/** Traducción de los estados de Meta (inglés) a los de la tabla (español). Lo desconocido es `fallido`. */
-export const STATES_META: Record<string, WaState> = { sent: "enviado", delivered: "entregado", read: "leido", failed: "fallido" };
 
 /** Orden de avance de un estado: uno menor nunca pisa a uno mayor (los webhooks llegan desordenados). */
 export const ORDER_STATES: Record<WaState, number> = { recibido: 0, pendiente: 1, enviado: 2, entregado: 3, leido: 4, fallido: 3 };
@@ -99,7 +97,17 @@ export type WaIncomingInput = { iphone: string; waid: string; wamid: string; nom
   display?: string | null | undefined };
 
 /** Resultado de registrar un entrante: `nuevo` false = repetido por un reintento de Meta (no se responde otra vez). */
-export type WaIncoming = { nuevo: boolean; mensaje: WaMessage; conversacion: WaConversation; contacto: WaContact; app: WaApp | null };
+export type WaIncoming = {
+  nuevo: boolean;
+  mensaje: WaMessage;
+  conversacion: WaConversation;
+  contacto: WaContact;
+  app: WaApp | null;
+  /** El mismo mensaje en el contrato de DER (solo en los nuevos que vienen de un webhook); `null` si no valida. */
+  der?: MensajeAtencion | null;
+  /** Por qué no validó (`ruta: motivo`), si `der` es `null`. */
+  derError?: string | null;
+};
 
 /** Un saliente: en cola (`pendiente`), aceptado por Meta (`enviado` + `wamid`) o `fallido` con su `error`. */
 export type WaOutgoingInput = { iconversacion: string; texto?: string | null | undefined; tipo?: string | undefined; wamid?: string | null | undefined; estado?: WaState | undefined; error?: string | null | undefined; payload?: unknown };

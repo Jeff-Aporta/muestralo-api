@@ -193,8 +193,8 @@ export type Config = {
  * servidores y una URL de 127.0.0.1 no la alcanza (el mensaje salía «enviado» pero nunca llegaba).
  */
 export type MedioDispatch = {
-  /** El tipo de medio (los que admite WhatsApp). */
-  tipo: "image" | "audio" | "video" | "sticker" | "document";
+  /** La clase de archivo, la del contrato del mensaje (`ZContenido.archivos[].clase`). */
+  tipo: "imagen" | "audio" | "video" | "documento" | "sticker";
   /** Los bytes en base64 (o el data URL entero). */
   contenido: string;
   /** El mime del archivo (`image/png`). */

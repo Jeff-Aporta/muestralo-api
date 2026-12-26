@@ -3,7 +3,8 @@
   "ambitos": {
     "whatsapp": {
       "deno_json": "agents/scripts/messaging/whatsapp/deno.json",
-      "der": "55a05712abacff0cf8d2a31f276d20544711ef9a"
+      "der": "55a05712abacff0cf8d2a31f276d20544711ef9a",
+      "contrato": "6e47cab0b33dcc03ce9f22eee704f93801447cd6"
     },
     "telegram": {
       "deno_json": "agents/scripts/messaging/telegram/deno.json",

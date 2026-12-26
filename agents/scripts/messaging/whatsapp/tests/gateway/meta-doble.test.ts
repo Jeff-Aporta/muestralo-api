@@ -4,8 +4,10 @@
  * cadena CRM → petición → cuerpo del bot → doble, está en `agents/specs/meta-doble.md`.
  */
 import { assert, assertEquals } from "@std/assert";
-import { bodyOf, respond, validateBody, validateMedia } from "../../src/gateway/meta-doble.ts";
-import { bodyText, createEnviador } from "../../src/gateway/graph.ts";
+import { respond, validateBody, validateMedia } from "../../src/gateway/meta-doble.ts";
+import { createEnviador } from "../../src/gateway/graph.ts";
+import { aMeta } from "../../src/gateway/traductor.ts";
+import { cuerpoTexto } from "./_helpers.ts";
 
 /** El cuerpo de un texto que vale (el caso bueno de la tabla). */
 const BODY_TEXT_OK = { messaging_product: "whatsapp", to: "573001112233", type: "text", text: { body: "hola" } };
@@ -199,17 +201,22 @@ Deno.test("el doble: un medio de un tipo que no vale responde 131053 y uno que p
   assertEquals(validateMedia("audio", "audio/ogg", 16 * 1024 * 1024).ok, true);
 });
 
-Deno.test("el doble: arma el cuerpo de una petición (la cadena del CRM: petición → cuerpo → doble)", () => {
-  const body = bodyOf({ tipo: "texto", texto: "hola" }, "573001112233");
+/** El primer cuerpo de Meta de un contenido (lo arma el traductor). */
+function cuerpoDe(contenido: Parameters<typeof aMeta>[0], opciones?: Parameters<typeof aMeta>[2]): Record<string, unknown> {
+  const salida = aMeta(contenido, "573001112233", opciones);
+  if (!salida.ok) throw new Error(salida.error);
+  return salida.envios[0]!.cuerpo;
+}
+
+Deno.test("el doble: juzga el cuerpo que arma el traductor (la cadena del CRM: contenido → cuerpo → doble)", () => {
+  const body = cuerpoDe({ texto: "hola" });
   assertEquals(body["type"], "text");
   assertEquals(body["to"], "573001112233");
   assertEquals(validateBody(body).ok, true);
 });
 
 Deno.test("el doble: el cuerpo con todo recortado a los límites de Meta sigue valiendo", () => {
-  const body = bodyOf({ tipo: "botones", texto: "elige", botones: [{ titulo: "x".repeat(30) }] }, "573001112233", {
-    trimToLimits: true,
-  });
+  const body = cuerpoDe({ texto: "elige", opciones: [{ titulo: "x".repeat(30) }] }, { idMensaje: "m1" });
   assertEquals(validateBody(body).ok, true);
 });
 
@@ -219,7 +226,7 @@ Deno.test("el bot: un cuerpo que Meta rechazaría NO llega a Meta (un intento, s
     calls.push(String(url));
     return Promise.resolve(new Response(JSON.stringify({ messages: [{ id: "wamid.OK" }] }), { status: 200 }));
   }) as typeof fetch;
-  const r = await createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0 })("PH1", bodyText("57300", "x".repeat(5000)));
+  const r = await createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0 })("PH1", { messaging_product: "whatsapp", to: "57300", type: "text", text: { body: "x".repeat(5000) } });
   assertEquals([r.ok, r.codigo, r.intentos], [false, 131009, 1]);
   assertEquals(calls.length, 0);
   assert(r.error?.includes("131009"));
@@ -236,7 +243,7 @@ Deno.test("el bot: un error PASAJERO de Meta se reintenta (y al segundo intento 
     const [status, json] = responses.shift() ?? [500, {}];
     return Promise.resolve(new Response(JSON.stringify(json), { status: status }));
   }) as typeof fetch;
-  const r = await createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0, intentos: 3 })("PH1", bodyText("57300", "hola"));
+  const r = await createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0, intentos: 3 })("PH1", cuerpoTexto("57300", "hola"));
   assertEquals([r.ok, r.wamid, r.intentos], [true, "wamid.OK", 2]);
   assertEquals(calls.length, 2);
 });
@@ -247,7 +254,7 @@ Deno.test("el doble: un acuse de lectura no es un mensaje y no se juzga", () => 
 });
 
 Deno.test("el bot: el texto del botón del enlace cabe ya en los 20 caracteres que admite Meta", () => {
-  const body = bodyOf({ tipo: "enlace", texto: "paga", botones: [{ titulo: "", url: "https://x.test" }] }, "573001112233");
+  const body = cuerpoDe({ texto: "paga" }, { enlace: "https://x.test" });
   const action = (body["interactive"] as Record<string, unknown>)["action"] as Record<string, unknown>;
   const parameters = action["parameters"] as Record<string, unknown>;
   assert((String(parameters["display_text"])).length <= 20);

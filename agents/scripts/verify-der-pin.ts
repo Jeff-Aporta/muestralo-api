@@ -57,7 +57,7 @@ function pinOf(route: string): { sha?: string; url?: string; error?: string } {
 }
 
 /** Un ambito declarado: un deno.json con su SHA. */
-type Ambito = { nombre: string; fichero: string; sha: string };
+type Ambito = { nombre: string; fichero: string; sha: string; contrato?: string };
 
 /** Los ambitos declarados en `PINES.json` (los bots). Los que no estan declarados son de la base. */
 function ambitosDeclared(): { ambitos: Ambito[]; errores: string[] } {
@@ -76,12 +76,14 @@ function ambitosDeclared(): { ambitos: Ambito[]; errores: string[] } {
   for (const [name, v] of Object.entries(bloque)) {
     const fichero = String(v?.deno_json ?? "").trim();
     const sha = String(v?.der ?? "").trim();
+    const contrato = String((v as { contrato?: string })?.contrato ?? "").trim();
     if (!fichero || !sha) {
       errors.push("PINES.json: el ambito " + name + " no declara deno_json y der");
       continue;
     }
     if (!/^[0-9a-f]{40}$/.test(sha)) errors.push("PINES.json: el ambito " + name + " no declara un SHA de 40 hex");
-    ambitos.push({ nombre: name, fichero: barra(fichero), sha });
+    if (contrato && !/^[0-9a-f]{40}$/.test(contrato)) errors.push("PINES.json: el contrato del ambito " + name + " no es un SHA de 40 hex");
+    ambitos.push({ nombre: name, fichero: barra(fichero), sha, ...(contrato ? { contrato } : {}) });
   }
   return { ambitos, errores: errors };
 }
@@ -124,6 +126,20 @@ for (const a of ambitos) {
   if (!h) errors.push("PINES.json: el ambito " + a.nombre + " declara " + a.fichero + ", que no existe");
   else if (h.sha !== a.sha) {
     errors.push("PINES.json: el ambito " + a.nombre + " declara " + a.sha + " y " + a.fichero + " lleva " + h.sha);
+  }
+}
+
+// El pin del CONTRATO del mensaje (`dist/contrato/` de DER): si un ambito lo declara, su deno.json lo importa con ese SHA.
+for (const a of ambitos) {
+  if (!a.contrato) continue;
+  try {
+    const conf = JSON.parse(readFileSync(join(RAIZ_REPO, a.fichero), "utf8"));
+    const url = String(conf?.imports?.["@Jeff-Aporta/contrato-mensaje/"] ?? "");
+    if (!url.includes("@" + a.contrato + "/")) {
+      errors.push("PINES.json: el ambito " + a.nombre + " declara el contrato " + a.contrato + " y " + a.fichero + " importa " + (url || "ninguno"));
+    }
+  } catch {
+    // El deno.json ilegible ya se reporta arriba.
   }
 }
 

@@ -12,7 +12,7 @@ aliases: [doble, meta, graph]
 ## Qué es
 
 Un **doble** de `POST /{phone_number_id}/messages` (la Cloud API de WhatsApp). Recibe el **cuerpo** que se iba a
-mandar (o la petición neutra, y arma él el cuerpo) y contesta lo que contestaría Meta: el `wamid` del mensaje, o el
+mandar y contesta lo que contestaría Meta: el `wamid` del mensaje, o el
 **error real de Meta** con su código, su mensaje, su tipo y su traza.
 
 No llama a Meta: sirve para probar el bot y el CRM **sin gastar cuota** y sin necesitar una cuenta de verdad.
@@ -23,6 +23,7 @@ No llama a Meta: sirve para probar el bot y el CRM **sin gastar cuota** y sin ne
 | Sus tipos | `agents/scripts/messaging/whatsapp/src/gateway/schemas.ts` |
 | Sus pruebas | `agents/scripts/messaging/whatsapp/tests/gateway/meta-doble.test.ts` |
 | Quién lo usa | el bot (`src/gateway/graph.ts`) y el CRM (por CDN, con su SHA pineado) |
+| Quién arma los cuerpos que juzga | el traductor: [traductor-mensaje.md](traductor-mensaje.md) |
 
 ## Qué garantiza
 
@@ -114,16 +115,17 @@ La regla de qué se reintenta es la del bot (`decide()` de `graph.ts`): el doble
 - si el doble dice que el cuerpo vale, se manda como siempre;
 - si dice que no, se devuelve el error real de Meta (con su código) **sin llamar a Meta** y **sin reintentar**.
 
-Los cuerpos los arma el propio doble (`bodyOf()`): el bot los pide **recortados** a los límites de Meta (`trimToLimits`),
-así que un texto de botón largo sale corto en vez de fallar. El CRM, en cambio, los pide **sin recortar**: así el doble
-puede decir que hay cuatro botones y no tres.
+El doble **solo juzga**: los cuerpos los arma el traductor ([traductor-mensaje.md](traductor-mensaje.md), `aMeta()`), que ya recorta
+a los límites de Meta lo que no cabe (así un texto de botón largo sale corto en vez de fallar) y pasa a lista las opciones que no
+caben en botones. Para probar un cuerpo que Meta rechazaría, la prueba escribe el cuerpo a mano. (Antes el doble tenía `bodyOf()` con
+una petición neutra; se borró al pasar al traductor.)
 
 ## Cómo lo usa el CRM
 
 El CRM lo consume **por CDN** (jsDelivr, con el SHA pineado en su `deno.json`): el mismo módulo, los mismos errores.
 Con él, el CRM puede
 
-1. **validar antes de gastar**: arma el cuerpo de la petición y se lo pasa al doble; si no vale, el asesor lee el
+1. **validar antes de gastar**: arma el cuerpo de la petición (con el traductor) y se lo pasa al doble; si no vale, el asesor lee el
    motivo **en palabras** (y no se gastó una llamada ni una cuota);
 2. **traducir el error**: cuando el bot devuelve un código de Meta, el API lo traduce a una frase (el código nunca
    se guarda tal cual).
@@ -133,7 +135,7 @@ Con él, el CRM puede
 El doble se baja por CDN: si arrastrara el alias desnudo de un repo que el CRM ya consume con OTRO pin, el CRM
 mixaría dos versiones de ese repo en el mismo import map (la trampa que `check-pines.mjs` del CRM vigila). Por eso:
 
-- `meta-doble.ts` solo importa `./bsuid.ts` (que no importa nada);
+- `meta-doble.ts` no importa nada (juzgar no necesita el contrato de DER: armar cuerpos es del traductor, que sí lo importa);
 - sus tipos viven en `src/gateway/schemas.ts` (que tampoco importa nada) y **no** en `src/core/schemas.ts`, que sí
   arrastra el alias desnudo de DER.
 

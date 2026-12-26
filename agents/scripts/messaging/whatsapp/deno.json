@@ -22,6 +22,7 @@
   },
   "imports": {
     "@Jeff-Aporta/DER/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@55a05712abacff0cf8d2a31f276d20544711ef9a/",
+    "@Jeff-Aporta/contrato-mensaje/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@6e47cab0b33dcc03ce9f22eee704f93801447cd6/dist/contrato/",
     "@jeff-aporta/deno-utils/": "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@d1f8990f204f9f07b6c705803dfac17bf5dbc17c/",
     "@Jeff-Aporta/wc-base/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/vendor-distributions/shared/",
     "@Jeff-Aporta/wc-diagrams/": "https://raw.githubusercontent.com/Jeff-Aporta/is-webcomponents/de72fa6916b42d91ee3e8bfecfbcbeb67c97114d/src/components/diagrams/schemas/",

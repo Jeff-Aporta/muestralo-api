@@ -16,7 +16,7 @@ import { createQueue } from "../../src/core/queue.ts";
 import { createGateway } from "../../src/gateway/gateway.ts";
 import { loadApps } from "../../src/gateway/apps.ts";
 import { fromFileUrl } from "@std/path";
-import { bodyTemplate } from "../../src/gateway/graph.ts";
+import { cuerpoPlantilla } from "../../src/gateway/traductor.ts";
 import { decide } from "../../src/gateway/graph.ts";
 import { isFailureFromTemplate } from "../../src/gateway/graph.ts";
 import { extrasGateway } from "../gateway/_helpers.ts";
@@ -111,7 +111,7 @@ Deno.test("W-3: con WA_PLANTILLAS=0 no sale nada (las plantillas están desactiv
 });
 
 Deno.test("W-3: la plantilla lleva sus parámetros ({{1}}, {{2}}…)", () => {
-  const body = bodyTemplate(PHONE, "aviso_pago_confirmado", "es", ["E1_P2_abc"]);
+  const body = cuerpoPlantilla(PHONE, "aviso_pago_confirmado", "es", ["E1_P2_abc"]);
   assertEquals(body["type"], "template");
   const t = body["template"] as { name: string; components: { type: string; parameters: { type: string; text: string }[] }[] };
   assertEquals(t.name, "aviso_pago_confirmado");

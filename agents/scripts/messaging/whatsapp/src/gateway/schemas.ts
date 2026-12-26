@@ -56,38 +56,3 @@ export type MetaContext = {
  */
 export type MetaProblem = { code: number; field: string; detail: string };
 
-/** Un botón o una fila de una lista (la «opción» del bot y del CRM). */
-export type MetaOption = { id?: string; titulo: string; descripcion?: string };
-
-/**
- * LA PETICIÓN NEUTRA DEL MENSAJE (la del bot y la del CRM): el doble arma el cuerpo de Meta con ella.
- *
- * Los nombres de los campos son los del contrato que ya usan el bot (`WaRequest`) y el CRM (`RequestWa`), para que
- * las dos peticiones se puedan pasar tal cual.
- */
-export type MetaRequest =
-  | { tipo: "texto"; texto: string; citar?: string }
-  | { tipo: "botones"; texto: string; botones: MetaOption[]; citar?: string }
-  | {
-    tipo: "lista";
-    texto: string;
-    /** El texto del botón que abre la lista (Meta lo exige). */
-    boton?: string;
-    secciones: { titulo?: string; filas: MetaOption[] }[];
-    citar?: string;
-  }
-  | { tipo: "enlace"; texto: string; botones: { titulo: string; url: string }[]; citar?: string }
-  | ({
-    tipo: "imagen" | "audio" | "video" | "sticker" | "documento";
-    /** El `media_id` que devolvió Meta al subir el archivo. */
-    mediaId?: string;
-    url?: string;
-    pie?: string;
-    nombre?: string;
-    mime?: string;
-    contenido?: string;
-  } & { citar?: string })
-  | { tipo: "ubicacion"; latitud: number; longitud: number; nombre: string; direccion?: string; citar?: string }
-  | { tipo: "contacto"; nombre: string; telefonos: string[]; citar?: string }
-  | { tipo: "reaccion"; emoji: string; idMensaje: string }
-  | { tipo: "plantilla"; nombre: string; idioma: string; parametros?: string[] };

@@ -101,6 +101,7 @@ una a una) y se siembran solo las pruebas mínimas del encargo.
 | [`agents/assistant-cli/assistant-wpp.md`](agents/assistant-cli/assistant-wpp.md) | Las reglas del asistente de WhatsApp (el canal, la política y el lineamiento de cada rama). |
 | [`agents/assistant-cli/assistant-tg.md`](agents/assistant-cli/assistant-tg.md) | Las reglas del asistente de Telegram. |
 | [`agents/specs/bots-anchored-to-agents.md`](agents/specs/bots-anchored-to-agents.md) | Los bots de mensajería anclados a `agents/`: qué son y dónde vive cada cosa. |
+| [`agents/specs/traductor-mensaje.md`](agents/specs/traductor-mensaje.md) | El traductor Meta ↔ mensaje de DER del bot de WhatsApp: el único módulo que conoce la forma de Meta. |
 | [`agents/runbooks/base-private-app-api.md`](agents/runbooks/base-private-app-api.md) | Crear la API privada de una app sobre esta base. |
 | [`agents/runbooks/app-root-for-the-bot.md`](agents/runbooks/app-root-for-the-bot.md) | Montar y refrescar la raíz en el bot. |
 | [`agents/runbooks/root-catalog.md`](agents/runbooks/root-catalog.md) | El catálogo de la raíz: exportar, calentar, buscar y cotizar. |
@@ -180,6 +181,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [cascada-respuesta-dsh](agents/specs/cascada-respuesta-dsh.md) — El QUÉ: cómo se redacta una respuesta con un modelo, qué modelos hay y qué pasa cuando uno falla.
 - [extension](agents/specs/extension.md) — El contrato que cumple la extension.ts de una API privada de una app para registrar su extensión sobre esta base.
 - [limits](agents/specs/limits.md) — Qué NO trae la base muestralo-api y de dónde sale lo que sí trae: la lógica de la app, sus datos y su raíz.
+- [traductor-mensaje](agents/specs/traductor-mensaje.md) — El traductor del bot de WhatsApp: el único módulo que conoce la forma de Meta; traduce lo que llega al mensaje de DER y lo que sale a los cuerpos de Meta; qué cabe en el canal se decide con ajustarA; la hora y el estado son los de Meta.
 - [meta-doble](agents/specs/meta-doble.md) — Un simulador de la Graph API de Meta: valida el cuerpo del mensaje como lo haría Meta y devuelve sus errores reales (131009, 131047, 131026, 131053…). Lo usan el bot y el CRM.
 - [root](agents/specs/root.md) — La convención root/: dónde vive cada cosa de una app (datos, contexto, scripts, runbooks y agentes) y qué se monta en el bot.
 - [worker](agents/specs/worker.md) — El worker de la base: salud, tareas y reinicio automático, y cómo garantiza que el servicio no se caiga.

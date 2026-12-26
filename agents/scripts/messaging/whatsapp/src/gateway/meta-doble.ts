@@ -1,15 +1,17 @@
 /**
  * EL DOBLE DE LA GRAPH API DE META (la Cloud API de WhatsApp).
  *
- * QUÉ ES: un simulador de `POST /{phone_number_id}/messages`. Recibe el CUERPO que se iba a mandar (o la petición
- * neutra, y arma él el cuerpo) y contesta lo que contestaría Meta: el `wamid` del mensaje, o el ERROR REAL de Meta
+ * QUÉ ES: un simulador de `POST /{phone_number_id}/messages`. Recibe el CUERPO que se iba a mandar y contesta lo que
+ * contestaría Meta: el `wamid` del mensaje, o el ERROR REAL de Meta
  * (131009, 131047, 131026, 131053, 132000…) con su código, su mensaje, su tipo y su traza. El doble NO llama a Meta:
  * sirve para probar el bot y el CRM sin gastar cuota y sin necesitar una cuenta de verdad.
  *
  * POR QUÉ ES UN MÓDULO QUE NO IMPORTA NADA: el CRM lo consume por CDN (jsDelivr, con el SHA pineado en su
  * `deno.json`). Si este fichero arrastrara el alias desnudo de DER o de `deno-utils`, el CRM mezclaría dos versiones
  * de un repo en el mismo import map: la trampa de los pines (`agents/herramientas/check-pines.mjs`). Los tipos están
- * en `./schemas.ts` (que tampoco importa nada) y el BSUID se lee con `./bsuid.ts` (que tampoco importa nada).
+ * en `./schemas.ts` (que tampoco importa nada). El doble SOLO JUZGA cuerpos: ARMARLOS es del traductor
+ * (`./traductor.ts`), que sí importa el contrato de DER. Hasta la versión anterior el doble también armaba el cuerpo
+ * (`bodyOf`, con la petición neutra `MetaRequest`); ese código se borró al pasar al traductor.
  *
  * LOS LÍMITES SON LOS DE META (no los del bot): el texto de un mensaje suelto admite 4096 caracteres; el de un
  * mensaje de botones o de un enlace, 1024; el de una lista, 4096; un botón de respuesta, 3 y con el título de 20
@@ -23,8 +25,7 @@
  *   - 131051: el tipo de mensaje no lo admite la Cloud API.
  * Los tres son DEFINITIVOS: no se reintentan (los reintenta solo quien clasifica, `decide()` de `graph.ts`).
  */
-import { esBsuid } from "./bsuid.ts";
-import type { MetaContext, MetaError, MetaOption, MetaProblem, MetaRequest, MetaResponse, MetaValidation } from "./schemas.ts";
+import type { MetaContext, MetaError, MetaProblem, MetaResponse, MetaValidation } from "./schemas.ts";
 
 /**
  * LOS LÍMITES QUE META PUBLICA (los que el doble hace cumplir). Van aquí y no en `schemas.ts` porque son DATOS, no
@@ -121,9 +122,6 @@ const DESCRIPTIONS: Record<number, string> = {
     "The number of variable parameter values included in the request did not match the number of variable parameters defined in the template.",
 };
 
-/** EL TEXTO DEL BOTÓN DEL ENLACE. Ojo con el tamaño: Meta admite 20 caracteres y este debe caber en ellos. */
-const CTA_TEXT = "Abrir el link";
-
 /** ¿Es un objeto? (la guarda para leer un cuerpo que no es de fiar). */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -149,11 +147,6 @@ function lengthOf(value: string): number {
   return [...value].length;
 }
 
-/** Recorta un texto al límite de Meta (por puntos de código: no parte un emoji por la mitad). */
-function trimTo(value: string, limit: number): string {
-  return [...value].slice(0, limit).join("");
-}
-
 /** La traza del doble: es local y se ve que es del doble (nadie la confunde con una de Meta). */
 function traceIdOf(body: unknown): string {
   const text = JSON.stringify(body) ?? "";
@@ -177,161 +170,6 @@ function faultOf(problem: MetaProblem, body: unknown): MetaError {
     details: problem.detail ? `${description} — ${problem.detail}` : description,
     fbtrace_id: traceIdOf(body),
   };
-}
-
-/**
- * EL CUERPO DE META, con el destinatario: si el destinatario es un BSUID, va en `recipient`; si es un teléfono, en
- * `to` (Meta acepta los dos).
- */
-export function withRecipient(body: Record<string, unknown>, target: string): Record<string, unknown> {
-  const c = { ...body };
-  if (esBsuid(target)) c["recipient"] = target;
-  else c["to"] = target;
-  return c;
-}
-
-/** El tipo de medio en el idioma de Meta (el del bot es en español). */
-function mediaType(tipo: string): string {
-  if (tipo === "documento") return "document";
-  if (tipo === "imagen") return "image";
-  return tipo;
-}
-
-/**
- * EL CUERPO DE META DE UNA PETICIÓN (sin el destinatario).
- *
- * `trimToLimits` recorta a los límites de Meta (lo que hace el bot: si un botón es más largo de 20 caracteres, se
- * acorta en vez de fallar). Sin él, el cuerpo sale tal cual: el doble lo juzga y dice lo que Meta diría.
- */
-function rawBody(request: MetaRequest, trimToLimits: boolean): Record<string, unknown> {
-  const base = { messaging_product: "whatsapp", recipient_type: "individual" };
-  switch (request.tipo) {
-    case "texto": {
-      const body: Record<string, unknown> = { ...base, type: "text", text: { preview_url: false, body: request.texto } };
-      if (request.citar) body["context"] = { message_id: request.citar };
-      return body;
-    }
-    case "botones": {
-      const buttons = trimToLimits ? request.botones.slice(0, META_LIMITS.buttons) : request.botones;
-      return {
-        ...base,
-        type: "interactive",
-        interactive: {
-          type: "button",
-          body: { text: request.texto },
-          action: {
-            buttons: buttons.map((button: MetaOption, i: number) => ({
-              type: "reply",
-              reply: {
-                id: button.id ?? String(i + 1),
-                title: trimToLimits ? trimTo(button.titulo, META_LIMITS.buttonTitle) : button.titulo,
-              },
-            })),
-          },
-        },
-      };
-    }
-    case "lista": {
-      const button = request.boton?.trim() || "Ver opciones";
-      const sections = request.secciones.map((section) => {
-        const rows = trimToLimits ? section.filas.slice(0, META_LIMITS.rows) : section.filas;
-        const title = section.titulo ?? "Opciones";
-        return {
-          title: trimToLimits ? trimTo(title, META_LIMITS.sectionTitle) : title,
-          rows: rows.map((row: MetaOption, i: number) => ({
-            id: row.id ?? String(i + 1),
-            title: trimToLimits ? trimTo(row.titulo, META_LIMITS.rowTitle) : row.titulo,
-            ...(row.descripcion
-              ? { description: trimToLimits ? trimTo(row.descripcion, META_LIMITS.rowDescription) : row.descripcion }
-              : {}),
-          })),
-        };
-      });
-      return {
-        ...base,
-        type: "interactive",
-        interactive: {
-          type: "list",
-          body: { text: request.texto },
-          action: { button: trimToLimits ? trimTo(button, META_LIMITS.listButton) : button, sections: sections },
-        },
-      };
-    }
-    case "enlace": {
-      const url = request.botones[0]?.url ?? "";
-      return {
-        ...base,
-        type: "interactive",
-        interactive: {
-          type: "cta_url",
-          body: { text: request.texto || url },
-          action: { name: "cta_url", parameters: { display_text: CTA_TEXT, url: url } },
-        },
-      };
-    }
-    case "imagen":
-    case "audio":
-    case "video":
-    case "sticker":
-    case "documento": {
-      const type = mediaType(request.tipo);
-      const medium: Record<string, unknown> = {};
-      if (request.mediaId) medium["id"] = request.mediaId;
-      else if (request.url) medium["link"] = request.url;
-      if (request.pie && type !== "sticker") {
-        medium["caption"] = trimToLimits ? trimTo(request.pie, META_LIMITS.caption) : request.pie;
-      }
-      if (type === "document" && request.nombre) medium["filename"] = request.nombre;
-      const body: Record<string, unknown> = { ...base, type: type, [type]: medium };
-      if (request.citar) body["context"] = { message_id: request.citar };
-      return body;
-    }
-    case "ubicacion":
-      return {
-        ...base,
-        type: "location",
-        location: {
-          latitude: request.latitud,
-          longitude: request.longitud,
-          name: request.nombre,
-          ...(request.direccion ? { address: request.direccion } : {}),
-        },
-      };
-    case "contacto": {
-      const card = {
-        name: { formatted_name: request.nombre, first_name: request.nombre },
-        phones: request.telefonos.map((phone) => {
-          const waId = phone.replace(/\D/g, "");
-          return waId.length > 10 ? { phone: `+${waId}`, type: "CELL", wa_id: waId } : { phone: phone, type: "CELL" };
-        }),
-      };
-      return { ...base, type: "contacts", contacts: [card] };
-    }
-    case "reaccion":
-      return { ...base, type: "reaction", reaction: { message_id: request.idMensaje, emoji: request.emoji } };
-    case "plantilla": {
-      const parameters = request.parametros ?? [];
-      const components = parameters.length
-        ? [{ type: "body", parameters: parameters.map((text) => ({ type: "text", text: text })) }]
-        : [];
-      return {
-        messaging_product: "whatsapp",
-        type: "template",
-        template: { name: request.nombre, language: { code: request.idioma }, components: components },
-      };
-    }
-  }
-}
-
-/**
- * EL CUERPO DE META DE UNA PETICIÓN (con el destinatario).
- *
- * `trimToLimits` a false (el valor por defecto) deja el cuerpo tal cual lo pidió quien lo mandó: así el doble puede
- * decir lo que Meta diría (por ejemplo, que el mensaje lleva cuatro botones). El bot lo llama con `true`: recorta a
- * los límites de Meta y así el mensaje sale (con los botones de más, acortados).
- */
-export function bodyOf(request: MetaRequest, target: string, options: { trimToLimits?: boolean } = {}): Record<string, unknown> {
-  return withRecipient(rawBody(request, options.trimToLimits === true), target);
 }
 
 /** El problema del texto de un mensaje suelto. */

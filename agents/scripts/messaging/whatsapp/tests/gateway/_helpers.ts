@@ -24,6 +24,7 @@ import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createTracking } from "../../src/payments/tracking.ts";
 import type { StatePaymentCrm } from "../../src/payments/crm-api.ts";
 import type { ComprobanteCrm } from "../../src/payments/crm-api.ts";
+import { aMeta } from "../../src/gateway/traductor.ts";
 import { PROMPT_GUARDIAN } from "../../src/core/guard.ts";
 import type { MedioPaymentCrm } from "../../src/payments/crm-api.ts";
 
@@ -479,4 +480,11 @@ export function profileFalse(context: ContextProfile | null = null): ClienteProf
     },
   };
   return Object.assign(client, { alimentados: fed });
+}
+
+/** El cuerpo de Meta de un texto (lo arma el traductor): para probar el envío sin repetir la forma de Meta. */
+export function cuerpoTexto(destino: string, texto: string): Record<string, unknown> {
+  const salida = aMeta({ texto }, destino);
+  if (!salida.ok) throw new Error(salida.error);
+  return salida.envios[0]!.cuerpo;
 }

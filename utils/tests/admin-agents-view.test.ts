@@ -77,7 +77,7 @@ async function montar(o: { conPolitica?: boolean; conContexto?: boolean } = {}) 
       ...(o.conPolitica === false ? {} : { politicas: policiesAdminAgents() }),
     },
   });
-  // Los verbos de los plugins de DER llegan como `any` (`Record<string, any>`): aquí se les pone su firma.
+  // Los verbos de los plugins de DER llegan sin tipo (un registro abierto): aquí se les pone su firma.
   const withRoles: EnriquecerSessionAdmin = (s: SessionInfo) => roles["conRoles"](s);
   const asignarEnApp: (iusuario: string, iapp: string, rol: string) => Promise<unknown> = roles["asignarEnApp"];
   const admin = mountAdminAgents({

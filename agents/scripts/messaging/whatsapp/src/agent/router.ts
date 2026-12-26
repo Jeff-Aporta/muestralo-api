@@ -757,7 +757,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
     let binario = "";
     for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     return [{
-      tipo: "image",
+      tipo: "imagen",
       contenido: `data:image/png;base64,${btoa(binario)}`,
       mime: "image/png",
       pie: "Escanea este código con la app de tu banco (o abre el link de arriba).",

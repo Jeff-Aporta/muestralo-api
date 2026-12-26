@@ -78,6 +78,7 @@
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@55a05712abacff0cf8d2a31f276d20544711ef9a/src/03-plugins/dat-url/schemas.ts": "63c6f55a94c82de36ddc745daea06af0b2037e312016e9e85d511030d8ee7641",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@55a05712abacff0cf8d2a31f276d20544711ef9a/src/03-plugins/dat-url/server.ts": "639e5fc4adf3a311a03e9e72e9f02bbbf447527cff26e40cc5185c0f767faa42",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@55a05712abacff0cf8d2a31f276d20544711ef9a/src/03-plugins/id-identity/schemas.ts": "1c455765231ad01008b3a763a3c9bf91bfb1ca167f1dce5614aee2c16eee0c7e",
+    "https://cdn.jsdelivr.net/gh/Jeff-Aporta/DER@6e47cab0b33dcc03ce9f22eee704f93801447cd6/dist/contrato/mensaje.js": "dc7baae7f344d3b65d843645202fb3bc271031185ce3ccd435bdeb836fbcbdcf",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@0aa2aa163af4a66aac9769a592bd9a6e7ae2cb8f/free-ai/keys.mjs": "22058c19a8841c2f8dc5a5de0bb297380686c8ae451d24bb155413ad2e1b91ab",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@0aa2aa163af4a66aac9769a592bd9a6e7ae2cb8f/free-ai/mod.mjs": "a036d0732cea67acca9d861d4be49aa67aa514f0311cbda1b24e863417d4e0a7",
     "https://cdn.jsdelivr.net/gh/Jeff-Aporta/deno-utils@0aa2aa163af4a66aac9769a592bd9a6e7ae2cb8f/free-ai/state.mjs": "9ece93f7f41bcf97af7a380945ba5ba89febf7b497329b9554ff77190ce33ab9",

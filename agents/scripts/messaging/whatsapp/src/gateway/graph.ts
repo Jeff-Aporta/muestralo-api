@@ -15,7 +15,8 @@
  * BOT: qué errores se reintentan y qué espera mínima se le pide a Meta (el throttling `131056`).
  */
 import { reintentar } from "@jeff-aporta/deno-utils/reintentos/reintentar.mjs";
-import { bodyOf, validateBody } from "./meta-doble.ts";
+import { validateBody } from "./meta-doble.ts";
+import { formularioMedio, leerRespuestaEnvio, variantes } from "./traductor.ts";
 import type { Decision } from "../core/schemas.ts";
 import type { Dispatch } from "../core/schemas.ts";
 import type { Enviador } from "../core/schemas.ts";
@@ -123,10 +124,10 @@ export function createEnviador(
               const res = await pedir(`https://graph.facebook.com/${version}/${iphone}/messages`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${tokenFor(iphone)}` }, body: JSON.stringify(c), signal: AbortSignal.timeout(20_000) });
               http = res.status;
               retryAfter = res.headers.get("retry-after") ? Number(res.headers.get("retry-after")) : null;
-              const json = await res.json().catch(() => ({})) as Record<string, any>;
-              if (res.ok) return { ok: true, wamid: json?.messages?.[0]?.id ?? null, error: null, codigo: null, intentos: n, reintentable: false };
-              code = typeof json?.error?.code === "number" ? json.error.code : null;
-              failure = `${code ?? http} ${json?.error?.message ?? res.statusText}`.trim().slice(0, 500);
+              const respuesta = leerRespuestaEnvio(await res.json().catch(() => ({})));
+              if (res.ok) return { ok: true, wamid: respuesta.wamid, error: null, codigo: null, intentos: n, reintentable: false };
+              code = respuesta.codigo;
+              failure = `${code ?? http} ${respuesta.mensaje ?? res.statusText}`.trim().slice(0, 500);
             } catch (e) {
               failure = `red: ${e instanceof Error ? e.message : String(e)}`.slice(0, 500);
             }
@@ -160,12 +161,6 @@ export function createEnviador(
 }
 
 /**
- * El destinatario viaja en `to` (un teléfono) o en `recipient` (un BSUID): Meta pide el BSUID en `recipient`.
- * Un teléfono nunca lleva punto, así que no hay ambigüedad.
- */
-export { withRecipient } from "./meta-doble.ts";
-
-/**
  * LOS DATOS DE UN NÚMERO EN META (el nombre verificado y el teléfono visible).
  *
  * Es lo que llena el estado de los números (para saber de dónde sale cada uno). Si Meta no contesta, se devuelve
@@ -192,81 +187,6 @@ export async function lookupNumberMeta(
   } catch {
     return null;
   }
-}
-
-/** Cuerpo de un texto libre (solo dentro de la ventana de 24 h). */
-export function bodyText(target: string, text: string, answerA?: string | null): Record<string, unknown> {
-  return bodyOf({ tipo: "texto", texto: text, ...(answerA ? { citar: answerA } : {}) }, target, { trimToLimits: true });
-}
-
-/**
- * EL MEDIO YA SUBIDO A META: una imagen, un audio, un video, un sticker o un documento.
- *
- * POR QUÉ: WhatsApp NO acepta el archivo en el mensaje. Los bytes se suben antes a Meta
- * (POST /{phone_number_id}/media, ver `crearSubidorMedio`) y el mensaje lleva el `media_id`.
- * Si se mandara la URL del API, Meta la descarga con SUS servidores (que no alcanzan 127.0.0.1) y
- * el mensaje queda con «Media upload error»: el wamid sale pero el cliente nunca lo ve.
- */
-export function bodyMedio(
-  target: string,
-  tipo: "image" | "audio" | "video" | "sticker" | "document",
-  mediaId: string,
-  pie?: string | null,
-  name?: string | null,
-): Record<string, unknown> {
-  // El tipo del bot va en español y el de Meta en inglés.
-  const propio = tipo === "document" ? "documento" : tipo === "image" ? "imagen" : tipo;
-  return bodyOf(
-    { tipo: propio, mediaId: mediaId, ...(pie ? { pie: pie } : {}), ...(name ? { nombre: name } : {}) },
-    target,
-    { trimToLimits: true },
-  );
-}
-
-/** Cuerpo de una imagen (el QR del pago). */
-export function bodyImage(target: string, mediaId: string, pie?: string | null): Record<string, unknown> {
-  return bodyMedio(target, "image", mediaId, pie);
-}
-
-/** Cuerpo de un enlace con botones (el que acompaña al link de pago). */
-export function bodyLink(target: string, url: string, text?: string | null): Record<string, unknown> {
-  return bodyOf({ tipo: "enlace", texto: text ?? url, botones: [{ titulo: "", url: url }] }, target, { trimToLimits: true });
-}
-
-/** Cuerpo de unos botones de respuesta. */
-export function bodyButtons(target: string, text: string, buttons: { id?: string; titulo: string }[]): Record<string, unknown> {
-  return bodyOf({ tipo: "botones", texto: text, botones: buttons }, target, { trimToLimits: true });
-}
-
-/** Cuerpo de una lista de opciones. `button` es el texto que la abre: sin él, Meta la rechaza (131009). */
-export function bodyList(target: string, text: string, secciones: { titulo?: string; filas: { id?: string; titulo: string; descripcion?: string }[] }[], button = "Ver opciones"): Record<string, unknown> {
-  return bodyOf(
-    { tipo: "lista", texto: text, secciones: secciones, ...(button ? { boton: button } : {}) },
-    target,
-    { trimToLimits: true },
-  );
-}
-
-/** Cuerpo de una ubicación. */
-export function bodyUbicacion(target: string, latitud: number, longitud: number, name: string, address?: string | null): Record<string, unknown> {
-  return bodyOf(
-    { tipo: "ubicacion", latitud: latitud, longitud: longitud, nombre: name, ...(address ? { direccion: address } : {}) },
-    target,
-    { trimToLimits: true },
-  );
-}
-
-/**
- * Cuerpo de una tarjeta de contacto. Meta exige, ademas del nombre completo, al menos una de sus partes (131009 si falta).
- * `wa_id` es lo que pinta el boton de escribirle: solo va con el numero completo (con indicativo).
- */
-export function bodyContact(target: string, name: string, phones: string[]): Record<string, unknown> {
-  return bodyOf({ tipo: "contacto", nombre: name, telefonos: phones }, target, { trimToLimits: true });
-}
-
-/** Cuerpo de una reacción a un mensaje. */
-export function bodyReaccion(target: string, idMessage: string, emoji: string): Record<string, unknown> {
-  return bodyOf({ tipo: "reaccion", idMensaje: idMessage, emoji: emoji }, target, { trimToLimits: true });
 }
 
 /** Los bytes de un contenido multimedia: acepta el data URL (`data:image/png;base64,...`) o base64 pelado. */
@@ -314,10 +234,7 @@ export function createSubidorMedio(version: string, tokenFor: (iphone: string) =
     try {
       // Meta pide MULTIPART con `messaging_product`, `type` y `file` (no cabeceras: con cabeceras
       // responde «(#100) The parameter messaging_product is required»).
-      const formulario = new FormData();
-      formulario.append("messaging_product", "whatsapp");
-      formulario.append("type", mime);
-      formulario.append("file", new Blob([bytes as unknown as BlobPart], { type: mime }), nameOfFile(mime));
+      const formulario = formularioMedio(bytes, mime, nameOfFile(mime));
       res = await pedir(`https://graph.facebook.com/${version}/${iphone}/media`, {
         method: "POST",
         headers: { "authorization": `Bearer ${token}` },
@@ -399,43 +316,4 @@ export function createDescargadorMedio(version: string, tokenFor: (iphone: strin
       return { ok: false, bytes: new Uint8Array(0), mime: null, error: `red: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300) };
     }
   };
-}
-
-/** Cuerpo de una plantilla aprobada (sirve fuera de la ventana). */
-export function bodyTemplate(target: string, name: string, language: string, parameters: string[] = []): Record<string, unknown> {
-  return bodyOf(
-    { tipo: "plantilla", nombre: name, idioma: language, parametros: parameters },
-    target,
-    { trimToLimits: true },
-  );
-}
-
-/**
- * Si el envío va con `recipient` (BSUID) y Meta lo rechaza por parámetro, se prueba con `to` (que también acepta
- * BSUIDs). Solo para los envíos con `recipient`: los de teléfono no se duplican.
- */
-export function variantes(body: Record<string, unknown>): Record<string, unknown>[] {
-  const dest = body["recipient"];
-  if (typeof dest !== "string" || !dest || body["to"]) return [body];
-  const { recipient, ...resto } = body;
-  return [body, { ...resto, to: recipient }];
-}
-
-/** Cuerpo de «leído + escribiendo…» de un entrante (cortesía: si falla, no pasa nada). */
-export function bodyRead(wamid: string): Record<string, unknown> {
-  return { messaging_product: "whatsapp", status: "read", message_id: wamid, typing_indicator: { type: "text" } };
-}
-
-/** Parte un texto largo en trozos de hasta `max` (Meta acepta 4096 caracteres por mensaje), por párrafos. */
-export function split(text: string, max = 4000): string[] {
-  const chunks: string[] = [];
-  let resto = text.trim();
-  while (resto.length > max) {
-    const corte = Math.max(resto.lastIndexOf("\n\n", max), resto.lastIndexOf("\n", max), resto.lastIndexOf(" ", max));
-    const i = corte > max / 2 ? corte : max;
-    chunks.push(resto.slice(0, i).trim());
-    resto = resto.slice(i).trim();
-  }
-  if (resto) chunks.push(resto);
-  return chunks;
 }

@@ -20,7 +20,7 @@ El servicio del VPS es `whatsapp-bot.service` (drop-in `80-agentes.conf`).
 
 | Carpeta | Qué es |
 | --- | --- |
-| `src/` | El bot: el gateway (`gateway.ts`), el envío por Graph API (`graph.ts`), el **doble de Meta** (`gateway/meta-doble.ts`), el bus (`bus.ts`), la voz (`stt.ts`), las ramas (`branches.ts`, `router.ts`), el prompt del canal (`dsh-bot.ts`), la **personalidad** (`personality.ts`) y la **cascada de respuesta con dsh** (`agent/acp.ts`, `agent/cascade.ts`) |
+| `src/` | El bot: el gateway (`gateway.ts`), el envío por Graph API (`graph.ts`), el **traductor Meta ↔ mensaje de DER** (`gateway/traductor.ts` y `gateway/contrato.ts`: lo único que conoce la forma de Meta), el **doble de Meta** (`gateway/meta-doble.ts`), el bus (`bus.ts`), la voz (`stt.ts`), las ramas (`branches.ts`, `router.ts`), el prompt del canal (`dsh-bot.ts`), la **personalidad** (`personality.ts`) y la **cascada de respuesta con dsh** (`agent/acp.ts`, `agent/cascade.ts`) |
 | `plugin/whatsapp/` | El plugin DER del canal: las tablas `whatsapp_*` (apps, números, contactos, conversaciones, mensajes, eventos) |
 | `config/branches.yml` | El registro de ramas: lo **mecánico** (el lineamiento de cada una está en `assistant-wpp.md`) |
 | `config/modelos-aprobados.json` | Los modelos que pasaron la prueba de entrada (los que pueden entrar en la cascada); lo escribe `scripts/prueba-entrada.ts` |
@@ -78,3 +78,10 @@ CDN: si arrastrara el alias desnudo de DER, el CRM mezclaría dos versiones de D
 
 El QUÉ (con la tabla de casos completa: CRM → petición → cuerpo del bot → doble) está en
 [`../../specs/meta-doble.md`](../../../specs/meta-doble.md).
+
+## El traductor del mensaje
+
+`src/gateway/traductor.ts` es el **único** módulo que conoce la forma de Meta: traduce lo que llega al mensaje de DER (`ZMensaje`) y lo que
+sale (`Contenido`) a los cuerpos de Meta, decide con `ajustarA` qué cabe en el canal (botones, lista o texto numerado) y toma la hora y el
+estado de los que registra Meta. El contrato se importa de DER (`src/gateway/contrato.ts`, pin `contrato` de `PINES.json`) y nunca se redefine.
+Detalle y tabla tipo de Meta → campo del contrato: [`../../specs/traductor-mensaje.md`](../../../specs/traductor-mensaje.md).
