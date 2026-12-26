@@ -45,6 +45,7 @@ import type { RowAssignment } from "./assignment.ts";
 import { signatureValida } from "./signature.ts";
 import { bodyRead } from "./graph.ts";
 import { forwardNotices } from "./estados-crm.ts";
+import { validateMedia } from "./meta-doble.ts";
 import { bodyTemplate } from "./graph.ts";
 import { bodyText } from "./graph.ts";
 import { bodyButtons } from "./graph.ts";
@@ -968,9 +969,14 @@ ${withRoot}` : withRoot;
         const tipo = peticion.tipo === "documento" ? "document" : peticion.tipo === "imagen" ? "image" : peticion.tipo;
         const bytes = bytesOfContent(peticion.contenido ?? "");
         if (!bytes?.length) return { cuerpo: {}, texto: "", tipo, error: "el archivo no vino: falta `contenido` con los bytes en base64" };
+        const mime = peticion.mime || mimeOfContent(peticion.contenido ?? "");
+        // EL DOBLE DE META JUZA EL ARCHIVO ANTES DE SUBIRLO: si Meta no lo admitiría (tipo o peso), no se sube.
+        const medio = validateMedia(peticion.tipo, mime, bytes.length);
+        if (!medio.ok) {
+          return { cuerpo: {}, texto: "", tipo, error: `${medio.error.code} ${medio.error.message}. ${medio.error.details}` };
+        }
         const subidor = deps.subirMedio;
         if (!subidor) return { cuerpo: {}, texto: "", tipo, error: "este servicio no puede subir archivos a Meta" };
-        const mime = peticion.mime || mimeOfContent(peticion.contenido ?? "");
         const subida = await subidor(iphone, bytes, mime);
         if (!subida.ok || !subida.id) return { cuerpo: {}, texto: "", tipo, error: subida.error ?? "no se pudo subir el archivo a Meta" };
         const body = bodyMedio(target, tipo, subida.id, peticion.pie ?? null, peticion.nombre ?? null);

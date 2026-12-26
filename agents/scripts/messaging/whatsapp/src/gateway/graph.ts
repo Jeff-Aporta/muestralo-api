@@ -15,7 +15,7 @@
  * BOT: qué errores se reintentan y qué espera mínima se le pide a Meta (el throttling `131056`).
  */
 import { reintentar } from "@jeff-aporta/deno-utils/reintentos/reintentar.mjs";
-import { esBsuid } from "./bsuid.ts";
+import { bodyOf, validateBody } from "./meta-doble.ts";
 import type { Decision } from "../core/schemas.ts";
 import type { Dispatch } from "../core/schemas.ts";
 import type { Enviador } from "../core/schemas.ts";
@@ -90,6 +90,21 @@ export function createEnviador(
     let failure = "sin intentos";
     let code: number | null = null;
     let reintentable = false;
+    // EL DOBLE DE META JUZGA EL CUERPO ANTES DE GASTARLO: si Meta lo iba a rechazar (131009, 131008, 131051…),
+    // no se llama a Meta. El error que se devuelve es el REAL de Meta, con su código, así que el que lo recibe
+    // (el CRM, el asesor) sabe qué pasó sin adivinar. Y es DEFINITIVO: se intenta UNA vez.
+    const judgement = validateBody(body);
+    if (!judgement.ok) {
+      const fault = judgement.error;
+      return {
+        ok: false,
+        wamid: null,
+        error: `${fault.code} ${fault.message}. ${fault.details}`.slice(0, 500),
+        codigo: fault.code,
+        intentos: 1,
+        reintentable: false,
+      };
+    }
     const bodies = variantes(body);
     try {
       // El módulo compartido es quien espera (creciente, con azar y respetando el `Retry-After`).
@@ -148,12 +163,7 @@ export function createEnviador(
  * El destinatario viaja en `to` (un teléfono) o en `recipient` (un BSUID): Meta pide el BSUID en `recipient`.
  * Un teléfono nunca lleva punto, así que no hay ambigüedad.
  */
-export function withRecipient(body: Record<string, unknown>, target: string): Record<string, unknown> {
-  const c = { ...body };
-  if (esBsuid(target)) c["recipient"] = target;
-  else c["to"] = target;
-  return c;
-}
+export { withRecipient } from "./meta-doble.ts";
 
 /**
  * LOS DATOS DE UN NÚMERO EN META (el nombre verificado y el teléfono visible).
@@ -186,9 +196,7 @@ export async function lookupNumberMeta(
 
 /** Cuerpo de un texto libre (solo dentro de la ventana de 24 h). */
 export function bodyText(target: string, text: string, answerA?: string | null): Record<string, unknown> {
-  const c: Record<string, unknown> = { messaging_product: "whatsapp", recipient_type: "individual", type: "text", text: { preview_url: false, body: text } };
-  if (answerA) c["context"] = { message_id: answerA };
-  return withRecipient(c, target);
+  return bodyOf({ tipo: "texto", texto: text, ...(answerA ? { citar: answerA } : {}) }, target, { trimToLimits: true });
 }
 
 /**
@@ -206,11 +214,13 @@ export function bodyMedio(
   pie?: string | null,
   name?: string | null,
 ): Record<string, unknown> {
-  const medio: Record<string, unknown> = { id: mediaId };
-  // El sticker no admite pie (Meta lo rechaza) y el documento necesita el nombre del archivo.
-  if (pie && tipo !== "sticker") medio["caption"] = pie;
-  if (tipo === "document" && name) medio["filename"] = name;
-  return withRecipient({ messaging_product: "whatsapp", recipient_type: "individual", type: tipo, [tipo]: medio }, target);
+  // El tipo del bot va en español y el de Meta en inglés.
+  const propio = tipo === "document" ? "documento" : tipo === "image" ? "imagen" : tipo;
+  return bodyOf(
+    { tipo: propio, mediaId: mediaId, ...(pie ? { pie: pie } : {}), ...(name ? { nombre: name } : {}) },
+    target,
+    { trimToLimits: true },
+  );
 }
 
 /** Cuerpo de una imagen (el QR del pago). */
@@ -220,44 +230,30 @@ export function bodyImage(target: string, mediaId: string, pie?: string | null):
 
 /** Cuerpo de un enlace con botones (el que acompaña al link de pago). */
 export function bodyLink(target: string, url: string, text?: string | null): Record<string, unknown> {
-  const body: Record<string, unknown> = { messaging_product: "whatsapp", recipient_type: "individual", type: "interactive", interactive: { type: "cta_url", body: { text: text ?? url }, action: { name: "cta_url", parameters: { display_text: "Abrir el link de pago", url } } } };
-  return withRecipient(body, target);
+  return bodyOf({ tipo: "enlace", texto: text ?? url, botones: [{ titulo: "", url: url }] }, target, { trimToLimits: true });
 }
 
 /** Cuerpo de unos botones de respuesta. */
 export function bodyButtons(target: string, text: string, buttons: { id?: string; titulo: string }[]): Record<string, unknown> {
-  const body: Record<string, unknown> = {
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    type: "interactive",
-    interactive: {
-      type: "button",
-      body: { text: text },
-      action: { buttons: buttons.slice(0, 3).map((b, i) => ({ type: "reply", reply: { id: b.id ?? String(i + 1), title: b.titulo.slice(0, 20) } })) },
-    },
-  };
-  return withRecipient(body, target);
+  return bodyOf({ tipo: "botones", texto: text, botones: buttons }, target, { trimToLimits: true });
 }
 
 /** Cuerpo de una lista de opciones. `button` es el texto que la abre: sin él, Meta la rechaza (131009). */
 export function bodyList(target: string, text: string, secciones: { titulo?: string; filas: { id?: string; titulo: string; descripcion?: string }[] }[], button = "Ver opciones"): Record<string, unknown> {
-  const body: Record<string, unknown> = {
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    type: "interactive",
-    interactive: {
-      type: "list",
-      body: { text: text },
-      action: { button: (button.trim() || "Ver opciones").slice(0, 20), sections: secciones.map((s) => ({ title: (s.titulo ?? "Opciones").slice(0, 24), rows: s.filas.slice(0, 10).map((f, i) => ({ id: f.id ?? String(i + 1), title: f.titulo.slice(0, 24), ...(f.descripcion ? { description: f.descripcion.slice(0, 72) } : {}) })) })) },
-    },
-  };
-  return withRecipient(body, target);
+  return bodyOf(
+    { tipo: "lista", texto: text, secciones: secciones, ...(button ? { boton: button } : {}) },
+    target,
+    { trimToLimits: true },
+  );
 }
 
 /** Cuerpo de una ubicación. */
 export function bodyUbicacion(target: string, latitud: number, longitud: number, name: string, address?: string | null): Record<string, unknown> {
-  const body: Record<string, unknown> = { messaging_product: "whatsapp", recipient_type: "individual", type: "location", location: { latitude: latitud, longitude: longitud, name: name, ...(address ? { address: address } : {}) } };
-  return withRecipient(body, target);
+  return bodyOf(
+    { tipo: "ubicacion", latitud: latitud, longitud: longitud, nombre: name, ...(address ? { direccion: address } : {}) },
+    target,
+    { trimToLimits: true },
+  );
 }
 
 /**
@@ -265,20 +261,12 @@ export function bodyUbicacion(target: string, latitud: number, longitud: number,
  * `wa_id` es lo que pinta el boton de escribirle: solo va con el numero completo (con indicativo).
  */
 export function bodyContact(target: string, name: string, phones: string[]): Record<string, unknown> {
-  const tarjeta = {
-    name: { formatted_name: name, first_name: name },
-    phones: phones.map((t) => {
-      const waId = t.replace(/\D/g, "");
-      return waId.length > 10 ? { phone: `+${waId}`, type: "CELL", wa_id: waId } : { phone: t, type: "CELL" };
-    }),
-  };
-  const body: Record<string, unknown> = { messaging_product: "whatsapp", recipient_type: "individual", type: "contacts", contacts: [tarjeta] };
-  return withRecipient(body, target);
+  return bodyOf({ tipo: "contacto", nombre: name, telefonos: phones }, target, { trimToLimits: true });
 }
 
 /** Cuerpo de una reacción a un mensaje. */
 export function bodyReaccion(target: string, idMessage: string, emoji: string): Record<string, unknown> {
-  return withRecipient({ messaging_product: "whatsapp", recipient_type: "individual", type: "reaction", reaction: { message_id: idMessage, emoji } }, target);
+  return bodyOf({ tipo: "reaccion", idMensaje: idMessage, emoji: emoji }, target, { trimToLimits: true });
 }
 
 /** Los bytes de un contenido multimedia: acepta el data URL (`data:image/png;base64,...`) o base64 pelado. */
@@ -415,8 +403,11 @@ export function createDescargadorMedio(version: string, tokenFor: (iphone: strin
 
 /** Cuerpo de una plantilla aprobada (sirve fuera de la ventana). */
 export function bodyTemplate(target: string, name: string, language: string, parameters: string[] = []): Record<string, unknown> {
-  const components = parameters.length ? [{ type: "body", parameters: parameters.map((t) => ({ type: "text", text: t })) }] : [];
-  return withRecipient({ messaging_product: "whatsapp", type: "template", template: { name: name, language: { code: language }, components } }, target);
+  return bodyOf(
+    { tipo: "plantilla", nombre: name, idioma: language, parametros: parameters },
+    target,
+    { trimToLimits: true },
+  );
 }
 
 /**

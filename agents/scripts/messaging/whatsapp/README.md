@@ -20,7 +20,7 @@ El servicio del VPS es `whatsapp-bot.service` (drop-in `80-agentes.conf`).
 
 | Carpeta | Qué es |
 | --- | --- |
-| `src/` | El bot: el gateway (`gateway.ts`), el envío por Graph API (`graph.ts`), el bus (`bus.ts`), la voz (`stt.ts`), las ramas (`branches.ts`, `router.ts`), el prompt del canal (`dsh-bot.ts`), la **personalidad** (`personality.ts`) y la **cascada de respuesta con dsh** (`agent/acp.ts`, `agent/cascade.ts`) |
+| `src/` | El bot: el gateway (`gateway.ts`), el envío por Graph API (`graph.ts`), el **doble de Meta** (`gateway/meta-doble.ts`), el bus (`bus.ts`), la voz (`stt.ts`), las ramas (`branches.ts`, `router.ts`), el prompt del canal (`dsh-bot.ts`), la **personalidad** (`personality.ts`) y la **cascada de respuesta con dsh** (`agent/acp.ts`, `agent/cascade.ts`) |
 | `plugin/whatsapp/` | El plugin DER del canal: las tablas `whatsapp_*` (apps, números, contactos, conversaciones, mensajes, eventos) |
 | `config/branches.yml` | El registro de ramas: lo **mecánico** (el lineamiento de cada una está en `assistant-wpp.md`) |
 | `config/modelos-aprobados.json` | Los modelos que pasaron la prueba de entrada (los que pueden entrar en la cascada); lo escribe `scripts/prueba-entrada.ts` |
@@ -65,3 +65,16 @@ El CRM no tiene el token de Meta: lo pide al bot por dos rutas de administració
 Un número que este servicio no conoce, o un campo que no vale, es `400` con su motivo; si Meta falla es `502`
 con su motivo (nunca con el token). El CÓMO está en
 [`../../runbooks/perfil-negocio-del-crm.md`](../../../runbooks/perfil-negocio-del-crm.md).
+
+## El doble de Meta (el cuerpo se juzga antes de gastarlo)
+
+`src/gateway/meta-doble.ts` es un **simulador de la Graph API de Meta**: valida el cuerpo del mensaje como lo haría
+Meta (los campos obligatorios, los tipos y los largos) y devuelve sus errores reales (`131009`, `131047`, `131026`,
+`131053`…). El bot lo usa **antes** de llamar a Meta (un rechazo definitivo se intenta una vez y no gasta cuota), y
+el CRM lo consume **por CDN** para poder validar lo que va a mandar y traducir el error a palabras.
+
+Los tipos del doble están en `src/gateway/schemas.ts` (y no en `src/core/schemas.ts`) porque este módulo se baja por
+CDN: si arrastrara el alias desnudo de DER, el CRM mezclaría dos versiones de DER en su import map.
+
+El QUÉ (con la tabla de casos completa: CRM → petición → cuerpo del bot → doble) está en
+[`../../specs/meta-doble.md`](../../../specs/meta-doble.md).

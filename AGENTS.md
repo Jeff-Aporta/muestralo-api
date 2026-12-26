@@ -180,6 +180,7 @@ herramientas. El bot (`muestralo-wpp`) la monta en solo lectura y arranca el age
 - [cascada-respuesta-dsh](agents/specs/cascada-respuesta-dsh.md) — El QUÉ: cómo se redacta una respuesta con un modelo, qué modelos hay y qué pasa cuando uno falla.
 - [extension](agents/specs/extension.md) — El contrato que cumple la extension.ts de una API privada de una app para registrar su extensión sobre esta base.
 - [limits](agents/specs/limits.md) — Qué NO trae la base muestralo-api y de dónde sale lo que sí trae: la lógica de la app, sus datos y su raíz.
+- [meta-doble](agents/specs/meta-doble.md) — Un simulador de la Graph API de Meta: valida el cuerpo del mensaje como lo haría Meta y devuelve sus errores reales (131009, 131047, 131026, 131053…). Lo usan el bot y el CRM.
 - [root](agents/specs/root.md) — La convención root/: dónde vive cada cosa de una app (datos, contexto, scripts, runbooks y agentes) y qué se monta en el bot.
 - [worker](agents/specs/worker.md) — El worker de la base: salud, tareas y reinicio automático, y cómo garantiza que el servicio no se caiga.
 
