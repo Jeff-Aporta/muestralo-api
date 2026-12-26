@@ -65,10 +65,10 @@ const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * espere el módulo compartido (que es quien espera).
  */
 class RetryableFailure extends Error {
-  readonly answer: { headers: Headers };
+  readonly respuesta: { headers: Headers };
   constructor(message: string, esperaMs: number) {
     super(message);
-    this.answer = { headers: new Headers(esperaMs > 0 ? { "retry-after": String(esperaMs / 1000) } : {}) };
+    this.respuesta = { headers: new Headers(esperaMs > 0 ? { "retry-after": String(esperaMs / 1000) } : {}) };
   }
 }
 
