@@ -6,6 +6,8 @@
  *   - RECHAZA: si el despertador está apagado, si no hay app que atienda el número, si esa app está apagada o si
  *     no hay a quién dejar la recomendación, NO se despierta nada y NO se manda nada. El mensaje ya está guardado
  *     en la SQLite del bot (eso lo hizo el webhook, antes que esto).
+ *   - PREGUNTA AL GUARDIÁN del CRM: si el mensaje está marcado, o no se pudo revisar, no se despierta nada y lo atiende una
+ *     persona. Del historial, la sesión solo lee los mensajes del cliente que el guardián dio por normales.
  *   - DESPIERTA: abre UNA sesión de `dsh` ACOTADA: el perfil de la app, su carpeta como sitio de trabajo, un
  *     corte de tiempo y un CONTEXTO MÍNIMO (los md de la app + los últimos turnos + el mensaje que llegó).
  *   - DEJA RECOMENDACIONES: lo que devuelve son TEXTO y ACCIONES para el asesor. Se guardan en la SQLite del bot
@@ -27,6 +29,7 @@ import {
   type Recomendacion,
   type ResultadoDespertador,
 } from "../core/schemas.ts";
+import { asData, cleanTurns, clientMessages, type Guardian } from "../core/guard.ts";
 import type { Launcher } from "./launcher.ts";
 import type { ClienteCrm } from "../payments/crm-api.ts";
 
@@ -36,6 +39,8 @@ export type DepsDespertador = {
   launcher: Launcher;
   crm: ClienteCrm;
   apps: AppDef[];
+  /** Dice si un mensaje es peligroso (se lo pregunta al CRM). */
+  guardian: Guardian;
   /** El modelo (o pila de modelos) que se usa para la sesión. */
   modelo: string;
 };
@@ -99,10 +104,10 @@ export function buildPrompt(app: AppDef, docs: string, e: EntradaDespertador): s
     docs ? `\n## Documentos de la app\n${docs}` : "",
     "",
     "## Conversación (últimos turnos)",
-    historial || "(no hay turnos anteriores)",
+    historial ? asData(historial) : "(no hay turnos anteriores)",
     "",
     "## Mensaje que acaba de llegar",
-    e.texto || "(sin texto: es una nota de voz o un medio)",
+    e.texto ? asData(e.texto) : "(sin texto: es una nota de voz o un medio)",
     "",
     "## Lo que tienes que devolver",
     "Responde SOLO con un JSON de esta forma, sin texto antes ni después:",
@@ -153,8 +158,10 @@ export function createDespertador(deps: DepsDespertador): Despertador {
     if (!app) return { estado: "rechazado", motivo: `no hay app que atienda el numero (${e.slugApp})`, n: 0 };
     if (!app.activo) return { estado: "rechazado", motivo: `la app ${app.slug} esta apagada`, n: 0 };
     if (!deps.crm.hay) return { estado: "rechazado", motivo: "no hay CRM donde dejar la recomendacion", n: 0 };
+    const { clase, limpios } = await deps.guardian({ icuenta: e.iphone, wamid: e.wamid, previos: clientMessages(e.turnos, e.wamid) });
+    if (clase !== "normal") return { estado: "rechazado", motivo: clase ? `mensaje marcado (${clase})` : "sin revisar: lo atiende una persona", n: 0 };
     const docs = readAppDocs(app);
-    const prompt = buildPrompt(app, docs, e);
+    const prompt = buildPrompt(app, docs, { ...e, turnos: cleanTurns(e.turnos, limpios) });
     const recorte = Math.max(2000, deps.cfg.despertadorMaxChars);
     const contexto = prompt.length > recorte ? prompt.slice(0, recorte) : prompt;
     let salida = "";

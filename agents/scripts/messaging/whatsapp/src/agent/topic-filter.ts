@@ -29,6 +29,7 @@
  *
  * Ver `specs/prueba-app.md` (el QUÉ) y `specs/whatsapp.md`.
  */
+import { asData } from "../core/guard.ts";
 import { log } from "../core/log.ts";
 import { logFailure } from "../core/log.ts";
 import { readJson } from "../core/json-file.ts";
@@ -231,7 +232,7 @@ export function createDecideTopic(launcher: Launcher, op: { modelo: string; perf
       outside.length ? outside.map((e) => `- ${e}`).join("\n") : "- (sin ejemplos)",
       "",
       "## Ultimo mensaje de la persona",
-      text,
+      asData(text),
       "",
       "Responde solo:",
     ].join("\n");

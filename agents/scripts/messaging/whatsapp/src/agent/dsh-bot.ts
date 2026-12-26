@@ -5,6 +5,7 @@
  * sostiene) + historial + último mensaje. El modelo lo elige el registro de bifurcaciones (`charla.pila`,
  * hoy `minimax-m3` —MiniMax M3 sin razonamiento— con `qwen` de OpenRouter de respaldo).
  */
+import { asData } from "../core/guard.ts";
 import { POLICY_CANAL } from "./policy.ts";
 import { loadPersonalidad, RESERVAS } from "./personality.ts";
 import { createLauncher } from "./launcher.ts";
@@ -147,10 +148,10 @@ export function assemblePrompt(contrato: string, turns: Turn[], esDueno = false,
     history.length > window.length
       ? `## Historial (los ultimos ${window.length} turnos, mas antiguo primero)`
       : "## Historial (mas antiguo primero)",
-    previos || "(sin mensajes previos)",
+    previos ? asData(previos) : "(sin mensajes previos)",
     "",
     "## Ultimo mensaje del usuario",
-    last,
+    asData(last),
     "",
     "## Idioma (esta es la ultima instruccion)",
     RULE_LANGUAGE,

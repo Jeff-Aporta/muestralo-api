@@ -1,6 +1,6 @@
 /**
  * REGISTRO DE INTENTOS DE PROMPT-INJECTION: cada mensaje que el filtro bloquea queda anotado (quién, cuándo,
- * por qué y un extracto corto). No es un error del sistema: es un intento de abuso, y se guarda aparte.
+ * por qué y el id del mensaje; el texto solo está en el chat del CRM). No es un error del sistema: es un intento de abuso, y se guarda aparte.
  */
 import { writeJson } from "./json-file.ts";
 import { readJson } from "./json-file.ts";

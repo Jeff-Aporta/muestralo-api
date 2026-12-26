@@ -35,7 +35,7 @@ import { createTracking } from "../../src/payments/tracking.ts";
 import { loadRegistry } from "../../src/gateway/branches.ts";
 import { normalizaLanguage } from "../../src/agent/language.ts";
 import { saysCount } from "../../src/agent/roots.ts";
-import { acortadorFalse, classifierFalse, crmClientFalse, configOfTest, launcherFalse } from "../gateway/_helpers.ts";
+import { guardianFalse, acortadorFalse, classifierFalse, crmClientFalse, configOfTest, launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
 
 const REGISTRY = fromFileUrl(new URL("../../config/branches.yml", import.meta.url));
@@ -47,6 +47,7 @@ async function montar(responses: Record<string, string> = {}) {
   const launcher = launcherFalse(responses);
   const crm = crmClientFalse();
   const enrutador = createEnrutador({
+    guardian: guardianFalse(),
     cfg,
     registro: loadRegistry(REGISTRY),
     lanzador: launcher,
@@ -216,6 +217,7 @@ Deno.test("idioma: el enrutador devuelve el idioma del cliente (lo dice el model
   const dir = await Deno.makeTempDir();
   const cfg = configOfTest(dir);
   const enrutador = createEnrutador({
+    guardian: guardianFalse(),
     cfg,
     registro: loadRegistry(REGISTRY),
     lanzador: launcherFalse(),

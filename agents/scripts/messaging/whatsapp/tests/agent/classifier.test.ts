@@ -18,7 +18,7 @@ import { createStorageOtp } from "../../src/clients/otp.ts";
 import { createPending } from "../../src/core/pending.ts";
 import { readRegistry } from "../../src/gateway/branches.ts";
 import { createTracking } from "../../src/payments/tracking.ts";
-import { crmClientFalse } from "../gateway/_helpers.ts";
+import { guardianFalse, crmClientFalse } from "../gateway/_helpers.ts";
 import { configOfTest } from "../gateway/_helpers.ts";
 import { launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
@@ -71,6 +71,7 @@ async function montar(fetchFalse: typeof fetch, timeoutMs = 200) {
   const launcher = launcherFalse();
   const crm = crmClientFalse();
   const enrutador = createEnrutador({
+    guardian: guardianFalse(),
     cfg,
     registro: registry,
     lanzador: launcher,

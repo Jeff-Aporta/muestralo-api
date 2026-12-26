@@ -20,7 +20,7 @@ Deno.test("dsh: el prompt lleva contrato, reglas del canal, historial y el últi
   assert(p.startsWith("# Contrato X"));
   assert(p.includes("Canal: WhatsApp"));
   assert(p.includes("Usuario: hola\nTu: ¿qué tal?"));
-  assert(p.includes("## Ultimo mensaje del usuario\n¿precio?"));
+  assert(p.split("## Ultimo mensaje del usuario")[1]?.split("\n")[2] === "¿precio?", "el último mensaje va entre sus marcas de dato");
 });
 
 Deno.test("dsh: leerEnv entiende export, comillas y vacíos; sin fichero da {}", async () => {

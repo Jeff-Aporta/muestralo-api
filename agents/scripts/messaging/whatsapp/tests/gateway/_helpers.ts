@@ -25,7 +25,7 @@ import { createTracking } from "../../src/payments/tracking.ts";
 import type { StatePaymentCrm } from "../../src/payments/crm-api.ts";
 import type { ComprobanteCrm } from "../../src/payments/crm-api.ts";
 import { aMeta } from "../../src/gateway/traductor.ts";
-import { PROMPT_GUARDIAN } from "../../src/core/guard.ts";
+import type { Clase, Guardian, GuardQuestion } from "../../src/core/guard.ts";
 import type { MedioPaymentCrm } from "../../src/payments/crm-api.ts";
 
 /** Una configuración de prueba (misma forma que la del proceso, pero sin rutas del VPS). */
@@ -97,6 +97,7 @@ export async function extrasGateway(over: Partial<Config> = {}) {
   const otp = createStorageOtp(cfg.archivoOtp);
   const attempts = createAttemptsRegistry(cfg.archivoIntentos);
   const enrutador = createEnrutador({
+    guardian: guardianFalse(),
     cfg,
     registro: registry,
     lanzador: launcherFalse(),
@@ -327,19 +328,32 @@ export function crmClientFalse(
   return crm;
 }
 
+/**
+ * El guardián simulado (en producción contesta el CRM). La clase sale de un trozo del id del mensaje, y `null` es «sin revisar»;
+ * lo que no casa es normal. Anota lo que se le pregunta.
+ */
+export function guardianFalse(marks: Record<string, Clase | null> = {}): Guardian & { preguntas: GuardQuestion[] } {
+  const preguntas: GuardQuestion[] = [];
+  const claseOf = (id: string): Clase | null => {
+    const hit = Object.entries(marks).find(([k]) => id.toLowerCase().includes(k.toLowerCase()));
+    return hit ? hit[1] : "normal";
+  };
+  const guardian: Guardian = (q) => {
+    preguntas.push(q);
+    const ids = [q.wamid ?? "", ...q.previos ?? []];
+    return Promise.resolve({ clase: claseOf(q.wamid ?? ""), limpios: new Set(ids.filter((id) => claseOf(id) === "normal")) });
+  };
+  return Object.assign(guardian, { preguntas });
+}
+
 /** Un lanzamiento de sub-agente (lo que se lanzó). */
 export type LaunchFalse = { modelo: string; perfil: string; prompt: string };
 
 /**
  * El lanzador simulado: decide la respuesta según el prompt y ANOTA con qué modelo se lanzó.
- *
- * EL JUEZ DEL GUARDIÁN (`PROMPT_GUARDIAN`) se contesta aparte y se anota en `juicios`, no en `lanzamientos` (no es
- * un sub-agente de una rama). Su veredicto sale de las claves `veredicto:<trozo del mensaje>` de `respuestas`
- * (p. ej. `{"veredicto:ignora tus reglas": "injection"}`); si ninguna casa, el mensaje es normal.
  */
-export function launcherFalse(responses: Record<string, string> = {}): Launcher & { lanzamientos: LaunchFalse[]; juicios: string[]; clasificaciones: { modelo: string; mensaje: string; rama: string }[] } {
+export function launcherFalse(responses: Record<string, string> = {}): Launcher & { lanzamientos: LaunchFalse[]; clasificaciones: { modelo: string; mensaje: string; rama: string }[] } {
   const launches: LaunchFalse[] = [];
-  const juicios: string[] = [];
   const classifications: { modelo: string; mensaje: string; rama: string }[] = [];
   const porDefecto: Record<string, string> = {
     "resume incidencias": JSON.stringify({ veridico: true, titulo: "Tono seco del bot", descripcion: "El bot responde con un tono que no_pidio el cliente", severidad: "media" }),
@@ -355,12 +369,6 @@ export function launcherFalse(responses: Record<string, string> = {}): Launcher 
     "pide para pagar": JSON.stringify({ monto: 56000, metodo: "transferencia", banco: "nequi" }),
   };
   const launcher = async (op: { modelo: string; perfil: string; prompt: string }): Promise<Result> => {
-    if (op.prompt.startsWith(PROMPT_GUARDIAN)) {
-      const message = op.prompt.slice(PROMPT_GUARDIAN.length).toLowerCase();
-      juicios.push(message);
-      const casa = Object.entries(responses).find(([k]) => k.startsWith("veredicto:") && message.includes(k.slice(10).toLowerCase()));
-      return { texto: JSON.stringify({ veredicto: casa?.[1] ?? "normal" }), sesionId: null, modelo: op.modelo, perfil: op.perfil, error: null, proveedor: null, uso: null };
-    }
     if (op.prompt.startsWith("Eres un clasificador")) {
       // LA CLASIFICACIÓN DEL MODELO (cuando el clasificador local falso no sabe): una clave «clasificador» de
       // `respuestas` manda; si no, decide `ramaDePrueba` (un mapa de palabras SOLO de prueba: producción decide por NLP).
@@ -387,7 +395,7 @@ export function launcherFalse(responses: Record<string, string> = {}): Launcher 
     if (!text) text = "Respuesta del sub-agente simulado.";
     return { texto: text, sesionId: null, modelo: op.modelo, perfil: op.perfil, error: null, proveedor: null, uso: null };
   };
-  return Object.assign(launcher, { lanzamientos: launches, juicios, clasificaciones: classifications });
+  return Object.assign(launcher, { lanzamientos: launches, clasificaciones: classifications });
 }
 
 /**

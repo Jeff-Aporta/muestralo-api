@@ -2,7 +2,7 @@
  * whatsapp-bot: gateway multi-número de WhatsApp Cloud API (una app de Meta, N números → N apps) con almacenamiento
  * en el plugin `whatsapp` de ESTE repo (`plugin/whatsapp/`) y respuestas del bot dsh.
  *
- * La cascada: guardián (src/guard.ts) → reglas del registro de bifurcaciones → clasificación (local → modelo)
+ * La cascada: guardián (src/core/guard.ts, le pregunta al CRM) → reglas del registro de bifurcaciones → clasificación (local → modelo)
  * → (si toca) sub-agente con el modelo que dice el registro → acción real (api-crm o cola local de errores).
  * `deno task iniciar` · ver README.md.
  */
@@ -39,6 +39,7 @@ import { createPending } from "./pending.ts";
 import { loadRegistry } from "../gateway/branches.ts";
 import { createLauncher } from "../agent/launcher.ts";
 import { sondearModelo } from "../agent/launcher.ts";
+import { createGuardian } from "./guard.ts";
 import { createDespertador } from "../agent/despertador.ts";
 import { createAttemptsRegistry } from "./attempts.ts";
 import { createResolvedorRoles } from "../clients/roles.ts";
@@ -191,7 +192,7 @@ async function main(): Promise<void> {
     central,
     // EL DESPERTADOR: lo único que queda despierto con cada mensaje nuevo (una sesión acotada que deja
     // recomendaciones para el asesor; nunca manda nada).
-    despertador: createDespertador({ cfg, launcher, crm, apps, modelo: registry.charla.modelo }),
+    despertador: createDespertador({ cfg, launcher, crm, apps, guardian: createGuardian(cfg), modelo: registry.charla.modelo }),
     // EL EMBEBEDOR LOCAL (bge-m3 del clasificador): la fuga de prompt se detecta por significado, en cualquier idioma.
     embebedor,
   });

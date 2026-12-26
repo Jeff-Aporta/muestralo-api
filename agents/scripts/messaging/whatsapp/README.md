@@ -55,6 +55,26 @@ El QUÉ (el contrato de la recomendación y las rutas del CRM) está en el repo 
 `agents/specs/wpp-webhook-bajo-demanda.md`, y el corte en el VPS, en
 `agents/runbooks/wpp-webhook-bajo-demanda.md`.
 
+## Mensajes peligrosos (lo decide el CRM)
+
+Antes de que un agente lea un mensaje, el bot le pregunta al CRM qué es (`GET bot/guardia`, por el id de Meta;
+`src/core/guard.ts`). Hay **un solo guardián**, el del CRM: aquí no hay prompt ni listas de palabras.
+
+| Clase | Qué hace el bot |
+|---|---|
+| `normal` | sigue como siempre |
+| `ajeno` | vuelve al negocio con un texto fijo |
+| `manipulacion` | rechaza y marca; al 2.º intento cierra la sesión |
+| `inyeccion` | rechaza sin decir qué detectó |
+| sin clase (CRM caído, más de 8 s, sin revisar) | ningún agente lo lee: queda en el chat del CRM para una persona |
+
+El despertador solo abre sesión con un mensaje `normal`. En los turnos anteriores, lo marcado y lo no revisado se cambia por
+`[mensaje retirado por seguridad]`, y el texto del cliente va siempre entre marcas con un valor al azar. El registro de
+intentos guarda el id del mensaje, no su texto.
+
+**Requisitos:** `WA_CRM_API` y `WA_CANAL_TOKEN` (el `CANAL_TOKEN` del CRM) en el bot, y `CRM_GUARDIA=1` en el CRM. Si falta
+alguno no hay clase, y sin clase el bot no recomienda ni contesta.
+
 ## El perfil del negocio (lo que el CRM pide)
 
 El CRM no tiene el token de Meta: lo pide al bot por dos rutas de administración (`x-admin-token`):

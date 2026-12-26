@@ -22,7 +22,7 @@ import { loadRegistry } from "../../src/gateway/branches.ts";
 import { fromFileUrl } from "@std/path";
 import { createTracking } from "../../src/payments/tracking.ts";
 import { createClientAccess } from "../../src/clients/access.ts";
-import { crmClientFalse } from "../gateway/_helpers.ts";
+import { guardianFalse, crmClientFalse } from "../gateway/_helpers.ts";
 import { configOfTest } from "../gateway/_helpers.ts";
 import { launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
@@ -56,6 +56,7 @@ async function montar(options: Parameters<typeof crmClientFalse>[0] = {}) {
   const launcher = launcherFalse();
   const crm = crmClientFalse(options);
   const enrutador = createEnrutador({
+    guardian: guardianFalse(),
     cfg,
     registro: registry,
     lanzador: launcher,

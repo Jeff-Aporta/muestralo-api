@@ -116,7 +116,7 @@ export type WaOutgoingInput = { iconversacion: string; texto?: string | null | u
 export type WaStateInput = { wamid: string; status: string; error?: string | null | undefined; fh?: string | undefined };
 
 /** Un turno para el modelo (historial en orden cronológico). */
-export type WaTurn = { role: "user" | "assistant"; content: string; fh?: string };
+export type WaTurn = { role: "user" | "assistant"; content: string; fh?: string; wamid?: string | null };
 
 /** Lo que dejó un webhook: los entrantes nuevos (para responder), cuántos entrantes, estados y eventos hubo. */
 export type WaWebhook = { nuevos: WaIncoming[]; entrantes: number; estados: number; eventos: number };

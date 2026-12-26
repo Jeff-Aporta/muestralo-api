@@ -9,6 +9,7 @@
  *   del mensaje y la guarda por conversación; al pagar, el TOTAL lo recalcula el bot con el script de la raíz
  *   (`herramientas/cotizar.mjs`). El monto del cobro nunca sale del modelo.
  */
+import { asData } from "../core/guard.ts";
 import { join } from "@std/path";
 
 const readJson = <T>(route: string, def: T): T => {
@@ -159,7 +160,7 @@ export function promptQuantities(message: string, productos: { texto: string; pr
     PROMPT_QUANTITIES,
     "",
     "Texto del cliente:",
-    String(message ?? "").trim(),
+    asData(String(message ?? "").trim()),
     "",
     options,
     "",

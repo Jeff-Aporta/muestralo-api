@@ -26,7 +26,7 @@ import { createTracking } from "../../src/payments/tracking.ts";
 import { reviewTracking } from "../../src/payments/tracking.ts";
 import { esPaymentFinal, mismoPayment, normalizaState } from "../../src/payments/payment-states.ts";
 import { loadRegistry } from "../../src/gateway/branches.ts";
-import { crmClientFalse } from "../gateway/_helpers.ts";
+import { guardianFalse, crmClientFalse } from "../gateway/_helpers.ts";
 import { acortadorFalse } from "../gateway/_helpers.ts";
 import { classifierFalse } from "../gateway/_helpers.ts";
 import { configOfTest } from "../gateway/_helpers.ts";
@@ -129,6 +129,7 @@ async function montarEnrutador() {
   const crm = crmClientFalse();
   const tracking = createTracking(cfg.archivoSeguimiento);
   const enrutador = createEnrutador({
+    guardian: guardianFalse(),
     cfg,
     registro: registry,
     lanzador: launcherFalse(),

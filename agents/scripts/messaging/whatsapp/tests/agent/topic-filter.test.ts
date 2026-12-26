@@ -33,7 +33,7 @@ import { createClientsStorage } from "../../src/clients/clients.ts";
 import { createQueueErrors } from "../../src/core/errors.ts";
 import { readRegistry } from "../../src/gateway/branches.ts";
 import { createTracking } from "../../src/payments/tracking.ts";
-import { crmClientFalse } from "../gateway/_helpers.ts";
+import { guardianFalse, crmClientFalse } from "../gateway/_helpers.ts";
 import { configOfTest } from "../gateway/_helpers.ts";
 import { launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
@@ -343,6 +343,7 @@ async function montarEnrutador(embebedor: EmbebedorDoble) {
   const storage = createStorageTopic(cfg.archivoTema);
   const filter = createFilterTopic({ almacen: storage, embebedor });
   const enrutador = createEnrutador({
+    guardian: guardianFalse(),
     cfg,
     registro: registry,
     lanzador: launcher,
@@ -430,6 +431,7 @@ Deno.test("enrutador: el filtro no corta lo que va de la cuenta de la persona (s
   const cfg = configOfTest(dir);
   const embebedor = embebedorPorDefecto();
   const enrutador = createEnrutador({
+    guardian: guardianFalse(),
     cfg,
     registro: readRegistry(IDENTITY_REGISTRY),
     lanzador: launcherFalse(),

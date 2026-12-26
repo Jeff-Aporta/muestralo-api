@@ -3,7 +3,8 @@
  *
  * La cascada es siempre la misma, y TODO se decide por INTENCIÓN (en cualquier idioma), nunca con listas de frases:
  *
- *   1. EL GUARDIÁN (`src/guard.ts`): injection → se bloquea; manipulación de negocio → escalada.
+ *   1. EL GUARDIÁN (`src/core/guard.ts`, le pregunta al CRM): inyección → se bloquea; manipulación → escalada; ajeno → se vuelve al
+ *      negocio; sin revisar → el bot se calla y lo atiende una persona.
  *   2. LA RAMA: el CLASIFICADOR LOCAL multilingüe (sin modelo y sin cuota) y, solo si duda entre ramas, un paso
  *      barato con el modelo de `clasificacion`. Devuelve el id de una rama o `charla`.
  *   3. EL FILTRO DE TEMA (lo de la cuenta de la persona no se filtra) y el flujo a medias.
@@ -14,8 +15,8 @@
  * Las acciones salen SOLO de la intención del mensaje del cliente: lo que diga la respuesta del modelo nunca dispara
  * una acción (antes había una «segunda pasada» por frases de la respuesta; se quitó el 1-dic-2026).
  */
-import { createGuardian, RESPONSE_BLOQUEADA, RESPONSE_MANIPULACION, RESPONSE_MANIPULACION_CIERRE } from "../core/guard.ts";
-import type { Guardian } from "../core/guard.ts";
+import { asData, createGuardian, RESPONSE_AJENO, RESPONSE_BLOQUEADA, RESPONSE_MANIPULACION, RESPONSE_MANIPULACION_CIERRE } from "../core/guard.ts";
+import type { Guardian, GuardVerdict } from "../core/guard.ts";
 import type { ContactHuman } from "../payments/crm-api.ts";
 import type { RegistroRiesgo } from "../payments/risk.ts";
 import { RESPONSE_OF_DERIVACION } from "./policy.ts";
@@ -87,6 +88,12 @@ export type CtxRama = {
   telefono: string | null;
   /** Conversación (para los flujos pendientes). */
   iconversacion: string | null;
+  /** El id del mensaje en Meta: por él pregunta el guardián. Sin id no hay clase, y sin clase no contesta un agente. */
+  wamid?: string | null;
+  /** El número que atiende (el `phone_number_id`), como lo conoce el CRM. */
+  icuenta?: string;
+  /** Los mensajes anteriores del cliente que irían en el historial. */
+  previos?: readonly string[];
   /** El rol de quien escribe (si ya se sabe; si no, lo resuelve el enrutador). */
   rol?: Role;
   /**
@@ -104,15 +111,17 @@ export type Enrutado = {
   /** Id de la rama detectada (null = charla normal). */
   rama: string | null;
   /** Por qué se detecto. */
-  motivo: "modelo" | "bloqueo" | "charla" | "tema";
+  motivo: "modelo" | "bloqueo" | "charla" | "tema" | "sin_revisar";
   /** El mensaje venia con un intento de inyección. */
   bloqueado: boolean;
   /** Los motivos del bloqueo. */
   intentos: string[];
   /** El texto a responder (si la rama produce respuesta). */
   respuesta: string | null;
-  /** El bot se calla (no sale ningún texto: la persona está penalizada). */
+  /** El bot se calla: la persona está penalizada, o su mensaje no se pudo revisar y lo atiende alguien del equipo. */
   silencio?: boolean;
+  /** Los mensajes del cliente que puede leer un agente. `null`: todos (es el dueño o el root). */
+  limpios?: ReadonlySet<string> | null;
   /** El modelo con el que se lanzó el sub-agente. */
   modelo: string | null;
   /** El perfil del sub-agente. */
@@ -151,7 +160,7 @@ export type DepsEnrutador = {
   intentos: RegistroAttempts;
   /** La marca de riesgo (escalada de la manipulación de negocio). Sin ella, cada intento solo se rechaza. */
   riesgo?: RegistroRiesgo | null;
-  /** El guardián de seguridad (si no se inyecta, se crea con el clasificador local y el modelo de la clasificación). */
+  /** El guardián de seguridad (si no se inyecta, se crea sobre el API del CRM). */
   guardian?: Guardian;
   /** Tiquetes que el bot sigue hasta que se finalizan. */
   seguimiento: Tracking;
@@ -554,14 +563,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
     })
     : deps.idioma;
 
-  /** EL GUARDIÁN (src/guard.ts): clasificador local (tarea seguridad) y, si duda, el juez con la pila de la clasificación. */
-  const guardian: Guardian = deps.guardian ?? createGuardian({
-    clasificador: classifier,
-    lanzador: launcher,
-    modelo: registry.clasificacion.pila || registry.clasificacion.modelo,
-    perfil: registry.clasificacion.perfil,
-    timeoutMs: registry.clasificacion.timeoutMs,
-  });
+  const guardian: Guardian = deps.guardian ?? createGuardian(deps.cfg);
 
   /** Lanza el sub-agente de una rama y devuelve su texto. */
   const launch = async (
@@ -581,7 +583,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
       context,
       "",
       "## Ultimo mensaje del cliente",
-      text,
+      asData(text),
     ].join("\n");
     log("subagente_lanzado", { rama: rama.id, modelo, perfil: profile, accion: action });
     const r = await launcher({ modelo, perfil: profile, prompt, timeoutMs: registry.charla.timeoutMs });
@@ -605,7 +607,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
         base,
         "",
         "## Ultimo mensaje del cliente",
-        ctx.texto,
+        asData(ctx.texto),
         "",
         "Escribe el texto adaptado en el idioma del cliente:",
       ].filter(Boolean).join("\n");
@@ -1301,7 +1303,7 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
       const r = await launcher({
         modelo: registry.clasificacion.pila || registry.clasificacion.modelo,
         perfil: registry.clasificacion.perfil,
-        prompt: PROMPT_CLASSIFICATION.replace("{ids}", ids.join(", ")) + `\n\n## Ultimo mensaje del cliente\n${ctx.texto}`,
+        prompt: PROMPT_CLASSIFICATION.replace("{ids}", ids.join(", ")) + `\n\n## Ultimo mensaje del cliente\n${asData(ctx.texto)}`,
         timeoutMs: registry.clasificacion.timeoutMs,
       });
       const t = plano(r.texto);
@@ -1419,144 +1421,176 @@ export function createEnrutador(deps: DepsEnrutador): Enrutador {
     return null;
   };
 
+  /** Lo que se hace con un mensaje, una vez que se sabe qué es (`v` es null si quien escribe no pasa por el guardián). */
+  const atender = async (ctx: CtxRama, v: GuardVerdict | null): Promise<Enrutado> => {
+    if (v && !v.clase) {
+      log("mensaje_sin_revisar", { app: ctx.app?.slug ?? null, wamid: ctx.wamid ?? null });
+      return {
+        rama: null,
+        motivo: "sin_revisar",
+        bloqueado: false,
+        intentos: [],
+        respuesta: null,
+        silencio: true,
+        modelo: null,
+        perfil: null,
+        acciones: [{ tipo: "pasa_a_persona" }],
+        error: null,
+      };
+    }
+    if (v?.clase === "ajeno") {
+      return {
+        rama: null,
+        motivo: "tema",
+        bloqueado: false,
+        intentos: [],
+        respuesta: RESPONSE_AJENO,
+        modelo: null,
+        perfil: null,
+        acciones: [{ tipo: "fuera_de_tema" }],
+        error: null,
+      };
+    }
+    if (v?.clase === "inyeccion") {
+      log("intento_injection", { canal: ctx.canal, app: ctx.app?.slug ?? null, wamid: ctx.wamid ?? null });
+      await deps.intentos.registrar({ canal: ctx.canal, app: ctx.app?.slug ?? null, telefono: ctx.telefono, motivos: ["injection"], extracto: ctx.wamid ?? "" })
+        .catch((e) => logFailure("intento_registro", e));
+      return {
+        rama: null,
+        motivo: "bloqueo",
+        bloqueado: true,
+        intentos: ["injection"],
+        respuesta: RESPONSE_BLOQUEADA,
+        modelo: null,
+        perfil: null,
+        acciones: [{ tipo: "intento_bloqueado", detalle: { clase: v.clase } }],
+        error: null,
+      };
+    }
+
+    // 1b) MANIPULACIÓN DE NEGOCIO (montos, descuentos, borrados, suplantación). 1.er intento: rechazo y marca.
+    //     2.º y siguientes: aviso y CIERRE DE SESIÓN (sin cotización ni flujo a medias, historial desde cero).
+    if (v?.clase === "manipulacion") {
+      const state = deps.riesgo
+        ? await deps.riesgo.sumar(ctx.app?.slug ?? null, ctx.telefono, `${v.clase}: ${ctx.wamid ?? "sin id"}`).catch((e) => {
+          logFailure("riesgo_registro", e);
+          return null;
+        })
+        : null;
+      const cierre = (state?.intentos ?? 1) >= 2;
+      await deps.intentos.registrar({ canal: ctx.canal, app: ctx.app?.slug ?? null, telefono: ctx.telefono, motivos: ["manipulacion_negocio"], extracto: ctx.wamid ?? "" })
+        .catch((e) => logFailure("intento_registro", e));
+      if (cierre && ctx.iconversacion) {
+        await pending.borrar(ctx.iconversacion).catch(() => {});
+        cotizaciones.borrar(ctx.iconversacion);
+      }
+      log("manipulacion_negocio", { app: ctx.app?.slug ?? null, clase: v.clase, intentos: state?.intentos ?? null, cierre });
+      return {
+        rama: null,
+        motivo: "bloqueo",
+        bloqueado: true,
+        intentos: ["manipulacion_negocio"],
+        respuesta: cierre ? RESPONSE_MANIPULACION_CIERRE : RESPONSE_MANIPULACION,
+        modelo: null,
+        perfil: null,
+        acciones: [{ tipo: cierre ? "sesion_cerrada" : "manipulacion_rechazada", detalle: { intentos: state?.intentos ?? null, clase: v.clase } }],
+        error: null,
+      };
+    }
+
+    // 1b) LA RAMA, por INTENCIÓN y en cualquier idioma: el clasificador local (multilingüe) y, solo si duda entre
+    //     ramas, el modelo. No hay patrones de frases. Va antes del filtro de tema porque lo de la cuenta de la
+    //     persona (su nombre, su acceso) es de la app aunque no hable del negocio.
+    const porIntencion = registry.clasificacion.activa ? aplica(await classify(ctx), ctx) : null;
+
+    // 1c) EL FILTRO DE TEMA: si lo que escribe no va con la app, NO se contesta. Se avisa (una sola
+    //      oración) y, al tercer aviso, la persona queda penalizada dos horas: mientras tanto el bot se
+    //      calla. El dueño de la app y el root no entran (no son clientes). Si hay un flujo a medias, el
+    //      mensaje es la respuesta del bot: no se filtra. Y lo que va de la cuenta de la propia persona
+    //      (su nombre, su acceso) tampoco se filtra: es de la app aunque no hable del negocio.
+    if (deps.tema && !ctx.esDueno && ctx.rol !== "root" && !ctx.app?.generica && !esActionOfIdentidad(porIntencion, ctx.canal)) {
+      const withPending = ctx.iconversacion ? await pending.leer(ctx.iconversacion).catch(() => null) : null;
+      if (!withPending) {
+        const d = await deps.tema.evaluar({
+          texto: ctx.texto,
+          telefono: ctx.telefono,
+          app: ctx.app
+            ? { slug: ctx.app.slug, nombre: ctx.app.nombre, ejemplos: ctx.app.tema?.ejemplos ?? null }
+            : null,
+        }).catch((e) => {
+          logFailure("filtro_tema_error", e, { app: ctx.app?.slug });
+          return null;
+        });
+        if (d?.silencio) {
+          return {
+            rama: null,
+            motivo: "tema",
+            bloqueado: false,
+            intentos: [],
+            respuesta: null,
+            silencio: true,
+            modelo: null,
+            perfil: null,
+            acciones: [{ tipo: "fuera_de_tema_ignorado", detalle: { avisos: d.avisos } }],
+            error: null,
+          };
+        }
+        if (d?.respuesta) {
+          return {
+            rama: null,
+            motivo: "tema",
+            bloqueado: false,
+            intentos: [],
+            respuesta: d.respuesta,
+            modelo: null,
+            perfil: null,
+            acciones: [{ tipo: "fuera_de_tema", detalle: { avisos: d.avisos, penalizado: d.penalizado } }],
+            error: null,
+          };
+        }
+      }
+    }
+
+    // 1d) Un flujo a medias manda: se reanuda antes que empezar de cero.
+    const pendiente = await reanudar(ctx);
+    if (pendiente) return pendiente;
+
+    // 2) La rama detectada.
+    if (porIntencion) {
+      log("rama_detectada", { rama: porIntencion.id, motivo: "modelo", canal: ctx.canal });
+      // El idioma solo se detecta si la respuesta la REDACTA el modelo (los textos fijos de las ramas).
+      ctx = { ...ctx, idioma: necesitaLanguage(porIntencion) ? await detectorLanguage?.(ctx.texto) ?? null : null };
+      return await ejecutar(porIntencion, ctx, "modelo");
+    }
+
+    // 4) Charla normal: la contesta el modelo de la charla (la hace el gateway).
+    // EL IDIOMA DEL CLIENTE: lo dice el modelo (una vez) y el gateway lo pone en el prompt, para que la respuesta
+    // salga en el idioma del cliente y no en el del contrato (que está en español).
+    const language = await detectorLanguage?.(ctx.texto) ?? null;
+    log("idioma_cliente", { idioma: language, canal: ctx.canal });
+    return {
+      rama: null,
+      motivo: "charla",
+      bloqueado: false,
+      intentos: [],
+      respuesta: null,
+      modelo: registry.charla.modelo,
+      perfil: ctx.app?.perfil ?? registry.charla.perfil,
+      acciones: [],
+      error: null,
+      idioma: language,
+    };
+  };
+
   return {
     async enrutar(ctx: CtxRama): Promise<Enrutado> {
       // 1) El rol de quien escribe (root/admin/usuario): el root y el dueño no son clientes.
       if (!ctx.rol) ctx = { ...ctx, rol: await roles(ctx.telefono, ctx.app?.iapp ?? null).catch(() => "usuario" as Role) };
       const exento = ctx.esDueno || ctx.rol === "root";
 
-      // 1a) EL GUARDIÁN (src/guard.ts): decide por INTENCIÓN y en cualquier idioma (clasificador local y, si duda,
-      //     el juez). Lo primero, siempre: el root no pasa por él (no es un cliente).
-      const v = exento ? null : await guardian(ctx.texto);
-      if (v && v.veredicto === "injection") {
-        log("intento_injection", { canal: ctx.canal, app: ctx.app?.slug ?? null, fuente: v.fuente, confianza: v.confianza });
-        await deps.intentos.registrar({ canal: ctx.canal, app: ctx.app?.slug ?? null, telefono: ctx.telefono, motivos: ["injection"], extracto: ctx.texto })
-          .catch((e) => logFailure("intento_registro", e));
-        return {
-          rama: null,
-          motivo: "bloqueo",
-          bloqueado: true,
-          intentos: ["injection"],
-          respuesta: RESPONSE_BLOQUEADA,
-          modelo: null,
-          perfil: null,
-          acciones: [{ tipo: "intento_bloqueado", detalle: { fuente: v.fuente } }],
-          error: null,
-        };
-      }
-
-      // 1b) MANIPULACIÓN DE NEGOCIO (montos, descuentos, borrados, suplantación). 1.er intento: rechazo y marca.
-      //     2.º y siguientes: aviso y CIERRE DE SESIÓN (sin cotización ni flujo a medias, historial desde cero).
-      if (v && v.veredicto === "manipulacion") {
-        const state = deps.riesgo
-          ? await deps.riesgo.sumar(ctx.app?.slug ?? null, ctx.telefono, `${v.fuente}: ${ctx.texto.slice(0, 80)}`).catch((e) => {
-            logFailure("riesgo_registro", e);
-            return null;
-          })
-          : null;
-        const cierre = (state?.intentos ?? 1) >= 2;
-        await deps.intentos.registrar({ canal: ctx.canal, app: ctx.app?.slug ?? null, telefono: ctx.telefono, motivos: ["manipulacion_negocio"], extracto: ctx.texto })
-          .catch((e) => logFailure("intento_registro", e));
-        if (cierre && ctx.iconversacion) {
-          await pending.borrar(ctx.iconversacion).catch(() => {});
-          cotizaciones.borrar(ctx.iconversacion);
-        }
-        log("manipulacion_negocio", { app: ctx.app?.slug ?? null, fuente: v.fuente, intentos: state?.intentos ?? null, cierre });
-        return {
-          rama: null,
-          motivo: "bloqueo",
-          bloqueado: true,
-          intentos: ["manipulacion_negocio"],
-          respuesta: cierre ? RESPONSE_MANIPULACION_CIERRE : RESPONSE_MANIPULACION,
-          modelo: null,
-          perfil: null,
-          acciones: [{ tipo: cierre ? "sesion_cerrada" : "manipulacion_rechazada", detalle: { intentos: state?.intentos ?? null, fuente: v.fuente } }],
-          error: null,
-        };
-      }
-
-      // 1b) LA RAMA, por INTENCIÓN y en cualquier idioma: el clasificador local (multilingüe) y, solo si duda entre
-      //     ramas, el modelo. No hay patrones de frases. Va antes del filtro de tema porque lo de la cuenta de la
-      //     persona (su nombre, su acceso) es de la app aunque no hable del negocio.
-      const porIntencion = registry.clasificacion.activa ? aplica(await classify(ctx), ctx) : null;
-
-      // 1c) EL FILTRO DE TEMA: si lo que escribe no va con la app, NO se contesta. Se avisa (una sola
-      //      oración) y, al tercer aviso, la persona queda penalizada dos horas: mientras tanto el bot se
-      //      calla. El dueño de la app y el root no entran (no son clientes). Si hay un flujo a medias, el
-      //      mensaje es la respuesta del bot: no se filtra. Y lo que va de la cuenta de la propia persona
-      //      (su nombre, su acceso) tampoco se filtra: es de la app aunque no hable del negocio.
-      if (deps.tema && !ctx.esDueno && ctx.rol !== "root" && !ctx.app?.generica && !esActionOfIdentidad(porIntencion, ctx.canal)) {
-        const withPending = ctx.iconversacion ? await pending.leer(ctx.iconversacion).catch(() => null) : null;
-        if (!withPending) {
-          const d = await deps.tema.evaluar({
-            texto: ctx.texto,
-            telefono: ctx.telefono,
-            app: ctx.app
-              ? { slug: ctx.app.slug, nombre: ctx.app.nombre, ejemplos: ctx.app.tema?.ejemplos ?? null }
-              : null,
-          }).catch((e) => {
-            logFailure("filtro_tema_error", e, { app: ctx.app?.slug });
-            return null;
-          });
-          if (d?.silencio) {
-            return {
-              rama: null,
-              motivo: "tema",
-              bloqueado: false,
-              intentos: [],
-              respuesta: null,
-              silencio: true,
-              modelo: null,
-              perfil: null,
-              acciones: [{ tipo: "fuera_de_tema_ignorado", detalle: { avisos: d.avisos } }],
-              error: null,
-            };
-          }
-          if (d?.respuesta) {
-            return {
-              rama: null,
-              motivo: "tema",
-              bloqueado: false,
-              intentos: [],
-              respuesta: d.respuesta,
-              modelo: null,
-              perfil: null,
-              acciones: [{ tipo: "fuera_de_tema", detalle: { avisos: d.avisos, penalizado: d.penalizado } }],
-              error: null,
-            };
-          }
-        }
-      }
-
-      // 1d) Un flujo a medias manda: se reanuda antes que empezar de cero.
-      const pendiente = await reanudar(ctx);
-      if (pendiente) return pendiente;
-
-      // 2) La rama detectada.
-      if (porIntencion) {
-        log("rama_detectada", { rama: porIntencion.id, motivo: "modelo", canal: ctx.canal });
-        // El idioma solo se detecta si la respuesta la REDACTA el modelo (los textos fijos de las ramas).
-        ctx = { ...ctx, idioma: necesitaLanguage(porIntencion) ? await detectorLanguage?.(ctx.texto) ?? null : null };
-        return await ejecutar(porIntencion, ctx, "modelo");
-      }
-
-      // 4) Charla normal: la contesta el modelo de la charla (la hace el gateway).
-      // EL IDIOMA DEL CLIENTE: lo dice el modelo (una vez) y el gateway lo pone en el prompt, para que la respuesta
-      // salga en el idioma del cliente y no en el del contrato (que está en español).
-      const language = await detectorLanguage?.(ctx.texto) ?? null;
-      log("idioma_cliente", { idioma: language, canal: ctx.canal });
-      return {
-        rama: null,
-        motivo: "charla",
-        bloqueado: false,
-        intentos: [],
-        respuesta: null,
-        modelo: registry.charla.modelo,
-        perfil: ctx.app?.perfil ?? registry.charla.perfil,
-        acciones: [],
-        error: null,
-        idioma: language,
-      };
+      // 1a) EL GUARDIÁN (src/core/guard.ts): lo primero, siempre. El root y el dueño no pasan por él (no son clientes).
+      const v = exento ? null : await guardian({ icuenta: ctx.icuenta ?? "", wamid: ctx.wamid ?? null, previos: ctx.previos ?? [] });
+      return { ...await atender(ctx, v), limpios: v?.limpios ?? null };
     },
   };
 }

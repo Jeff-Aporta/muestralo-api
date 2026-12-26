@@ -12,6 +12,7 @@
  *
  * Si el modelo no sabe (o falla), no se dice nada: el redactor decide con su regla, como antes.
  */
+import { asData } from "../core/guard.ts";
 import { logFailure } from "../core/log.ts";
 import type { Launcher } from "./launcher.ts";
 
@@ -58,7 +59,7 @@ export function createDetectorLanguage(
       const r = await launcher({
         modelo: op.modelo,
         perfil: op.perfil,
-        prompt: `${PROMPT_LANGUAGE}\n\n## Mensaje del cliente\n${t}`,
+        prompt: `${PROMPT_LANGUAGE}\n\n## Mensaje del cliente\n${asData(t)}`,
         timeoutMs: op.timeoutMs ?? 30_000,
       });
       return normalizaLanguage(r.texto);

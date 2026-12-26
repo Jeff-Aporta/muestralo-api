@@ -88,7 +88,10 @@ const topic = registry.tema.activa
   })
   : null;
 const enrutador = createEnrutador({
-  cfg, registro: registry, lanzador: launcher, clasificador: classifier ?? undefined, crm,
+  cfg, registro: registry, lanzador: launcher,
+  // Los mensajes del guion los escribimos nosotros y no pasan por el CRM: no hay a quien preguntar por ellos.
+  guardian: ({ wamid, previos }) => Promise.resolve({ clase: "normal", limpios: new Set([wamid ?? "", ...previos ?? []]) }),
+  clasificador: classifier ?? undefined, crm,
   errores: createQueueErrors(cfg.archivoErrores), otp: createStorageOtp(cfg.archivoOtp), pendientes: createPending(cfg.archivoPendientes),
   clientes: createClientsStorage(cfg.archivoClientes), roles: createResolvedorRoles(cfg.roots, crm), intentos: createAttemptsRegistry(cfg.archivoIntentos),
   riesgo: createRiskRegistry(cfg.archivoRiesgo), seguimiento: createTracking(cfg.archivoSeguimiento),

@@ -24,7 +24,7 @@ import { createTracking } from "../../src/payments/tracking.ts";
 import { loadRegistry } from "../../src/gateway/branches.ts";
 import { RULE_CALMA, RULES_CANAL } from "../../src/agent/dsh-bot.ts";
 import { PROMPT_TOPIC } from "../../src/agent/topic-filter.ts";
-import { acortadorFalse, classifierFalse, crmClientFalse, configOfTest, launcherFalse } from "../gateway/_helpers.ts";
+import { guardianFalse, acortadorFalse, classifierFalse, crmClientFalse, configOfTest, launcherFalse } from "../gateway/_helpers.ts";
 import type { CtxRama } from "../../src/agent/router.ts";
 import type { ResponseClassifier } from "../gateway/_helpers.ts";
 
@@ -42,6 +42,7 @@ async function montar(contacts = CONTACTS, responses: Record<string, string> = {
   const cfg = configOfTest(dir);
   const crm = crmClientFalse({ contactos: contacts });
   const enrutador = createEnrutador({
+    guardian: guardianFalse(),
     cfg,
     registro: loadRegistry(REGISTRY),
     lanzador: launcherFalse(responses),

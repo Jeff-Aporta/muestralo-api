@@ -456,7 +456,7 @@ export type EntradaDespertador = {
   /** Lo que escribió el cliente (vacío si es una nota de voz sin transcripción). */
   texto: string;
   /** Los últimos turnos (contexto mínimo: `user`/`assistant`). */
-  turnos: { role: string; content: string }[];
+  turnos: { role: string; content: string; wamid?: string | null }[];
 };
 
 /** Lo que pasó con una entrada: `rechazado` (nadie la atiende), `recomendado` (dejó recomendaciones) o `error`. */

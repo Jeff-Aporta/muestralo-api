@@ -55,6 +55,7 @@ import { resolverPage } from "./public.ts";
 import { contextDelProfile } from "../clients/profile.ts";
 import { bloquePrecaucion } from "../payments/risk.ts";
 import type { CtxRama } from "../agent/router.ts";
+import { cleanTurns, clientMessages } from "../core/guard.ts";
 import type { Dependencias } from "../core/schemas.ts";
 import type { DetectorLanguage } from "../agent/language.ts";
 import type { Bot } from "../core/schemas.ts";
@@ -219,7 +220,7 @@ export function createGateway(deps: Dependencias): Gateway {
     // El cliente escribió `/new`: el agente empieza de cero, sin nada de lo anterior.
     const nuevo = all.findLastIndex((t) => t.role === "user" && /^\s*\/(new|nuevo)\s*$/i.test(t.content));
     const desdeNuevo = nuevo >= 0 ? all.slice(nuevo + 1) : all;
-    const turns = riesgo?.corte ? desdeNuevo.filter((t) => !t.fh || t.fh > riesgo!.corte!) : desdeNuevo;
+    let turns = riesgo?.corte ? desdeNuevo.filter((t) => !t.fh || t.fh > riesgo!.corte!) : desdeNuevo;
     const profile = app?.perfil || PROFILE_POR_DEFECTO;
 
   /**
@@ -271,6 +272,9 @@ export function createGateway(deps: Dependencias): Gateway {
       esDueno,
       telefono: e.contacto.waid,
       iconversacion: conv.id,
+      icuenta: conv.iphone,
+      wamid: e.mensaje.wamid,
+      previos: clientMessages(turns, e.mensaje.wamid),
     };
 
     // 0) LA IDENTIDAD Y EL PERFIL EMBEBIDO: el nombre de quien escribe (el nombre va primero) y lo que el CRM ya sabe
@@ -285,6 +289,9 @@ export function createGateway(deps: Dependencias): Gateway {
     } catch (err) {
       logFailure("enrutador_error", err, { app: app?.slug });
     }
+    // Sin enrutador no se sabe si el mensaje es peligroso: ningún agente lo lee y lo atiende una persona.
+    if (!enrutado) return;
+    if (enrutado.limpios) turns = cleanTurns(turns, enrutado.limpios);
 
     let text = "";
     let failure = "";
@@ -297,8 +304,8 @@ export function createGateway(deps: Dependencias): Gateway {
     // Los medios que la rama pide (el QR del cobro): se mandan DESPUÉS del texto, como mensajes aparte.
     const media: MedioDispatch[] = [...(enrutado?.medios ?? [])];
     if (enrutado?.silencio) {
-      // EL BOT SE CALLA: la persona está penalizada por salirse del tema. No sale ningún texto (ni aviso).
-      log("bot_silencio", { app: app?.slug, telefono: e.contacto.waid });
+      // EL BOT SE CALLA: la persona está penalizada, o su mensaje no se pudo revisar. No sale ningún texto (ni aviso).
+      log("bot_silencio", { app: app?.slug, telefono: e.contacto.waid, motivo: enrutado.motivo });
       return;
     }
     if (enrutado?.intentos.includes("manipulacion_negocio")) {
@@ -482,9 +489,9 @@ ${withRoot}` : withRoot;
         logFailure("medio_error", err, { iconversacion: conv.id, tipo: medio.tipo });
       }
     }
-    // EL PERFIL EMBEBIDO SE ALIMENTA con lo que pidió la persona (un intento bloqueado no: no es un gusto). El vector
+    // EL PERFIL EMBEBIDO SE ALIMENTA con lo que pidió la persona (lo bloqueado o fuera de tema no: no es un gusto). El vector
     // es multilingüe: lo que prefiere sale del significado de sus mensajes, en cualquier idioma, sin listas de frases.
-    if (!enrutado?.bloqueado && lastUser.trim()) {
+    if (!enrutado.bloqueado && enrutado.motivo !== "tema" && lastUser.trim()) {
       await deps.perfil?.alimentar({ telefono: e.contacto.waid, iapp: app?.slug ?? null, textos: [lastUser] })
         .catch((err) => logFailure("perfil_alimentar_error", err, { iconversacion: conv.id }));
     }
@@ -823,9 +830,9 @@ ${withRoot}` : withRoot;
       telefono: e.contacto.waid,
       iphone: e.conversacion.iphone,
       iconversacion: e.conversacion.id,
-      wamid: e.mensaje.id,
+      wamid: e.mensaje.wamid ?? e.mensaje.id,
       texto: e.mensaje.texto ?? "",
-      turnos: turnos.map((t) => ({ role: t.role, content: t.content })),
+      turnos: turnos.map((t) => ({ role: t.role, content: t.content, wamid: t.wamid ?? null })),
     });
     log("despertador", { ...data, app: def.slug, estado: r.estado, n: r.n, motivo: r.motivo });
   };

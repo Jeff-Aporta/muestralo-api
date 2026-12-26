@@ -32,7 +32,7 @@ import { createClientIdentity } from "../../src/clients/identity.ts";
 import { validName } from "../../src/clients/identity.ts";
 import { personOf } from "../../src/clients/identity.ts";
 import { contextDelProfile } from "../../src/clients/profile.ts";
-import { crmClientFalse } from "../gateway/_helpers.ts";
+import { guardianFalse, crmClientFalse } from "../gateway/_helpers.ts";
 import { configOfTest } from "../gateway/_helpers.ts";
 import { extrasGateway } from "../gateway/_helpers.ts";
 import { identidadFalse } from "../gateway/_helpers.ts";
@@ -121,6 +121,7 @@ Deno.test("identidad: cambiar el nombre lo actualiza en el perfil del CRM y en e
   const crm = crmClientFalse();
   const identidad = createClientIdentity(crm);
   const enrutador = createEnrutador({
+    guardian: guardianFalse(),
     cfg,
     registro: readRegistry(REGISTRY_NAME),
     lanzador: launcherFalse(),
@@ -157,6 +158,7 @@ Deno.test("identidad: si la API no confirma, el bot NO dice que el nombre quedó
   const cfg = configOfTest(dir);
   const crm = crmClientFalse();
   const enrutador = createEnrutador({
+    guardian: guardianFalse(),
     cfg,
     registro: readRegistry(REGISTRY_NAME),
     lanzador: launcherFalse(),

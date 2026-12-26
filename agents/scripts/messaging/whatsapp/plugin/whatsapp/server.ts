@@ -368,7 +368,7 @@ async function markNotice(plugin: ServerPlugin, id: string, entregado: boolean, 
 async function history(plugin: ServerPlugin, iconversacion: string, max?: number): Promise<WaTurn[]> {
   const tope = Math.min(Math.max(max ?? cfgOf(plugin).historial ?? 20, 1), 200);
   const rows = (await ctrl(plugin, "mensajes").query({ where: { iconversacion }, orderBy: ["-id"], pageSize: tope } as never)).map(fila) as WaMessage[];
-  return rows.filter((m) => m.texto).reverse().map((m) => ({ role: m.direccion === "entrante" ? "user" : "assistant", content: String(m.texto), fh: m.fhcre }));
+  return rows.filter((m) => m.texto).reverse().map((m) => ({ role: m.direccion === "entrante" ? "user" : "assistant", content: String(m.texto), fh: m.fhcre, wamid: m.wamid }));
 }
 
 /** ¿Se puede mandar texto libre? (ventana de servicio vigente). Fuera de ella solo van plantillas. */
