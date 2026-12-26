@@ -23,7 +23,7 @@ import { createServer } from "@Jeff-Aporta/DER/src/02-controllers/server/plugin.
 import type { ExtraRouteInput, ServerPlugin, ServerPluginDef, ServerPluginRuntime } from "@Jeff-Aporta/DER/src/02-controllers/server/schemas.ts";
 import { ahora, ctrl, fila, guardar, idNuevo, ms, porPk, validado } from "@Jeff-Aporta/DER/src/03-plugins/common/tablas.ts";
 import { whatsappPlugin } from "./index.ts";
-import { aMensaje, estadoDeMeta, leerWebhook } from "../../src/gateway/traductor.ts";
+import { toMessage, stateOfMeta, readWebhook } from "../../src/gateway/traductor.ts";
 import { ZMensaje } from "../../src/gateway/contrato.ts";
 import {
   ORDER_STATES,
@@ -299,7 +299,7 @@ async function updateState(plugin: ServerPlugin, input: WaStateInput): Promise<W
   const m = await porWamid(plugin, d.wamid);
   if (!m) return null;
   // Un estado que Meta estrene (o `deleted`, `warning`) no es un fallo: el mensaje se queda como estaba.
-  const state = estadoDeMeta(d.status);
+  const state = stateOfMeta(d.status);
   if (!state) return m;
   if (ORDER_STATES[state] < ORDER_STATES[m.estado]) return m;
   const cambio: WaMessage = { ...m, estado: state, error: d.error ?? m.error, fhestado: d.fh ?? ahora() };
@@ -394,7 +394,7 @@ async function registrarEvent(plugin: ServerPlugin, field: string, payload: unkn
  */
 async function procesarWebhook(plugin: ServerPlugin, payload: unknown): Promise<WaWebhook> {
   const r: WaWebhook = { nuevos: [], entrantes: 0, estados: 0, eventos: 0 };
-  for (const cambio of leerWebhook(payload)) {
+  for (const cambio of readWebhook(payload)) {
     await registrarEvent(plugin, cambio.campo, cambio.valor, cambio.iphone);
     r.eventos++;
     for (const e of cambio.entrantes) {
@@ -403,7 +403,7 @@ async function procesarWebhook(plugin: ServerPlugin, payload: unknown): Promise<
       r.entrantes++;
       if (!registrado.nuevo) continue;
       // El mismo mensaje en el contrato de DER: es lo que lee el resto del bot. Si no valida, se guarda igual (con su crudo).
-      const der = ZMensaje.safeParse(aMensaje(e, { id: registrado.mensaje.id, iempresa: registrado.app?.slug ?? "sin-app", ichat: registrado.conversacion.id, fhcre: registrado.mensaje.fhcre }));
+      const der = ZMensaje.safeParse(toMessage(e, { id: registrado.mensaje.id, iempresa: registrado.app?.slug ?? "sin-app", ichat: registrado.conversacion.id, fhcre: registrado.mensaje.fhcre }));
       const fallo = der.success ? null : `${der.error.issues[0]?.path.join(".") ?? ""}: ${der.error.issues[0]?.message ?? "no vale"}`;
       r.nuevos.push({ ...registrado, der: der.success ? der.data : null, derError: fallo });
     }

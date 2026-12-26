@@ -483,8 +483,8 @@ export function profileFalse(context: ContextProfile | null = null): ClienteProf
 }
 
 /** El cuerpo de Meta de un texto (lo arma el traductor): para probar el envío sin repetir la forma de Meta. */
-export function cuerpoTexto(destino: string, texto: string): Record<string, unknown> {
-  const salida = aMeta({ texto }, destino);
-  if (!salida.ok) throw new Error(salida.error);
-  return salida.envios[0]!.cuerpo;
+export function textBody(destino: string, texto: string): Record<string, unknown> {
+  const out = aMeta({ texto }, destino);
+  if (!out.ok) throw new Error(out.error);
+  return out.envios[0]!.cuerpo;
 }

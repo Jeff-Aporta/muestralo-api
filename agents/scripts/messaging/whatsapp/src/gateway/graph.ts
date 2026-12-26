@@ -16,7 +16,7 @@
  */
 import { reintentar } from "@jeff-aporta/deno-utils/reintentos/reintentar.mjs";
 import { validateBody } from "./meta-doble.ts";
-import { formularioMedio, leerRespuestaEnvio, variantes } from "./traductor.ts";
+import { formularioMedio, readSendAnswer, variantes } from "./traductor.ts";
 import type { Decision } from "../core/schemas.ts";
 import type { Dispatch } from "../core/schemas.ts";
 import type { Enviador } from "../core/schemas.ts";
@@ -65,10 +65,10 @@ const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * espere el módulo compartido (que es quien espera).
  */
 class RetryableFailure extends Error {
-  readonly respuesta: { headers: Headers };
+  readonly answer: { headers: Headers };
   constructor(message: string, esperaMs: number) {
     super(message);
-    this.respuesta = { headers: new Headers(esperaMs > 0 ? { "retry-after": String(esperaMs / 1000) } : {}) };
+    this.answer = { headers: new Headers(esperaMs > 0 ? { "retry-after": String(esperaMs / 1000) } : {}) };
   }
 }
 
@@ -124,10 +124,10 @@ export function createEnviador(
               const res = await pedir(`https://graph.facebook.com/${version}/${iphone}/messages`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${tokenFor(iphone)}` }, body: JSON.stringify(c), signal: AbortSignal.timeout(20_000) });
               http = res.status;
               retryAfter = res.headers.get("retry-after") ? Number(res.headers.get("retry-after")) : null;
-              const respuesta = leerRespuestaEnvio(await res.json().catch(() => ({})));
-              if (res.ok) return { ok: true, wamid: respuesta.wamid, error: null, codigo: null, intentos: n, reintentable: false };
-              code = respuesta.codigo;
-              failure = `${code ?? http} ${respuesta.mensaje ?? res.statusText}`.trim().slice(0, 500);
+              const answer = readSendAnswer(await res.json().catch(() => ({})));
+              if (res.ok) return { ok: true, wamid: answer.wamid, error: null, codigo: null, intentos: n, reintentable: false };
+              code = answer.codigo;
+              failure = `${code ?? http} ${answer.mensaje ?? res.statusText}`.trim().slice(0, 500);
             } catch (e) {
               failure = `red: ${e instanceof Error ? e.message : String(e)}`.slice(0, 500);
             }

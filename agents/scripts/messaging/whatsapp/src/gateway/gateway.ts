@@ -47,7 +47,7 @@ import { forwardNotices } from "./estados-crm.ts";
 import { validateMedia } from "./meta-doble.ts";
 import { bytesOfContent } from "./graph.ts";
 import { mimeOfContent } from "./graph.ts";
-import { aMeta, archivoDeCrudo, cuerpoLeido, cuerpoPlantilla, deSolicitudCrm, normalizarWebhook, partirTexto } from "./traductor.ts";
+import { aMeta, fileOfRaw, cuerpoLeido, cuerpoPlantilla, deSolicitudCrm, normalizarWebhook, splitText } from "./traductor.ts";
 import type { Envio } from "./traductor.ts";
 import { log } from "../core/log.ts";
 import { logFailure } from "../core/log.ts";
@@ -84,8 +84,8 @@ export const TEXT_WITHOUT_AUDIO = "No pude entender el audio. ¿Me lo escribes p
  * El archivo que trae un entrante (su id y su clase): del mensaje de DER si validó; si no, del crudo (así una nota de
  * voz no se pierde porque otro campo no validara). Lo que Meta llama `voice` o `ptt` es un `audio` para el contrato.
  */
-export function archivoDeEntrante(e: WaIncoming): { iarchivo: string; clase: string } | null {
-  return e.der?.archivos[0] ?? archivoDeCrudo(e.mensaje.jpayload);
+export function incomingFile(e: WaIncoming): { iarchivo: string; clase: string } | null {
+  return e.der?.archivos[0] ?? fileOfRaw(e.mensaje.jpayload);
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -502,7 +502,7 @@ ${withRoot}` : withRoot;
   const answerAudio = async (e: WaIncoming, app: WaApp | null, generic: boolean): Promise<void> => {
     const conv = e.conversacion;
     const data = { iconversacion: conv.id, wamid: e.mensaje.id, app: app?.slug ?? null };
-    const mediaId = archivoDeEntrante(e)?.iarchivo ?? null;
+    const mediaId = incomingFile(e)?.iarchivo ?? null;
     if (!deps.stt || !deps.descargarMedio || !mediaId) {
       log("stt_no_disponible", { ...data, hayMedio: !!mediaId });
       await pedirPorText(e, app);
@@ -630,7 +630,7 @@ ${withRoot}` : withRoot;
   };
 
   /** Manda los mensajes de Meta que armó el traductor, uno tras otro; se detiene en el primero que falla. */
-  const enviarSalida = async (
+  const sendOutgoing = async (
     conv: WaConversation,
     target: string,
     envios: Envio[],
@@ -667,12 +667,12 @@ ${withRoot}` : withRoot;
       logFailure("medio_subida_error", subida.error, { iconversacion: conv.id, tipo: medio.tipo });
       return false;
     }
-    const salida = aMeta({ archivos: [{ iarchivo: subida.id, clase: medio.tipo, ...(medio.pie ? { pie: medio.pie } : {}), ...(medio.nombre ? { nombre: medio.nombre } : {}), mime }] }, target);
-    if (!salida.ok) {
-      logFailure("medio_cuerpo_error", salida.error, { iconversacion: conv.id, tipo: medio.tipo });
+    const out = aMeta({ archivos: [{ iarchivo: subida.id, clase: medio.tipo, ...(medio.pie ? { pie: medio.pie } : {}), ...(medio.nombre ? { nombre: medio.nombre } : {}), mime }] }, target);
+    if (!out.ok) {
+      logFailure("medio_cuerpo_error", out.error, { iconversacion: conv.id, tipo: medio.tipo });
       return false;
     }
-    return (await enviarSalida(conv, target, salida.envios)).ok;
+    return (await sendOutgoing(conv, target, out.envios)).ok;
   };
 
   /**
@@ -708,15 +708,15 @@ ${withRoot}` : withRoot;
     // Fuera de la ventana solo vale la plantilla (fuera del contrato); dentro, el texto en trozos de lo que admite Meta.
     const envios: Envio[] = [];
     if (abierta) {
-      for (const [i, parte] of partirTexto(text).entries()) {
-        const salida = aMeta({ texto: parte }, target, { citar: i === 0 ? answerA : null });
-        if (!salida.ok) return { ok: false, wamids: [], error: salida.error, plantilla: false };
-        envios.push(...salida.envios);
+      for (const [i, parte] of splitText(text).entries()) {
+        const out = aMeta({ texto: parte }, target, { citar: i === 0 ? answerA : null });
+        if (!out.ok) return { ok: false, wamids: [], error: out.error, plantilla: false };
+        envios.push(...out.envios);
       }
     } else {
       envios.push({ orden: 1, cuerpo: cuerpoPlantilla(target, template!.nombre, template!.idioma, template!.parametros ?? []), texto: `[plantilla ${template!.nombre}]`, tipo: "template" });
     }
-    const r = await enviarSalida(conv, target, envios);
+    const r = await sendOutgoing(conv, target, envios);
     return { ok: r.ok, wamids: r.wamids, error: r.error, plantilla: !abierta };
   };
 
@@ -850,7 +850,7 @@ ${withRoot}` : withRoot;
     if (!e.mensaje.texto) {
       // ¿ES UNA NOTA DE VOZ (o un audio)? Entonces se transcribe y el bot contesta con lo que oyó.
       // Si el STT falla, el bot pide el mensaje por texto (nunca se queda mudo).
-      if (archivoDeEntrante(e)?.clase === "audio") {
+      if (incomingFile(e)?.clase === "audio") {
         if (cfg.marcarLeido && e.mensaje.wamid && !(await crmAtiende(e.conversacion.iphone))) cortesia(e.conversacion.iphone, cuerpoLeido(e.mensaje.wamid)).catch(() => {});
         queue.encolar({ iconversacion: e.conversacion.id, idMensaje: e.mensaje.id, ejecutar: () => answerAudio(e, app, generic) });
         return;
@@ -943,8 +943,8 @@ ${withRoot}` : withRoot;
       return { envios: [{ orden: 1, cuerpo: cuerpoPlantilla(target, leida.nombre, leida.idioma, leida.parametros), texto: `[plantilla ${leida.nombre}]`, tipo: "template" }], error: null };
     }
     if (leida.tipo === "contenido") {
-      const salida = aMeta(leida.contenido, target, leida.opciones);
-      return salida.ok ? { envios: salida.envios, error: null } : fallo(salida.error);
+      const out = aMeta(leida.contenido, target, leida.opciones);
+      return out.ok ? { envios: out.envios, error: null } : fallo(out.error);
     }
     // Un archivo: los bytes se suben a Meta y el mensaje lleva su `media_id`.
     const bytes = bytesOfContent(leida.contenido);
@@ -957,12 +957,12 @@ ${withRoot}` : withRoot;
     if (!subidor) return fallo("este servicio no puede subir archivos a Meta");
     const subida = await subidor(iphone, bytes, mime);
     if (!subida.ok || !subida.id) return fallo(subida.error ?? "no se pudo subir el archivo a Meta");
-    const salida = aMeta(
+    const theOut = aMeta(
       { archivos: [{ iarchivo: subida.id, clase: leida.clase, ...(leida.pie ? { pie: leida.pie } : {}), ...(leida.nombre ? { nombre: leida.nombre } : {}), mime }] },
       target,
       { citar: leida.citar },
     );
-    return salida.ok ? { envios: salida.envios, error: null } : fallo(salida.error);
+    return theOut.ok ? { envios: theOut.envios, error: null } : fallo(theOut.error);
   };
 
   /** POST /enviar: un mensaje iniciado por el negocio (texto si hay ventana; si no, plantilla). */
@@ -999,7 +999,7 @@ ${withRoot}` : withRoot;
     if (peticion) {
       const armado = await bodyOfPeticion(peticion, target, iphone);
       if (armado.error) return Response.json({ error: armado.error }, { status: 400 });
-      const r = await enviarSalida(conv, target, armado.envios);
+      const r = await sendOutgoing(conv, target, armado.envios);
       return Response.json({ iconversacion: conv.id, ok: r.ok, wamid: r.wamids[0] ?? null, error: r.error }, { status: r.ok ? 200 : 502 });
     }
     const r = await sendAConversacion(conv, target, String(b.texto ?? ""), null, template);

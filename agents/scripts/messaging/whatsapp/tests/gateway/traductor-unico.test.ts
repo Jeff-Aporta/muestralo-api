@@ -28,23 +28,23 @@ const PERMITIDOS = new Set([
 ]);
 
 /** Los .ts de una carpeta, a cualquier profundidad. */
-async function archivosTs(dir: string): Promise<string[]> {
-  const salida: string[] = [];
+async function tsFiles(dir: string): Promise<string[]> {
+  const out: string[] = [];
   for await (const e of Deno.readDir(dir)) {
-    const ruta = join(dir, e.name);
-    if (e.isDirectory) salida.push(...await archivosTs(ruta));
-    else if (e.name.endsWith(".ts")) salida.push(ruta);
+    const path = join(dir, e.name);
+    if (e.isDirectory) out.push(...await tsFiles(path));
+    else if (e.name.endsWith(".ts")) out.push(path);
   }
-  return salida;
+  return out;
 }
 
 Deno.test("el traductor es el único módulo del bot que nombra la forma de Meta", async () => {
   const ofensores: string[] = [];
-  for (const carpeta of ["src", "plugin"]) {
-    for (const ruta of await archivosTs(join(RAIZ, carpeta))) {
-      const rel = relative(RAIZ, ruta).replaceAll("\\", "/");
+  for (const folder of ["src", "plugin"]) {
+    for (const path of await tsFiles(join(RAIZ, folder))) {
+      const rel = relative(RAIZ, path).replaceAll("\\", "/");
       if (PERMITIDOS.has(rel)) continue;
-      const lineas = (await Deno.readTextFile(ruta)).split(/\r?\n/);
+      const lineas = (await Deno.readTextFile(path)).split(/\r?\n/);
       lineas.forEach((l, i) => {
         // Los comentarios pueden explicarlo; el código, no.
         if (/^\s*(\/\/|\*|\/\*)/.test(l)) return;
@@ -103,9 +103,9 @@ Deno.test("el plugin: el estado y su hora son los que dijo Meta, y un estado des
   // Un estado que Meta estrene (deleted) no baja un mensaje a fallido ni se le cuenta al CRM.
   await wa.guardarSaliente({ iconversacion: e.conversacion.id, texto: "otro", wamid: "wamid.OUT2", estado: "enviado" });
   await wa.procesarWebhook(webhook([], [{ id: "wamid.OUT2", status: "deleted", timestamp: String(Number(TS) + 5) }]));
-  const despues = (await wa.controllers["mensajes"]!.query({ where: { wamid: "wamid.OUT2" } } as never)).map((p: any) => p.toJSON())[0];
-  assertEquals(despues.estado, "enviado");
-  assertNotEquals(despues.estado, "fallido");
+  const after = (await wa.controllers["mensajes"]!.query({ where: { wamid: "wamid.OUT2" } } as never)).map((p: any) => p.toJSON())[0];
+  assertEquals(after.estado, "enviado");
+  assertNotEquals(after.estado, "fallido");
   assertEquals((await wa.pendingNotices()).length, 1);
   await db.destroy();
 });

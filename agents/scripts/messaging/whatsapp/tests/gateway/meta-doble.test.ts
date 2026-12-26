@@ -7,7 +7,7 @@ import { assert, assertEquals } from "@std/assert";
 import { respond, validateBody, validateMedia } from "../../src/gateway/meta-doble.ts";
 import { createEnviador } from "../../src/gateway/graph.ts";
 import { aMeta } from "../../src/gateway/traductor.ts";
-import { cuerpoTexto } from "./_helpers.ts";
+import { textBody } from "./_helpers.ts";
 
 /** El cuerpo de un texto que vale (el caso bueno de la tabla). */
 const BODY_TEXT_OK = { messaging_product: "whatsapp", to: "573001112233", type: "text", text: { body: "hola" } };
@@ -203,9 +203,9 @@ Deno.test("el doble: un medio de un tipo que no vale responde 131053 y uno que p
 
 /** El primer cuerpo de Meta de un contenido (lo arma el traductor). */
 function cuerpoDe(contenido: Parameters<typeof aMeta>[0], opciones?: Parameters<typeof aMeta>[2]): Record<string, unknown> {
-  const salida = aMeta(contenido, "573001112233", opciones);
-  if (!salida.ok) throw new Error(salida.error);
-  return salida.envios[0]!.cuerpo;
+  const out = aMeta(contenido, "573001112233", opciones);
+  if (!out.ok) throw new Error(out.error);
+  return out.envios[0]!.cuerpo;
 }
 
 Deno.test("el doble: juzga el cuerpo que arma el traductor (la cadena del CRM: contenido → cuerpo → doble)", () => {
@@ -243,7 +243,7 @@ Deno.test("el bot: un error PASAJERO de Meta se reintenta (y al segundo intento 
     const [status, json] = responses.shift() ?? [500, {}];
     return Promise.resolve(new Response(JSON.stringify(json), { status: status }));
   }) as typeof fetch;
-  const r = await createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0, intentos: 3 })("PH1", cuerpoTexto("57300", "hola"));
+  const r = await createEnviador("v25.0", () => "tok", { fetch: f, msEntreEnvios: 0, intentos: 3 })("PH1", textBody("57300", "hola"));
   assertEquals([r.ok, r.wamid, r.intentos], [true, "wamid.OK", 2]);
   assertEquals(calls.length, 2);
 });

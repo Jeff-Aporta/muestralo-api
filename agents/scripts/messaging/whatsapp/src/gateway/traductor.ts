@@ -46,34 +46,34 @@ type Clase = "imagen" | "audio" | "video" | "documento" | "sticker";
 type Tipo = MensajeAtencion["tipo"];
 
 /** El texto del botón que abre una lista (Meta lo exige; el contrato no lo lleva). */
-export const BOTON_LISTA = "Ver opciones";
+export const LIST_BUTTON = "Ver opciones";
 
 /** El texto del botón de un enlace (Meta admite 20 caracteres). */
-export const BOTON_ENLACE = "Abrir el link";
+export const LINK_BUTTON = "Abrir el link";
 
 /** El tope con el que se parte un texto largo (Meta admite 4096 por mensaje). */
-const TOPE_TEXTO = 4000;
+const TEXT_LIMIT = 4000;
 
-const esRegistro = (v: unknown): v is Registro => typeof v === "object" && v !== null && !Array.isArray(v);
-const texto = (v: unknown): string | null => (typeof v === "string" ? v : typeof v === "number" ? String(v) : null);
+const isRecord = (v: unknown): v is Registro => typeof v === "object" && v !== null && !Array.isArray(v);
+const textOf = (v: unknown): string | null => (typeof v === "string" ? v : typeof v === "number" ? String(v) : null);
 const largo = (v: string): number => [...v].length;
 const recorta = (v: string, max: number): string => (largo(v) > max ? [...v].slice(0, max).join("") : v);
-const numero = (v: unknown): number | null => {
+const numberOf = (v: unknown): number | null => {
   const n = typeof v === "string" && v.trim() ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 };
-const lista = (v: unknown): Registro[] => (Array.isArray(v) ? v.filter(esRegistro) : []);
+const listOf = (v: unknown): Registro[] => (Array.isArray(v) ? v.filter(isRecord) : []);
 
 /** La hora ISO de un `timestamp` de Meta (segundos). `null` si Meta no la dio o no es válida: no se inventa. */
-export function horaDeMeta(ts: unknown): string | null {
-  const n = numero(ts);
+export function metaTime(ts: unknown): string | null {
+  const n = numberOf(ts);
   if (n === null || n <= 0) return null;
   const d = new Date(n * 1000);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
 /** Parte un texto largo en trozos de hasta `max`, por párrafos (Meta admite 4096 caracteres por mensaje). */
-export function partirTexto(t: string, max = TOPE_TEXTO): string[] {
+export function splitText(t: string, max = TEXT_LIMIT): string[] {
   const chunks: string[] = [];
   let resto = t.trim();
   while (resto.length > max) {
@@ -130,35 +130,35 @@ export type Entrante = {
 
 const CLASE_DE_TIPO: Record<string, Clase> = { image: "imagen", audio: "audio", video: "video", document: "documento", sticker: "sticker" };
 
-const ID_OPCION = /^opn:([^:]+):(\d+)$/;
+const OPTION_ID = /^opn:([^:]+):(\d+)$/;
 
 /** Lee el id de una opción (`opn:<mensaje>:<n>`). Uno que no es nuestro da `idmensaje: null` y orden 1. */
-export function leerIdOpcion(id: string): { idmensaje: string | null; orden: number } {
-  const m = ID_OPCION.exec(id);
+export function readOptionId(id: string): { idmensaje: string | null; orden: number } {
+  const m = OPTION_ID.exec(id);
   if (!m) return { idmensaje: null, orden: 1 };
   return { idmensaje: m[1]!, orden: Math.max(1, Number(m[2])) };
 }
 
 /** El id de la opción `n` (desde 1) del mensaje `idmensaje`. */
-export const idOpcion = (idmensaje: string, n: number): string => `opn:${idmensaje}:${n}`;
+export const optionId = (idmensaje: string, n: number): string => `opn:${idmensaje}:${n}`;
 
 /** Una elección a partir del cuerpo de un `interactive` o de un `button` de plantilla. */
-function leerEleccion(m: Registro): Eleccion | null {
-  if (m["type"] === "button" && esRegistro(m["button"])) {
+function readChoice(m: Registro): Eleccion | null {
+  if (m["type"] === "button" && isRecord(m["button"])) {
     const b = m["button"];
-    const titulo = texto(b["text"]);
-    if (titulo === null) return null;
-    const id = texto(b["payload"]) ?? "";
-    return { id, ...leerIdOpcion(id), titulo, descripcion: null, via: "boton" };
+    const title = textOf(b["text"]);
+    if (title === null) return null;
+    const id = textOf(b["payload"]) ?? "";
+    return { id, ...readOptionId(id), titulo: title, descripcion: null, via: "boton" };
   }
-  const i = esRegistro(m["interactive"]) ? m["interactive"] : null;
+  const i = isRecord(m["interactive"]) ? m["interactive"] : null;
   if (!i) return null;
-  const respuesta = esRegistro(i["button_reply"]) ? i["button_reply"] : esRegistro(i["list_reply"]) ? i["list_reply"] : null;
-  if (!respuesta) return null;
-  const titulo = texto(respuesta["title"]);
-  if (titulo === null) return null;
-  const id = texto(respuesta["id"]) ?? "";
-  return { id, ...leerIdOpcion(id), titulo, descripcion: texto(respuesta["description"]), via: esRegistro(i["button_reply"]) ? "boton" : "lista" };
+  const answer = isRecord(i["button_reply"]) ? i["button_reply"] : isRecord(i["list_reply"]) ? i["list_reply"] : null;
+  if (!answer) return null;
+  const theTitle = textOf(answer["title"]);
+  if (theTitle === null) return null;
+  const id = textOf(answer["id"]) ?? "";
+  return { id, ...readOptionId(id), titulo: theTitle, descripcion: textOf(answer["description"]), via: isRecord(i["button_reply"]) ? "boton" : "lista" };
 }
 
 /**
@@ -168,15 +168,15 @@ function leerEleccion(m: Registro): Eleccion | null {
  * `contactos` es la lista `contacts` del mismo cambio del webhook (de ahí sale el nombre del perfil).
  */
 export function traducirEntrante(m: unknown, contactos: unknown = []): Entrante | null {
-  if (!esRegistro(m)) return null;
-  const iexterno = texto(m["id"]);
-  const de = texto(m["from"]);
+  if (!isRecord(m)) return null;
+  const iexterno = textOf(m["id"]);
+  const de = textOf(m["from"]);
   if (!iexterno || !de) return null;
-  const perfiles = lista(contactos);
+  const perfiles = listOf(contactos);
   const perfil = perfiles.find((c) => c["wa_id"] === de) ?? perfiles[0];
-  const nombre = esRegistro(perfil?.["profile"]) ? texto(perfil["profile"]["name"]) : null;
-  const tipoCanal = texto(m["type"]) ?? "text";
-  const base = { iexterno, de, nombre, hora: horaDeMeta(m["timestamp"]), tipoCanal, citaExterna: esRegistro(m["context"]) ? texto(m["context"]["id"]) : null, crudo: m };
+  const name = isRecord(perfil?.["profile"]) ? textOf(perfil["profile"]["name"]) : null;
+  const tipoCanal = textOf(m["type"]) ?? "text";
+  const base = { iexterno, de, nombre: name, hora: metaTime(m["timestamp"]), tipoCanal, citaExterna: isRecord(m["context"]) ? textOf(m["context"]["id"]) : null, crudo: m };
   const hecho = (tipo: Tipo, contenido: Contenido, legible: string | null, extra: Partial<Entrante> = {}): Entrante => ({
     ...base,
     conocido: true,
@@ -191,60 +191,60 @@ export function traducirEntrante(m: unknown, contactos: unknown = []): Entrante 
 
   // Texto.
   if (tipoCanal === "text") {
-    const cuerpo = esRegistro(m["text"]) ? texto(m["text"]["body"]) : null;
+    const cuerpo = isRecord(m["text"]) ? textOf(m["text"]["body"]) : null;
     return cuerpo === null ? desconocido() : hecho("texto", { texto: cuerpo }, cuerpo);
   }
   // Elección: botón de respuesta, fila de lista o botón de plantilla.
   if (tipoCanal === "button" || tipoCanal === "interactive") {
-    const e = leerEleccion(m);
+    const e = readChoice(m);
     if (!e) return desconocido();
     return hecho("eleccion", { texto: e.titulo }, e.titulo, { eleccion: e });
   }
   // Archivos: imagen, audio (también la nota de voz), video, documento y sticker.
   const clase = CLASE_DE_TIPO[tipoCanal];
   if (clase) {
-    const medio = esRegistro(m[tipoCanal]) ? m[tipoCanal] : null;
-    const id = medio ? texto(medio["id"]) : null;
+    const medio = isRecord(m[tipoCanal]) ? m[tipoCanal] : null;
+    const id = medio ? textOf(medio["id"]) : null;
     if (!medio || !id) return desconocido();
-    const pie = texto(medio["caption"]);
-    const archivo = {
+    const pie = textOf(medio["caption"]);
+    const file = {
       iarchivo: id,
       clase,
       ...(pie !== null ? { pie } : {}),
-      ...(texto(medio["filename"]) ? { nombre: texto(medio["filename"])! } : {}),
-      ...(texto(medio["mime_type"]) ? { mime: texto(medio["mime_type"])! } : {}),
+      ...(textOf(medio["filename"]) ? { nombre: textOf(medio["filename"])! } : {}),
+      ...(textOf(medio["mime_type"]) ? { mime: textOf(medio["mime_type"])! } : {}),
     };
-    return hecho(clase, { archivos: [archivo] }, pie);
+    return hecho(clase, { archivos: [file] }, pie);
   }
   // Ubicación.
   if (tipoCanal === "location") {
-    const l = esRegistro(m["location"]) ? m["location"] : null;
-    const lat = l ? numero(l["latitude"]) : null;
-    const lng = l ? numero(l["longitude"]) : null;
+    const l = isRecord(m["location"]) ? m["location"] : null;
+    const lat = l ? numberOf(l["latitude"]) : null;
+    const lng = l ? numberOf(l["longitude"]) : null;
     if (!l || lat === null || lng === null) return desconocido();
-    const nombreLugar = texto(l["name"]);
-    const direccion = texto(l["address"]);
-    return hecho("ubicacion", { ubicacion: { lat, lng, ...(nombreLugar !== null ? { nombre: nombreLugar } : {}), ...(direccion !== null ? { direccion } : {}) } }, nombreLugar);
+    const placeName = textOf(l["name"]);
+    const direccion = textOf(l["address"]);
+    return hecho("ubicacion", { ubicacion: { lat, lng, ...(placeName !== null ? { nombre: placeName } : {}), ...(direccion !== null ? { direccion } : {}) } }, placeName);
   }
   // Tarjetas de contacto: una fila por teléfono (un contacto sin teléfono conserva su nombre).
   if (tipoCanal === "contacts") {
-    const filas: { nombre: string; telefono: string }[] = [];
-    for (const c of lista(m["contacts"])) {
-      const nombreContacto = esRegistro(c["name"]) ? texto(c["name"]["formatted_name"]) ?? texto(c["name"]["first_name"]) : null;
-      if (nombreContacto === null) continue;
-      const telefonos = lista(c["phones"]);
-      if (!telefonos.length) filas.push({ nombre: nombreContacto, telefono: "" });
-      for (const t of telefonos) filas.push({ nombre: nombreContacto, telefono: texto(t["wa_id"]) ?? texto(t["phone"]) ?? "" });
+    const rows: { nombre: string; telefono: string }[] = [];
+    for (const c of listOf(m["contacts"])) {
+      const contactName = isRecord(c["name"]) ? textOf(c["name"]["formatted_name"]) ?? textOf(c["name"]["first_name"]) : null;
+      if (contactName === null) continue;
+      const telefonos = listOf(c["phones"]);
+      if (!telefonos.length) rows.push({ nombre: contactName, telefono: "" });
+      for (const t of telefonos) rows.push({ nombre: contactName, telefono: textOf(t["wa_id"]) ?? textOf(t["phone"]) ?? "" });
     }
-    return filas.length ? hecho("contacto", { contactos: filas }, null) : desconocido();
+    return rows.length ? hecho("contacto", { contactos: rows }, null) : desconocido();
   }
   // Reacción (sin emoji = la quitó).
   if (tipoCanal === "reaction") {
-    const r = esRegistro(m["reaction"]) ? m["reaction"] : null;
-    const destino = r ? texto(r["message_id"]) : null;
+    const r = isRecord(m["reaction"]) ? m["reaction"] : null;
+    const destino = r ? textOf(r["message_id"]) : null;
     if (!r || !destino) return desconocido();
-    const emoji = texto(r["emoji"]) ?? "";
-    return hecho("reaccion", { reaccion: { idestino: destino, emoji } }, texto(r["emoji"]));
+    const emoji = textOf(r["emoji"]) ?? "";
+    return hecho("reaccion", { reaccion: { idestino: destino, emoji } }, textOf(r["emoji"]));
   }
   // Cualquier otro tipo (order, system, unsupported, interactive de formulario…): se guarda crudo y no rompe.
   return desconocido();
@@ -263,7 +263,7 @@ export type ContextoMensaje = {
 };
 
 /** El mensaje de DER de un entrante. NO lo valida: quien lo guarda lo contrasta con `ZMensaje`. */
-export function aMensaje(e: Entrante, ctx: ContextoMensaje): MensajeAtencion {
+export function toMessage(e: Entrante, ctx: ContextoMensaje): MensajeAtencion {
   const c = e.contenido;
   const entregas: Entrega[] = [{ orden: 1, intento: 1, iexterno: e.iexterno, estado: "recibido", motivo: null, error: null, fhenviado: e.hora, fhentregado: null, fhleido: null }];
   const el = e.eleccion;
@@ -300,8 +300,8 @@ export function aMensaje(e: Entrante, ctx: ContextoMensaje): MensajeAtencion {
 }
 
 /** El id del archivo y su clase en un mensaje crudo de Meta (para bajar un audio). `null` si no lleva archivo. */
-export function archivoDeCrudo(crudo: unknown): { iarchivo: string; clase: Clase } | null {
-  const e = traducirEntrante(esRegistro(crudo) ? { from: "x", id: "x", ...crudo } : null);
+export function fileOfRaw(crudo: unknown): { iarchivo: string; clase: Clase } | null {
+  const e = traducirEntrante(isRecord(crudo) ? { from: "x", id: "x", ...crudo } : null);
   const a = e?.contenido.archivos?.[0];
   return a ? { iarchivo: a.iarchivo, clase: a.clase } : null;
 }
@@ -311,10 +311,10 @@ export function archivoDeCrudo(crudo: unknown): { iarchivo: string; clase: Clase
 /** Los estados de un aviso de Meta que cuentan para el mensaje (el resto no es un estado). */
 export type EstadoAviso = "enviado" | "entregado" | "leido" | "fallido";
 
-const ESTADOS_META: Record<string, EstadoAviso> = { sent: "enviado", delivered: "entregado", read: "leido", failed: "fallido" };
+const META_STATES: Record<string, EstadoAviso> = { sent: "enviado", delivered: "entregado", read: "leido", failed: "fallido" };
 
 /** El estado de un aviso de Meta; `null` si es uno que no conocemos (`deleted`, `warning`, uno nuevo): no es un fallo. */
-export const estadoDeMeta = (status: unknown): EstadoAviso | null => ESTADOS_META[String(status)] ?? null;
+export const stateOfMeta = (status: unknown): EstadoAviso | null => META_STATES[String(status)] ?? null;
 
 /** Un aviso de estado de Meta ya traducido. */
 export type EstadoMeta = {
@@ -334,23 +334,23 @@ export type EstadoMeta = {
 };
 
 /** Lee un aviso de estado de Meta (`statuses[]`). `null` si no se puede identificar. */
-export function traducirEstado(s: unknown): EstadoMeta | null {
-  if (!esRegistro(s)) return null;
-  const iexterno = texto(s["id"]);
-  const status = texto(s["status"]);
+export function translateState(s: unknown): EstadoMeta | null {
+  if (!isRecord(s)) return null;
+  const iexterno = textOf(s["id"]);
+  const status = textOf(s["status"]);
   if (!iexterno || !status) return null;
-  const err = lista(s["errors"])[0];
-  const codigo = err ? numero(err["code"]) : null;
-  const estado = estadoDeMeta(status);
-  const motivo = estado !== "fallido" ? null : codigo === 131047 ? "ventana_cerrada" : codigo === 131026 ? "destinatario_invalido" : "rechazado";
+  const err = listOf(s["errors"])[0];
+  const codigo = err ? numberOf(err["code"]) : null;
+  const state = stateOfMeta(status);
+  const motivo = state !== "fallido" ? null : codigo === 131047 ? "ventana_cerrada" : codigo === 131026 ? "destinatario_invalido" : "rechazado";
   return {
     iexterno,
-    estado,
+    estado: state,
     status,
-    hora: horaDeMeta(s["timestamp"]),
+    hora: metaTime(s["timestamp"]),
     error: err ? `${err["code"] ?? ""} ${err["title"] ?? err["message"] ?? ""}`.trim() : null,
     motivo,
-    destinatario: texto(s["recipient_id"]) ?? texto(s["recipient_user_id"]),
+    destinatario: textOf(s["recipient_id"]) ?? textOf(s["recipient_user_id"]),
   };
 }
 
@@ -371,19 +371,19 @@ export type CambioMeta = {
 };
 
 /** Recorre el JSON del webhook de Meta. Lo que no entiende lo salta sin lanzar. */
-export function leerWebhook(payload: unknown): CambioMeta[] {
+export function readWebhook(payload: unknown): CambioMeta[] {
   const cambios: CambioMeta[] = [];
-  const entradas = esRegistro(payload) ? lista(payload["entry"]) : [];
-  for (const entrada of entradas) {
-    for (const cambio of lista(entrada["changes"])) {
-      const valor = esRegistro(cambio["value"]) ? cambio["value"] : {};
-      const meta = esRegistro(valor["metadata"]) ? valor["metadata"] : {};
-      const iphone = texto(meta["phone_number_id"]);
-      const entrantes = (Array.isArray(valor["messages"]) ? valor["messages"] : [])
-        .map((m) => traducirEntrante(m, valor["contacts"]))
+  const entradas = isRecord(payload) ? listOf(payload["entry"]) : [];
+  for (const entry of entradas) {
+    for (const cambio of listOf(entry["changes"])) {
+      const value = isRecord(cambio["value"]) ? cambio["value"] : {};
+      const meta = isRecord(value["metadata"]) ? value["metadata"] : {};
+      const iphone = textOf(meta["phone_number_id"]);
+      const entrantes = (Array.isArray(value["messages"]) ? value["messages"] : [])
+        .map((m) => traducirEntrante(m, value["contacts"]))
         .filter((e): e is Entrante => e !== null);
-      const estados = (Array.isArray(valor["statuses"]) ? valor["statuses"] : []).map(traducirEstado).filter((s): s is EstadoMeta => s !== null);
-      cambios.push({ campo: texto(cambio["field"]) ?? "desconocido", valor, iphone, display: texto(meta["display_phone_number"]), entrantes, estados });
+      const states = (Array.isArray(value["statuses"]) ? value["statuses"] : []).map(translateState).filter((s): s is EstadoMeta => s !== null);
+      cambios.push({ campo: textOf(cambio["field"]) ?? "desconocido", valor: value, iphone, display: textOf(meta["display_phone_number"]), entrantes, estados: states });
     }
   }
   return cambios;
@@ -424,8 +424,8 @@ export function normalizarWebhook(payload: unknown): { payload: unknown; bsuid: 
         return { ...m, from: bsuid };
       });
       if (!hubo) return c;
-      const contactsConWaId = contacts.map((ct) => (ct?.["wa_id"] ? ct : { ...ct, wa_id: ct?.["user_id"] }));
-      return { ...(c as Registro), value: { ...value, contacts: contactsConWaId, messages: nuevos } };
+      const contactsWithWaId = contacts.map((ct) => (ct?.["wa_id"] ? ct : { ...ct, wa_id: ct?.["user_id"] }));
+      return { ...(c as Registro), value: { ...value, contacts: contactsWithWaId, messages: nuevos } };
     });
     return { ...(e as Registro), changes: nuevosCambios };
   });
@@ -451,16 +451,16 @@ export function adaptarAlCanal(
   contenido: Contenido,
   canal: Capacidades = CAPACIDADES.whatsapp,
 ): { contenido: Contenido; forma: FormaOpciones; faltas: FaltaContenido[] } {
-  const opciones = contenido.opciones ?? [];
-  if (!opciones.length) return { contenido, forma: "ninguna", faltas: ajustarA(contenido, canal) };
-  if (canal.opciones.maximo === 0 || opciones.length > canal.opciones.maximo) {
-    const filas = opciones.map((o, i) => `${i + 1}. ${o.titulo}${o.descripcion ? ` — ${o.descripcion}` : ""}`);
-    const adaptado: Contenido = { ...contenido, texto: [contenido.texto?.trim(), filas.join("\n")].filter(Boolean).join("\n\n") };
+  const options = contenido.opciones ?? [];
+  if (!options.length) return { contenido, forma: "ninguna", faltas: ajustarA(contenido, canal) };
+  if (canal.opciones.maximo === 0 || options.length > canal.opciones.maximo) {
+    const rows = options.map((o, i) => `${i + 1}. ${o.titulo}${o.descripcion ? ` — ${o.descripcion}` : ""}`);
+    const adaptado: Contenido = { ...contenido, texto: [contenido.texto?.trim(), rows.join("\n")].filter(Boolean).join("\n\n") };
     delete adaptado.opciones;
     return { contenido: adaptado, forma: "texto", faltas: ajustarA(adaptado, canal) };
   }
-  const caben = opciones.length <= META_LIMITS.buttons &&
-    opciones.every((o) => !o.descripcion && !o.seccion && largo(o.titulo) <= META_LIMITS.buttonTitle);
+  const caben = options.length <= META_LIMITS.buttons &&
+    options.every((o) => !o.descripcion && !o.seccion && largo(o.titulo) <= META_LIMITS.buttonTitle);
   return { contenido, forma: caben ? "botones" : "lista", faltas: ajustarA(contenido, canal) };
 }
 
@@ -501,7 +501,7 @@ export type Salida =
   | { ok: false; error: string };
 
 /** El destinatario viaja en `to` (un teléfono) o en `recipient` (un BSUID). Un teléfono nunca lleva punto. */
-export function conDestinatario(cuerpo: Record<string, unknown>, destino: string): Record<string, unknown> {
+export function withRecipient(cuerpo: Record<string, unknown>, destino: string): Record<string, unknown> {
   const c = { ...cuerpo };
   if (esBsuid(destino)) c["recipient"] = destino;
   else c["to"] = destino;
@@ -511,14 +511,14 @@ export function conDestinatario(cuerpo: Record<string, unknown>, destino: string
 const BASE = { messaging_product: "whatsapp", recipient_type: "individual" };
 const TIPO_DE_CLASE: Record<Clase, string> = { imagen: "image", audio: "audio", video: "video", documento: "document", sticker: "sticker" };
 /** Las clases a las que Meta deja ponerles pie. */
-const CON_PIE = new Set<Clase>(["imagen", "video", "documento"]);
+const WITH_CAPTION = new Set<Clase>(["imagen", "video", "documento"]);
 
 /** Los contactos de DER, agrupados por nombre: una tarjeta por persona con todos sus teléfonos. */
 function tarjetas(contactos: { nombre: string; telefono: string }[]): Record<string, unknown>[] {
-  const porNombre = new Map<string, string[]>();
-  for (const c of contactos) porNombre.set(c.nombre, [...(porNombre.get(c.nombre) ?? []), c.telefono]);
-  return [...porNombre].map(([nombre, telefonos]) => ({
-    name: { formatted_name: nombre, first_name: nombre },
+  const byName = new Map<string, string[]>();
+  for (const c of contactos) byName.set(c.nombre, [...(byName.get(c.nombre) ?? []), c.telefono]);
+  return [...byName].map(([name, telefonos]) => ({
+    name: { formatted_name: name, first_name: name },
     phones: telefonos.filter((t) => t.trim()).map((t) => {
       const waId = t.replace(/\D/g, "");
       return waId.length > 10 ? { phone: `+${waId}`, type: "CELL", wa_id: waId } : { phone: t, type: "CELL" };
@@ -534,30 +534,30 @@ function tarjetas(contactos: { nombre: string; telefono: string }[]): Record<str
  * del primero que admita pie), la ubicación, las tarjetas de contacto, el texto, el cobro y las opciones (siempre
  * lo último: es a lo que el cliente contesta). Una reacción va sola.
  */
-export function aMeta(contenido: Contenido, destino: string, opciones: OpcionesSalida = {}): Salida {
+export function aMeta(contenido: Contenido, destino: string, options: OpcionesSalida = {}): Salida {
   const valido = ZContenido.safeParse(contenido);
   if (!valido.success) {
     const fallo = valido.error.issues[0];
     return { ok: false, error: `${fallo?.path.join(".") || "contenido"}: ${fallo?.message ?? "no vale"}` };
   }
-  const canal = opciones.canal ?? CAPACIDADES.whatsapp;
+  const canal = options.canal ?? CAPACIDADES.whatsapp;
   const adaptado = adaptarAlCanal(contenido, canal);
   const c = adaptado.contenido;
-  if (c.opciones?.length && !opciones.idMensaje && !opciones.idsOpcion) return { ok: false, error: "opciones: falta el id del mensaje para armar los ids de las opciones" };
-  const wamidDe = opciones.wamidDe ?? ((id: string) => id);
-  const cita = opciones.citar ?? (c.ireply ? wamidDe(c.ireply) : null);
+  if (c.opciones?.length && !options.idMensaje && !options.idsOpcion) return { ok: false, error: "opciones: falta el id del mensaje para armar los ids de las opciones" };
+  const wamidDe = options.wamidDe ?? ((id: string) => id);
+  const cita = options.citar ?? (c.ireply ? wamidDe(c.ireply) : null);
   const envios: Envio[] = [];
   const poner = (cuerpo: Record<string, unknown>, guardado: string): void => {
     // La cita va en el primer mensaje del contenido, nunca en una reacción.
-    const conCita = cita && !envios.length && cuerpo["type"] !== "reaction" ? { ...cuerpo, context: { message_id: cita } } : cuerpo;
-    envios.push({ orden: envios.length + 1, cuerpo: conDestinatario(conCita, destino), texto: guardado, tipo: String(cuerpo["type"]) });
+    const withQuote = cita && !envios.length && cuerpo["type"] !== "reaction" ? { ...cuerpo, context: { message_id: cita } } : cuerpo;
+    envios.push({ orden: envios.length + 1, cuerpo: withRecipient(withQuote, destino), texto: guardado, tipo: String(cuerpo["type"]) });
   };
   const limiteInteractivo = META_LIMITS.interactiveText;
-  const enlace = opciones.enlace ?? c.cobro?.enlace ?? null;
+  const enlace = options.enlace ?? c.cobro?.enlace ?? null;
   const cobro = c.cobro ? `Valor a pagar: ${c.cobro.valor} ${c.cobro.moneda}` : null;
   const hayInteractivo = Boolean(c.opciones?.length || enlace);
-  const hayCobroSinEnlace = Boolean(c.cobro && !enlace);
-  let cuerpoTexto = c.texto?.trim() ? c.texto : null;
+  const chargeWithoutLink = Boolean(c.cobro && !enlace);
+  let textBody = c.texto?.trim() ? c.texto : null;
 
   // Reacción: va sola.
   if (c.reaccion) {
@@ -566,23 +566,23 @@ export function aMeta(contenido: Contenido, destino: string, opciones: OpcionesS
   }
 
   // Archivos. El texto es el pie del primero que lo admita, si no hay interactivo que lo necesite.
-  let pieDeTexto = !hayInteractivo && !hayCobroSinEnlace && cuerpoTexto !== null && largo(cuerpoTexto) <= canal.pie;
+  let captionOf = !hayInteractivo && !chargeWithoutLink && textBody !== null && largo(textBody) <= canal.pie;
   for (const a of c.archivos ?? []) {
-    const id = (opciones.mediaDe ?? ((x: string) => x))(a.iarchivo);
+    const id = (options.mediaDe ?? ((x: string) => x))(a.iarchivo);
     if (!id) return { ok: false, error: `archivos: el archivo ${a.iarchivo} no está subido al canal` };
     const tipo = TIPO_DE_CLASE[a.clase];
     const medio: Record<string, unknown> = { id };
     let pie = a.pie?.trim() ? a.pie : null;
-    if (!pie && pieDeTexto && CON_PIE.has(a.clase)) {
-      pie = cuerpoTexto;
-      cuerpoTexto = null;
-      pieDeTexto = false;
+    if (!pie && captionOf && WITH_CAPTION.has(a.clase)) {
+      pie = textBody;
+      textBody = null;
+      captionOf = false;
     }
     // Un audio y un sticker no llevan pie en Meta: si lo tenían, va aparte para no perderlo.
-    if (pie && CON_PIE.has(a.clase)) medio["caption"] = recorta(pie, META_LIMITS.caption);
+    if (pie && WITH_CAPTION.has(a.clase)) medio["caption"] = recorta(pie, META_LIMITS.caption);
     if (a.clase === "documento" && a.nombre) medio["filename"] = a.nombre;
-    poner({ ...BASE, type: tipo, [tipo]: medio }, pie && CON_PIE.has(a.clase) ? pie : "");
-    if (pie && !CON_PIE.has(a.clase)) poner({ ...BASE, type: "text", text: { preview_url: false, body: recorta(pie, META_LIMITS.text) } }, pie);
+    poner({ ...BASE, type: tipo, [tipo]: medio }, pie && WITH_CAPTION.has(a.clase) ? pie : "");
+    if (pie && !WITH_CAPTION.has(a.clase)) poner({ ...BASE, type: "text", text: { preview_url: false, body: recorta(pie, META_LIMITS.text) } }, pie);
   }
 
   // Ubicación.
@@ -595,28 +595,28 @@ export function aMeta(contenido: Contenido, destino: string, opciones: OpcionesS
   if (c.contactos?.length) poner({ ...BASE, type: "contacts", contacts: tarjetas(c.contactos) }, c.contactos[0]!.nombre);
 
   // Texto suelto: lo que no es pie ni cuerpo de un interactivo.
-  if (!hayInteractivo && !hayCobroSinEnlace) {
-    if (cuerpoTexto !== null) {
-      for (const parte of partirTexto(cuerpoTexto)) poner({ ...BASE, type: "text", text: { preview_url: false, body: parte } }, parte);
+  if (!hayInteractivo && !chargeWithoutLink) {
+    if (textBody !== null) {
+      for (const parte of splitText(textBody)) poner({ ...BASE, type: "text", text: { preview_url: false, body: parte } }, parte);
     }
   }
 
   // Cobro sin enlace: solo se puede decir cuánto es (sin enlace no hay con qué pagar).
-  if (hayCobroSinEnlace) {
-    const cuerpo = [cuerpoTexto, cobro].filter(Boolean).join("\n\n");
+  if (chargeWithoutLink) {
+    const cuerpo = [textBody, cobro].filter(Boolean).join("\n\n");
     poner({ ...BASE, type: "text", text: { preview_url: false, body: recorta(cuerpo, META_LIMITS.text) } }, cuerpo);
   }
 
   // Enlace (cobro con enlace o botón de enlace del CRM): un mensaje con su botón.
   if (enlace && !c.opciones?.length) {
-    const cuerpo = recorta([cuerpoTexto, cobro].filter(Boolean).join("\n\n") || enlace, limiteInteractivo);
-    poner({ ...BASE, type: "interactive", interactive: { type: "cta_url", body: { text: cuerpo }, action: { name: "cta_url", parameters: { display_text: BOTON_ENLACE, url: enlace } } } }, cuerpo);
+    const cuerpo = recorta([textBody, cobro].filter(Boolean).join("\n\n") || enlace, limiteInteractivo);
+    poner({ ...BASE, type: "interactive", interactive: { type: "cta_url", body: { text: cuerpo }, action: { name: "cta_url", parameters: { display_text: LINK_BUTTON, url: enlace } } } }, cuerpo);
   }
 
   // Opciones: botones o lista (si no cupieron, ya van numeradas dentro del texto).
   if (c.opciones?.length) {
-    const ids = (n: number): string => opciones.idsOpcion?.[n] ?? idOpcion(opciones.idMensaje!, n);
-    const cuerpo = cuerpoTexto ?? "";
+    const ids = (n: number): string => options.idsOpcion?.[n] ?? optionId(options.idMensaje!, n);
+    const cuerpo = textBody ?? "";
     if (adaptado.forma === "botones") {
       const visible = recorta(cuerpo, limiteInteractivo);
       poner({
@@ -632,13 +632,13 @@ export function aMeta(contenido: Contenido, destino: string, opciones: OpcionesS
       const visible = recorta(cuerpo, META_LIMITS.text);
       const secciones = new Map<string, Record<string, unknown>[]>();
       for (const [i, o] of c.opciones.entries()) {
-        const titulo = recorta(o.seccion ?? "Opciones", META_LIMITS.sectionTitle);
+        const theTitle = recorta(o.seccion ?? "Opciones", META_LIMITS.sectionTitle);
         // Un título que no cabe en la fila pasa entero a su descripción: no se pierde.
-        const descripcion = o.descripcion ?? (largo(o.titulo) > META_LIMITS.rowTitle ? o.titulo : null);
-        secciones.set(titulo, [...(secciones.get(titulo) ?? []), {
+        const description = o.descripcion ?? (largo(o.titulo) > META_LIMITS.rowTitle ? o.titulo : null);
+        secciones.set(theTitle, [...(secciones.get(theTitle) ?? []), {
           id: ids(i + 1),
           title: recorta(o.titulo, META_LIMITS.rowTitle),
-          ...(descripcion ? { description: recorta(descripcion, META_LIMITS.rowDescription) } : {}),
+          ...(description ? { description: recorta(description, META_LIMITS.rowDescription) } : {}),
         }]);
       }
       poner({
@@ -647,7 +647,7 @@ export function aMeta(contenido: Contenido, destino: string, opciones: OpcionesS
         interactive: {
           type: "list",
           body: { text: visible },
-          action: { button: recorta(opciones.botonLista?.trim() || BOTON_LISTA, META_LIMITS.listButton), sections: [...secciones].map(([title, rows]) => ({ title, rows })) },
+          action: { button: recorta(options.botonLista?.trim() || LIST_BUTTON, META_LIMITS.listButton), sections: [...secciones].map(([title, rows]) => ({ title, rows })) },
         },
       }, visible);
     }
@@ -667,26 +667,26 @@ export function variantes(cuerpo: Record<string, unknown>): Record<string, unkno
 }
 
 /** Lo que dijo Meta al recibir un envío: el `wamid` si lo aceptó, o el código y el mensaje de su error. */
-export function leerRespuestaEnvio(json: unknown): { wamid: string | null; codigo: number | null; mensaje: string | null } {
-  const r = esRegistro(json) ? json : {};
-  const aceptado = lista(r["messages"])[0];
-  const error = esRegistro(r["error"]) ? r["error"] : null;
-  return { wamid: aceptado ? texto(aceptado["id"]) : null, codigo: error && typeof error["code"] === "number" ? error["code"] : null, mensaje: error ? texto(error["message"]) : null };
+export function readSendAnswer(json: unknown): { wamid: string | null; codigo: number | null; mensaje: string | null } {
+  const r = isRecord(json) ? json : {};
+  const aceptado = listOf(r["messages"])[0];
+  const failure = isRecord(r["error"]) ? r["error"] : null;
+  return { wamid: aceptado ? textOf(aceptado["id"]) : null, codigo: failure && typeof failure["code"] === "number" ? failure["code"] : null, mensaje: failure ? textOf(failure["message"]) : null };
 }
 
 /** El formulario con el que se sube un archivo a Meta (`POST /{phone_number_id}/media`): su tipo y sus bytes. */
-export function formularioMedio(bytes: Uint8Array<ArrayBuffer>, mime: string, nombre: string): FormData {
+export function formularioMedio(bytes: Uint8Array<ArrayBuffer>, mime: string, name: string): FormData {
   const formulario = new FormData();
   formulario.append("messaging_product", "whatsapp");
   formulario.append("type", mime);
-  formulario.append("file", new Blob([bytes as unknown as BlobPart], { type: mime }), nombre);
+  formulario.append("file", new Blob([bytes as unknown as BlobPart], { type: mime }), name);
   return formulario;
 }
 
 /** El cuerpo de una plantilla aprobada (sirve fuera de la ventana de 24 h). Fuera del contrato. */
-export function cuerpoPlantilla(destino: string, nombre: string, idioma: string, parametros: string[] = []): Record<string, unknown> {
+export function cuerpoPlantilla(destino: string, name: string, idioma: string, parametros: string[] = []): Record<string, unknown> {
   const components = parametros.length ? [{ type: "body", parameters: parametros.map((t) => ({ type: "text", text: t })) }] : [];
-  return conDestinatario({ messaging_product: "whatsapp", type: "template", template: { name: nombre, language: { code: idioma }, components } }, destino);
+  return withRecipient({ messaging_product: "whatsapp", type: "template", template: { name: name, language: { code: idioma }, components } }, destino);
 }
 
 /** El cuerpo de «leído + escribiendo…» de un entrante. Fuera del contrato. */
@@ -715,15 +715,15 @@ export function deSolicitudCrm(p: WaRequest): DeSolicitud {
     case "texto":
       return { tipo: "contenido", contenido: { texto: p.texto }, opciones: { citar } };
     case "botones": {
-      const botones = p.botones ?? [];
-      const ids = Object.fromEntries(botones.flatMap((b, i) => (b.id ? [[i + 1, b.id]] : [])));
-      return { tipo: "contenido", contenido: { texto: p.texto, opciones: botones.map((b) => ({ titulo: b.titulo })) }, opciones: { citar, idsOpcion: ids } };
+      const buttons = p.botones ?? [];
+      const ids = Object.fromEntries(buttons.flatMap((b, i) => (b.id ? [[i + 1, b.id]] : [])));
+      return { tipo: "contenido", contenido: { texto: p.texto, opciones: buttons.map((b) => ({ titulo: b.titulo })) }, opciones: { citar, idsOpcion: ids } };
     }
     case "lista": {
-      const filas = (p.secciones ?? []).flatMap((s) => (s.filas ?? []).map((f) => ({ f, seccion: s.titulo ?? null })));
-      const ids = Object.fromEntries(filas.flatMap(({ f }, i) => (f.id ? [[i + 1, f.id]] : [])));
-      const opciones = filas.map(({ f, seccion }) => ({ titulo: f.titulo, ...(f.descripcion ? { descripcion: f.descripcion } : {}), ...(seccion ? { seccion } : {}) }));
-      return { tipo: "contenido", contenido: { texto: p.texto, opciones }, opciones: { citar, idsOpcion: ids, ...(p.boton ? { botonLista: p.boton } : {}) } };
+      const rows = (p.secciones ?? []).flatMap((s) => (s.filas ?? []).map((f) => ({ f, seccion: s.titulo ?? null })));
+      const ids = Object.fromEntries(rows.flatMap(({ f }, i) => (f.id ? [[i + 1, f.id]] : [])));
+      const options = rows.map(({ f, seccion }) => ({ titulo: f.titulo, ...(f.descripcion ? { descripcion: f.descripcion } : {}), ...(seccion ? { seccion } : {}) }));
+      return { tipo: "contenido", contenido: { texto: p.texto, opciones: options }, opciones: { citar, idsOpcion: ids, ...(p.boton ? { botonLista: p.boton } : {}) } };
     }
     case "enlace": {
       const url = p.botones?.[0]?.url;
