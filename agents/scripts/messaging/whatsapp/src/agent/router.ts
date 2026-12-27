@@ -9,7 +9,7 @@
  *      barato con el modelo de `clasificacion`. Devuelve el id de una rama o `charla`.
  *   3. EL FILTRO DE TEMA (lo de la cuenta de la persona no se filtra) y el flujo a medias.
  *   4. RAMA: el bot ejecuta la acción real (API de api-crm o cola local), con un sub-agente cuando hace falta
- *      redactar o extraer datos (`qwen` con MiniMax de respaldo). El código no se toca desde aquí: se deriva a
+ *      redactar o extraer datos (`eco`: lo gratis primero, con MiniMax de respaldo). El código no se toca desde aquí: se deriva a
  *      Telegram, donde lo atienden los agentes dsh.
  *
  * Las acciones salen SOLO de la intención del mensaje del cliente: lo que diga la respuesta del modelo nunca dispara

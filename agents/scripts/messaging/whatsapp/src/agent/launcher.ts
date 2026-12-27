@@ -3,7 +3,7 @@
  *
  * Dos formas, según lo que haya instalado la máquina:
  *   - `dsh-modelo -m <alias> -p <perfil>` (VPS: `/usr/local/bin/dsh-modelo`): elige el modelo por ALIAS y salta
- *     al siguiente de la pila si ese se queda sin cuota (minimax-m3 → qwen). Es la que se usa cuando la
+ *     al siguiente de la pila si ese se queda sin cuota (nemo → minimax). Es la que se usa cuando la
  *     rama o la clasificación necesitan un modelo concreto.
  *   - `dsh --profile <perfil> --json` (PC o modo simple): el perfil ya trae su modelo.
  *
@@ -50,24 +50,24 @@ export type Result = {
   uso: Usage | null;
   /** EL HILO DE PENSAMIENTO del agente (nativo o escrito entre etiquetas); vacío si no razonó. */
   razonamiento?: string;
-  /** El alias que contestó (`minimax-m3`, `qwen`…), si `dsh-modelo` lo dijo. */
+  /** El alias que contestó (`MiniMax-M3`, `…:free`), si el lanzador lo dijo. */
   alias?: string | null;
 };
 
 /**
  * EL PROVEEDOR DE UN ALIAS: lo que se registra en el log (nunca una llave, nunca un token).
- * Los alias de MiniMax (la pila que empieza por `minimax`) y los de OpenRouter (`qwen`, `nemo`, `nemo2`).
+ * MiniMax, o un modelo gratis de OpenRouter (termina en `:free`).
  */
 export function proveedorOfAlias(alias: string): string {
   const a = String(alias ?? "").trim();
-  if (a.startsWith("minimax")) return "minimax";
-  if (a === "qwen" || a === "nemo" || a === "nemo2") return "openrouter";
+  if (/^minimax/i.test(a)) return "minimax";
+  if (a.endsWith(":free") || a === "nemo" || a === "nemo2") return "openrouter";
   return a || "desconocido";
 }
 
-/** El alias que contestó: `dsh-modelo` lo dice en su stderr («[dsh-modelo] respondio <alias>»). */
+/** Quién contestó: lo dice el lanzador en su stderr («[dsheco] respondio <modelo>», «[dsh-modelo] respondio <alias>»). */
 export function aliasOfStderr(stderr: string): string | null {
-  const m = /\[dsh-modelo\]\s*respondio\s+(\S+)/.exec(String(stderr ?? ""));
+  const m = /\[(?:dsheco|dsh-modelo)\]\s*respondio\s+(\S+)/.exec(String(stderr ?? ""));
   return m ? m[1] : null;
 }
 

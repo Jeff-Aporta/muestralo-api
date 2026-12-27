@@ -56,7 +56,7 @@ Deno.test("el mensaje del razonamiento dice el modelo y resume; los datos del si
   const m = messageReasoning("Primera idea. ".repeat(80), "minimax-m3");
   assertEquals(m.includes("MiniMax (minimax-m3)"), true);
   assertEquals(m.length < 520, true);
-  assertEquals(messageReasoning("x", "qwen").includes("respaldo"), true);
+  assertEquals(messageReasoning("x", "nvidia/x:free").includes("OpenRouter gratis"), true);
   assertEquals(withLiteralData("Aquí tienes el pago.", "Paga aquí: https://x.co/a1 (#77)"), "Aquí tienes el pago.\nhttps://x.co/a1\n#77");
   assertEquals(withLiteralData("Paga en https://x.co/a1, ref #77", "https://x.co/a1 #77"), "Paga en https://x.co/a1, ref #77");
 });
