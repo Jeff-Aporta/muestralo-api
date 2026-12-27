@@ -4,7 +4,7 @@
  * El registro es un YAML (`config/branches.yml`, ruta en `WA_RAMAS`) para que añadir una lógica de negocio sea
  * «una entrada más», no un cambio de código: cada rama declara su acción (qué ejecuta el bot), el modelo con el que se lanza su sub-agente, su perfil dsh y los canales
  * en los que vale. La charla, la clasificación y las ramas de negocio usan el modelo del registro
- * (`minimax-m3` —MiniMax M3 sin razonamiento— con `qwen` de OpenRouter de respaldo) salvo el código, que no se
+ * (`eco`: `dsheco`, lo gratis de OpenRouter primero y MiniMax M3 de respaldo) salvo el código, que no se
  * atiende aquí: se deriva a Telegram (agentes dsh).
  *
  * LA DETECCIÓN NO ES DE AQUÍ: la rama se decide por INTENCIÓN con el clasificador local (tarea `enrutador`, una
@@ -165,12 +165,11 @@ function settingsOf(d: Record<string, any>, def: Ajustes): Ajustes {
  */
 export function readRegistry(text: string, lineamientos?: Map<string, string>): RegistroRamas {
   const def: RegistroRamas = {
-    // LA CASCADA: primero MiniMax M3 (la llave con cuota la elige `minimax-elegir`) y, si no hay cuota o
-    // falla por transporte, Qwen de OpenRouter.
-    charla: { modelo: "minimax-m3", pila: "minimax-m3,nemo,nemo2,qwen", perfil: "dsh-whatsapp-minimax", timeoutMs: 180_000 },
+    // EL MODO ECONÓMICO (`dsheco`): primero los modelos gratis de OpenRouter y, si fallan, MiniMax M3.
+    charla: { modelo: "eco", pila: "eco", perfil: "dsh-whatsapp-minimax", timeoutMs: 180_000 },
     clasificacion: {
-      modelo: "minimax-m3",
-      pila: "minimax-m3,nemo,nemo2,qwen",
+      modelo: "eco",
+      pila: "eco",
       perfil: "dsh-whatsapp-minimax",
       timeoutMs: 60_000,
       activa: true,

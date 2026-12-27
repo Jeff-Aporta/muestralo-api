@@ -112,7 +112,7 @@ export type Config = {
   archivoClientes: string;
   /** Flujos a medio hacer (por conversación). */
   archivoPendientes: string;
-  /** Lanzador con modelo (`dsh-modelo`): el que sabe elegir el modelo de la pila (qwen → minimax). */
+  /** Lanzador con modelo (`dsh-modelo`): el que sabe elegir el modelo de la pila (nemo → minimax). */
   dshModeloBin: string;
   /** Argumentos previos del lanzador (p. ej. `bash` + ruta del script en el PC). */
   dshModeloArgs: string;

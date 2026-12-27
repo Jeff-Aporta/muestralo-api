@@ -5,9 +5,8 @@
 # `src/personality.ts` y `src/branches.ts`). Aquí solo queda lo que la máquina necesita: qué modelo, qué perfil, en qué
 # canales vale, qué acción ejecuta y con qué API.
 #
-# LA CASCADA (2-dic-2026): primero MiniMax M3 (`minimax-m3`, SIN razonamiento y con max_tokens bajo) y, si no hay
-# llave con cuota o MiniMax falla por cuota o transporte, Qwen3.5 Flash por OpenRouter (`qwen`, de pago).
-# La llave MiniMax la elige `minimax-elegir` (la de más cupo entre las TRES); nunca se imprime ni se registra.
+# EL MODO ECONÓMICO (`eco`, 27-dic-2026): contesta `dsheco`, que prueba primero los modelos GRATIS de OpenRouter, por turnos entre todas
+# las llaves, y solo si fallan MiniMax M3 sin razonamiento. Con OpenRouter nunca se paga.
 # Nunca DeepSeek: no hay alias y no se escribe a mano.
 #
 # Para añadir una lógica de negocio nueva: una entrada más aquí (id, título, modelo, perfil, canales, acción y, si
@@ -15,8 +14,7 @@
 # clasificador local (`datos/enrutador.jsonl`, etiqueta = id de rama, en varios idiomas). La rama se detecta por
 # INTENCIÓN: no hay patrones de frases (dependerían del idioma).
 #
-# LA PILA DE UNA RAMA: si no la declara, hereda la de la charla (`minimax-m3,nemo,nemo2,qwen`): así todas contestan con
-# MiniMax y, si no hay cuota, con el respaldo de OpenRouter.
+# LA PILA DE UNA RAMA: si no la declara, hereda la de la charla (`eco`).
 #
 # EL `iapp` DE UNA RAMA: el id de la app de NEGOCIO con la que se habla (la cabecera `x-app`). Es un dato de una
 # app concreta: hoy se pone el de la app de calibración como valor por defecto (PROVISIONAL hasta el corte), y al
@@ -25,14 +23,14 @@
 # Ver `agents/specs/apps-externas.md` §4 y la bandeja `muestralo-full/agents/specs/PENDIENTES-NEGOCIO.md`.
 
 charla:
-  modelo: minimax-m3      # MiniMax M3 (no M3.1), sin razonamiento y con max_tokens bajo
-  pila: minimax-m3,nemo,nemo2,qwen  # MiniMax primero; sin cuota, el respaldo GRATIS (Nemotron) que tambien razona; Qwen (de pago) solo si los gratis fallan
+  modelo: eco
+  pila: eco
   perfil: dsh-whatsapp-minimax
   timeout_ms: 180000
 
 clasificacion:
-  modelo: minimax-m3      # el paso barato: un solo turno
-  pila: minimax-m3,nemo,nemo2,qwen
+  modelo: eco
+  pila: eco
   perfil: dsh-whatsapp-minimax
   timeout_ms: 60000
   activa: true            # solo se usa cuando las reglas no bastan y el texto lo huele
@@ -76,7 +74,7 @@ ramas:
   #        verídico registrado solo. Va antes que «errores» para que «ya pagué y no aparece» consulte primero.
   - id: ya_pague
     titulo: Verificar un pago
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp]
     accion: verificar_pago
@@ -86,7 +84,7 @@ ramas:
   # ── 1c. REENVIAR EL LINK: herramienta reenviar_link_pago de api-crm (el vigente o uno nuevo si venció).
   - id: reenviar_link
     titulo: Reenviar el link de pago
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp]
     accion: reenviar_link
@@ -97,7 +95,7 @@ ramas:
   #        y el bot lo manda por WhatsApp. El bot NUNCA inventa un enlace.
   - id: acceso
     titulo: Acceso a la cuenta (enlace de un solo uso)
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp]
     accion: acceso_enlace
@@ -108,7 +106,7 @@ ramas:
   #        perfil del CRM y el índice compartido). Si la API no lo confirma, el bot NO dice que quedó guardado.
   - id: nombre
     titulo: La persona dice su nombre
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp]
     accion: actualizar_nombre
@@ -117,7 +115,7 @@ ramas:
   # ── 2. REPORTE DE ERROR: el filtro anti prompt-injection va ANTES (en el enrutador, siempre).
   - id: errores
     titulo: Reporte de error o incidencia
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp, telegram]
     accion: reportar_error
@@ -129,7 +127,7 @@ ramas:
   #        Va antes que «pago» y que «tiquetes» porque «necesito la factura de mi pedido» también los nombra.
   - id: factura
     titulo: Solicitud de factura
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp]
     accion: solicitar_factura
@@ -139,7 +137,7 @@ ramas:
   # ── 4. PAGOS: el link lo genera la API de api-crm.
   - id: pago
     titulo: Pago
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp]
     accion: crear_pago
@@ -149,7 +147,7 @@ ramas:
   # ── 7. ESTADO DEL PEDIDO: consulta el estado (GET pedidos/{referencia}).
   - id: estado_pedido
     titulo: Estado del pedido
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp]
     accion: consultar_estado
@@ -159,7 +157,7 @@ ramas:
   # ── 3. TIQUETES: pedidos de negocio (la API crea el tiquete y el bot lo sigue).
   - id: tiquetes
     titulo: Pedido de negocio
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp]
     accion: crear_pedido
@@ -169,7 +167,7 @@ ramas:
   # ── 5. RESERVAS: servicios con fecha y hora.
   - id: reserva
     titulo: Reserva
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp]
     accion: crear_reserva
@@ -179,7 +177,7 @@ ramas:
   # ── 6. QUEJAS: una nota baja o un comentario de queja abre tiquete y avisa a los encargados (lo hace la API).
   - id: queja
     titulo: Queja o insatisfaccion
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp]
     accion: queja
@@ -192,7 +190,7 @@ ramas:
   #        Nunca se pide calma ni respeto: se lamenta la situación, se dan los contactos y se sigue ayudando.
   - id: humano
     titulo: Hablar con una persona
-    modelo: minimax-m3
+    modelo: eco
     perfil: dsh-whatsapp-minimax
     canales: [whatsapp]
     accion: contacto_humano

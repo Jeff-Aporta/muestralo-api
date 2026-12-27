@@ -136,7 +136,7 @@ Deno.test("bifurcaciones: el error se anota en el sistema de errores y se confir
   const call = crm.llamadas.find((c) => c.metodo === "reportarError");
   assert(call, "el error se reporta por la API de api-crm");
   assertEquals(call.datos["severidad"], "media");
-  assertEquals(launcher.lanzamientos[0]?.modelo, "minimax-m3,nemo,nemo2,qwen", "el sub-agente del error usa la pila (MiniMax y, sin cuota, Qwen)");
+  assertEquals(launcher.lanzamientos[0]?.modelo, "eco", "el sub-agente del error va en modo económico");
 });
 
 Deno.test("bifurcaciones: sin API el error va a la cola local (mismo esquema) y se confirma igual", async () => {
@@ -176,13 +176,13 @@ Deno.test("bifurcaciones: sin sesión del cliente se pide el código (lo manda l
   assert(r.respuesta!.includes("código"), "se pide el código al cliente");
 });
 
-Deno.test("bifurcaciones: la cascada usa el modelo configurado (MiniMax M3 y, si no hay cuota, Qwen)", async () => {
+Deno.test("bifurcaciones: la cascada usa el modelo configurado (el económico)", async () => {
   const { enrutador, ctx, lanzador: launcher, registro: registry } = await montar();
   // charla: ni reglas ni clasificación → la contesta Nemotron
   const r1 = await enrutador.enrutar(ctx("hola, ¿qué tal?"));
   assertEquals(r1.rama, null);
   assertEquals(r1.modelo, registry.charla.modelo);
-  assertEquals(r1.modelo, "minimax-m3");
+  assertEquals(r1.modelo, "eco");
   // clasificación: un registro sin patrones → decide el modelo (nemo)
   const only = await montar({
     registro: [

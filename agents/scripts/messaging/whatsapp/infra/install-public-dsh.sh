@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prepara el dsh AISLADO que genera las respuestas públicas de WhatsApp. Idempotente: se puede correr siempre que
-# cambie algo de esta carpeta, del perfil base, de las raíces o de las claves. Es la ÚNICA forma de instalarlo.
+# cambie algo de esta carpeta, del perfil base, de las raíces. Es la ÚNICA forma de instalarlo.
 #
 # - usuario sin privilegios wa-dsh
 # - perfil dsh-whatsapp-minimax = el asistente con MiniMax M3 (NO M3.1), sin razonamiento, con max_tokens bajo y
@@ -9,21 +9,16 @@
 #   lee ANTES del mensaje del bot: el «system prompt» del asistente, estable y cacheable).
 # - perfil dsh-whatsapp-minimax-raiz = el mismo + bash y fs (las apps con raíz consultan precios con ellas).
 # - el perfil viejo dsh-whatsapp-publico queda instalado (respaldo), pero el bot ya no lo usa.
-# - /etc/wa-dsh/llm.env con SOLO las claves de los modelos de la pila (root, 600; systemd lo lee antes de bajar
-#   privilegios): OpenRouter (qwen) y MiniMax (respaldo). Nada de DeepSeek.
-# - los alias de modelo minimax-m3 y qwen (de dsh-perfiles) en la carpeta de alias de dsh-modelo
 # - las RAÍCES de las apps: copia de solo lectura de la raíz de cada app (en la API: `agents/raices/<slug>/`) en /var/lib/wa-dsh/raices/<app>, su tabla
 #   en /var/lib/whatsapp-bot/raices.json y WA_RAICES en el entorno del bot
-# - lanzador /usr/local/bin/dsh-wa-public (sandbox de systemd) y WA_DSH_BIN apuntando a él
+# - lanzador /usr/local/bin/dsh-wa-publico (sandbox de systemd) y WA_DSH_BIN apuntando a él
 #
 #   RAICES="demo=/opt/muestralo/muestralo-api/agents/raices/demo" infra/install-public-dsh.sh     (EJEMPLO: una app concreta; ese es el valor por defecto)
 set -euo pipefail
 AQUI="$(cd "$(dirname "$0")" && pwd)"
 BASE="${DSH_PERFIL_BASE:-/root/.dsh/profiles/dsh-chat-assistant-consulta}"
 ENTORNO=/etc/whatsapp-bot/whatsapp.env
-CLAVES="${DSH_CLAVES:-$(grep ^WA_DSH_ENV= "$ENTORNO" | cut -d= -f2-)}"
 PERFILES_REPO="${DSH_PERFILES_REPO:-/opt/dsh-perfiles}"
-ALIAS_DIR="${DSH_MODELOS_DIR:-/usr/local/share/dsh-modelos}"
 RAICES="${RAICES:-demo=/opt/muestralo/muestralo-api/agents/raices/demo}"   # EJEMPLO por defecto (una app concreta): al corte lo da el registro general
 DENO_DIR="${DENO_DIR:-/var/lib/whatsapp-bot/deno}"   # la MISMA caché de módulos que el bot: la raíz y el bot comparten DER
 P=/var/lib/wa-dsh/profiles/dsh-whatsapp-publico
@@ -65,17 +60,8 @@ instalar_perfil /var/lib/wa-dsh/profiles/dsh-whatsapp-minimax-raiz dsh-whatsapp-
 install -m 644 "$PERFILES_REPO/perfiles/dsh-whatsapp-minimax/public-profile.md" /var/lib/wa-dsh/AGENTS.md
 chown -R wa-dsh:wa-dsh /var/lib/wa-dsh
 
-# 3. Las claves de la pila: SOLO OpenRouter (qwen). La de MiniMax NO va aquí: la elige `minimax-elegir` en cada
-# intento (la de más cuota entre las tres) y se la pasa al sandbox `dsh-wa-public`; si va aquí, el sandbox
-# usaría siempre la misma llave y no se podría saber si hay cuota.
-install -d -m 700 /etc/wa-dsh
-( umask 077; grep -E '^OPENROUTER_API_KEY=' "$CLAVES" > /etc/wa-dsh/llm.env )
-grep -q '^OPENROUTER_API_KEY=.' /etc/wa-dsh/llm.env || { echo "falta OPENROUTER_API_KEY en $CLAVES (qwen no funcionaría)" >&2; exit 1; }
-
-# 4. Los alias de dsh-modelo: MiniMax M3 (el primero de la pila) y Qwen (el respaldo de OpenRouter).
-install -d -m 755 "$ALIAS_DIR"
-install -m 644 "$PERFILES_REPO/vps/modelos/minimax-m3.yml" "$ALIAS_DIR/minimax-m3.yml"
-install -m 644 "$PERFILES_REPO/vps/modelos/qwen.yml" "$ALIAS_DIR/qwen.yml"
+# 3. Los modelos y sus llaves los pone `dsheco` (repo dsh-agentes, herramientas/dsheco): aquí no se guarda ninguna.
+command -v dsheco >/dev/null || { echo "falta dsheco: bash <dsh-agentes>/herramientas/dsheco/instalar.sh" >&2; exit 1; }
 
 # 5. Las raíces (solo lectura para el agente) y su tabla.
 install -d -o root -g wa-dsh -m 750 /var/lib/wa-dsh/raices
@@ -104,13 +90,13 @@ install -d -m 755 /var/lib/whatsapp-bot
 printf '%s}\n' "${tabla%,}" > /var/lib/whatsapp-bot/raices.json
 
 # 6. El lanzador y el entorno del bot.
-install -m 755 "$AQUI/dsh-wa-public" /usr/local/bin/dsh-wa-public
+install -m 755 "$AQUI/dsh-wa-public" /usr/local/bin/dsh-wa-publico
 fijar() { grep -q "^$1=" "$ENTORNO" && sed -i "s|^$1=.*|$1=$2|" "$ENTORNO" || echo "$1=$2" >> "$ENTORNO"; }
-fijar WA_DSH_BIN /usr/local/bin/dsh-wa-public
+fijar WA_DSH_BIN /usr/local/bin/dsh-wa-publico
 fijar WA_DSH_PERFIL_RESPALDO ""
 fijar WA_RAICES /var/lib/whatsapp-bot/raices.json
 
 # 7. La prueba de humo: si el agente público no contesta, la instalación FALLA (no se deja el bot mudo).
-respuesta="$(echo 'Responde solo: ok' | /usr/local/bin/dsh-wa-public 2>&1 | grep -o '"final".*' | head -c 200 || true)"
+respuesta="$(echo 'Responde solo: ok' | /usr/local/bin/dsh-wa-publico 2>&1 | grep -o '"final".*' | head -c 200 || true)"
 [ -n "$respuesta" ] || { echo "el agente público NO contesta: revisa /var/lib/wa-dsh/profiles/dsh-whatsapp-minimax/cordis.patch.yml" >&2; exit 1; }
 echo "dsh público listo: $respuesta"

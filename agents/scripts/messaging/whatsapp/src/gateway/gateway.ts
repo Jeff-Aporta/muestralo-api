@@ -1302,9 +1302,8 @@ ${withRoot}` : withRoot;
 /** El nombre legible del modelo que respondió (el alias de `dsh-modelo`). */
 export function nameModelo(alias: string | null): string {
   const a = String(alias ?? "").trim();
-  if (a.startsWith("minimax")) return `MiniMax (${a})`;
-  if (a === "qwen") return "Qwen por OpenRouter (respaldo: sin cupo MiniMax)";
-  if (a === "nemo" || a === "nemo2") return `Nemotron gratis (${a}, respaldo: sin cupo MiniMax)`;
+  if (/^minimax/i.test(a)) return `MiniMax (${a})`;
+  if (a.endsWith(":free") || a === "nemo" || a === "nemo2") return `OpenRouter gratis (${a})`;
   return a || "desconocido";
 }
 

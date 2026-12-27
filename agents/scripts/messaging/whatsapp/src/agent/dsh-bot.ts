@@ -3,7 +3,7 @@
  *
  * El prompt es: contrato de la app + estilo + reglas del canal + política de canal (WhatsApp asiste, Telegram
  * sostiene) + historial + último mensaje. El modelo lo elige el registro de bifurcaciones (`charla.pila`,
- * hoy `minimax-m3` —MiniMax M3 sin razonamiento— con `qwen` de OpenRouter de respaldo).
+ * hoy `eco`: `dsheco`, lo gratis de OpenRouter primero y MiniMax M3 de respaldo).
  */
 import { POLICY_CANAL } from "./policy.ts";
 import { loadPersonalidad, RESERVAS } from "./personality.ts";
@@ -168,7 +168,7 @@ export function assemblePrompt(contrato: string, turns: Turn[], esDueno = false,
  * El bot real: el perfil de la app y el modelo del registro (`charla.pila`). Si el modelo falla y hay
  * `WA_DSH_PERFIL_RESALDO`, el lanzador reintenta con ese perfil.
  */
-export function createBotDsh(cfg: Config, modeloPorDefecto = "minimax-m3,nemo,nemo2,qwen"): Bot {
+export function createBotDsh(cfg: Config, modeloPorDefecto = "eco"): Bot {
   const launcher = createLauncher(cfg);
   return async (profile, prompt, modelo, options) => {
     const r = await launcher({ modelo: modelo ?? modeloPorDefecto, perfil: profile, prompt, cwd: options?.cwd ?? null });
