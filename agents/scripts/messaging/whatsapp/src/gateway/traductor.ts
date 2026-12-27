@@ -698,7 +698,7 @@ export function cuerpoLeido(wamid: string): Record<string, unknown> {
 
 /** Lo que sale de leer la petición `WaRequest` del CRM. */
 export type DeSolicitud =
-  | { tipo: "contenido"; contenido: Contenido; opciones: Pick<OpcionesSalida, "citar" | "enlace" | "idsOpcion" | "botonLista"> }
+  | { tipo: "contenido"; contenido: Contenido; opciones: Pick<OpcionesSalida, "citar" | "enlace" | "idsOpcion" | "botonLista" | "wamidDe"> }
   | { tipo: "medio"; clase: Clase; pie: string | null; nombre: string | null; mime: string | null; contenido: string; citar: string | null }
   | { tipo: "plantilla"; nombre: string; idioma: string; parametros: string[] }
   | { tipo: "error"; error: string };
@@ -739,7 +739,8 @@ export function deSolicitudCrm(p: WaRequest): DeSolicitud {
     case "contacto":
       return { tipo: "contenido", contenido: { contactos: (p.telefonos ?? []).map((t) => ({ nombre: p.nombre, telefono: t })) }, opciones: { citar } };
     case "reaccion":
-      return { tipo: "contenido", contenido: { reaccion: { idestino: p.idMensaje, emoji: p.emoji } }, opciones: {} };
+      // El contrato guarda ids nuestros (hasta 40 caracteres) y el de Meta es mas largo: va por fuera.
+      return { tipo: "contenido", contenido: { reaccion: { idestino: "destino", emoji: p.emoji } }, opciones: { wamidDe: () => p.idMensaje } };
     case "plantilla":
       return { tipo: "plantilla", nombre: p.nombre, idioma: p.idioma, parametros: p.parametros ?? [] };
     case "imagen":

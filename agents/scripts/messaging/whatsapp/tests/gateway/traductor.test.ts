@@ -328,6 +328,13 @@ Deno.test("salida: la reacción va sola, apunta al wamid y quitarla (emoji vací
   assertEquals(aMeta({ reaccion: { idestino: "x", emoji: "👍" }, texto: "hola" }, CUSTOMER).ok, false);
 });
 
+Deno.test("salida: la reacción que pide el CRM llega con el id de Meta entero, que pasa de 40 caracteres", () => {
+  const wamid = `wamid.${"HBgMNTczMDAwMDAxMDA1".repeat(3)}`;
+  const p = deSolicitudCrm({ tipo: "reaccion", idMensaje: wamid, emoji: "👍" });
+  if (p.tipo !== "contenido") throw new Error(p.tipo);
+  assertEquals(send(p.contenido, { idMensaje: "m1", ...p.opciones }).envios[0]!.cuerpo["reaction"], { message_id: wamid, emoji: "👍" });
+});
+
 Deno.test("salida: citar un mensaje pone su wamid en el contexto del primer envío", () => {
   const s = send({ texto: "Claro que sí", ireply: "m-cliente-3" }, { idMensaje: "m1", wamidDe: () => "wamid.CLIENTE3" });
   assertEquals(s.envios[0]!.cuerpo["context"], { message_id: "wamid.CLIENTE3" });
