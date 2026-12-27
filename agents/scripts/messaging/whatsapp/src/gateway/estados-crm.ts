@@ -15,6 +15,7 @@
  */
 import type { ServerPlugin } from "@Jeff-Aporta/DER/src/02-controllers/server/index.ts";
 import type { WaNotice } from "../../plugin/whatsapp/schemas.ts";
+import type { MissingConfig } from "./error-reporter.ts";
 
 /** Lo que necesita el reenvio: el plugin (donde estan los avisos), el API del CRM y el token del canal. */
 export type DepsNotices = {
@@ -34,7 +35,17 @@ export const INTENTOS_MAXIMOS = 12;
 const TIMEOUT_MS = 10_000;
 
 /** Lo que devuelve una pasada del reenvio. */
-export type NoticeResult = { entregados: number; pendientes: number; descartados: number; error: string | null };
+export type NoticeResult = {
+  entregados: number;
+  pendientes: number;
+  descartados: number;
+  /** Lo que le falta al bot para entregar (si falta algo): el reenvío queda en pausa, sin reintentar en bucle. */
+  missing: MissingConfig[];
+  /** Los avisos que NO se pudieron entregar en esta pasada (por eso el CRM no los pudo recibir). */
+  failed: number;
+  /** El motivo del primer fallo de entrega (el que se avisa y se reporta al CRM). */
+  deliveryReason: string | null;
+};
 
 /** Cuando se vuelve a intentar un aviso (la espera segun los intentos que lleva). */
 export function esperaDe(intentos: number): number {
@@ -49,16 +60,23 @@ export function esperaDe(intentos: number): number {
  * quedan guardados para cuando el CRM vuelva).
  */
 export async function forwardNotices(deps: DepsNotices): Promise<NoticeResult> {
-  const r: NoticeResult = { entregados: 0, pendientes: 0, descartados: 0, error: null };
-  if (!deps.crmApi || !deps.canalToken) {
-    r.error = "sin API del CRM o sin token del canal: los avisos de estado no se pueden entregar";
+  const r: NoticeResult = { entregados: 0, pendientes: 0, descartados: 0, missing: [], failed: 0, deliveryReason: null };
+  // SIN CONFIGURACION: no se intenta nada (ni una peticion) y se dice UNA vez por causa. Los avisos siguen
+  // guardados: cuando la configuracion vuelva, se entregan (no se pierde ninguno).
+  if (!deps.crmApi) {
+    r.missing.push("missing_crm_url");
+    return r;
+  }
+  if (!deps.canalToken) {
+    r.missing.push("missing_channel_token");
     return r;
   }
   let avisos: WaNotice[];
   try {
     avisos = await deps.wa.pendingNotices(50);
   } catch (e) {
-    r.error = e instanceof Error ? e.message : String(e);
+    r.failed = 1;
+    r.deliveryReason = e instanceof Error ? e.message : String(e);
     return r;
   }
   for (const aviso of avisos) {
@@ -84,6 +102,8 @@ export async function forwardNotices(deps: DepsNotices): Promise<NoticeResult> {
       if (!res.ok) {
         await res.body?.cancel();
         r.pendientes++;
+        r.failed++;
+        if (!r.deliveryReason) r.deliveryReason = `el CRM respondio ${res.status}`;
         // 400 y 422: el CRM contesto y no lo quiere. Lo demas (5xx, 401, 404...) es que ahora no puede atenderlo.
         await reintentar(deps, aviso, `el CRM respondio ${res.status}`, res.status !== 400 && res.status !== 422);
         continue;
@@ -99,6 +119,8 @@ export async function forwardNotices(deps: DepsNotices): Promise<NoticeResult> {
       r.entregados++;
     } catch (e) {
       r.pendientes++;
+      r.failed++;
+      if (!r.deliveryReason) r.deliveryReason = e instanceof Error ? e.message : String(e);
       await reintentar(deps, aviso, e instanceof Error ? e.message : String(e), true);
     }
   }

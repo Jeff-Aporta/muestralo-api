@@ -44,6 +44,7 @@ import { PROFILE_POR_DEFECTO } from "./apps.ts";
 import type { RowAssignment } from "./assignment.ts";
 import { signatureValida } from "./signature.ts";
 import { forwardNotices } from "./estados-crm.ts";
+import { createErrorReporter } from "./error-reporter.ts";
 import { validateMedia } from "./meta-doble.ts";
 import { bytesOfContent } from "./graph.ts";
 import { mimeOfContent } from "./graph.ts";
@@ -157,13 +158,22 @@ export function createGateway(deps: Dependencias): Gateway {
    * Con el CRM caido no se pierde ninguno: el aviso queda guardado en la base del bot y se reintenta (1 s, 5 s,
    * 30 s, 5 min, 1 h). Al arrancar se retoman los pendientes.
    */
+  const errorReporter = createErrorReporter({ crmApi: cfg.crmApi, canalToken: cfg.canalToken, log });
   let reenviando = false;
   const resendNotices = async (): Promise<void> => {
     if (reenviando) return;
     reenviando = true;
     try {
       const r = await forwardNotices({ wa, crmApi: cfg.crmApi, canalToken: cfg.canalToken, log });
-      if (r.error) log("estados_crm_error", { error: r.error });
+      // FALTA LA CONFIGURACION (la direccion del CRM o el token del canal): una linea clara y accionable, UNA
+      // vez por causa y por ventana. El reenvio queda en pausa (no se pierde ningun aviso).
+      for (const cause of r.missing) errorReporter.missingConfig(cause);
+      // EL BOT TIENE TODO PERO NO PUDO ENTREGAR: se avisa (una vez por ventana) y se reporta al CRM por su
+      // puerta de errores. Si el reporte tampoco se puede hacer, queda solo el aviso: no es un fallo nuevo.
+      if (r.missing.length === 0 && r.deliveryReason) {
+        errorReporter.deliveryFailure(r.deliveryReason);
+        await errorReporter.report(r.deliveryReason);
+      }
       if (r.entregados > 0) log("estados_crm", { entregados: r.entregados, pendientes: r.pendientes });
     } finally {
       reenviando = false;
@@ -1255,7 +1265,9 @@ ${withRoot}` : withRoot;
     if (url.pathname === "/salud") {
       const numbers = await ingest(() => wa.numeros());
       const withApp = numbers.filter((n) => !!n.app);
-      return Response.json({ ok: true, version: VERSION, apps: deps.apps.map((a) => a.slug), numeros: withApp.length, numeros_totales: numbers.length, cola: queue.estado(), firma: !!cfg.appSecret, verify: !!cfg.verifyToken, crm: cfg.crmApi ? "configurada" : "sin api (cola local de errores)", plantillas: cfg.plantillas });
+      // `crm_token` dice si el token del canal está: sin él el bot no puede entregar los avisos de estado al CRM
+      // (es el aviso `crm_sin_config` del registro).
+      return Response.json({ ok: true, version: VERSION, apps: deps.apps.map((a) => a.slug), numeros: withApp.length, numeros_totales: numbers.length, cola: queue.estado(), firma: !!cfg.appSecret, verify: !!cfg.verifyToken, crm: cfg.crmApi ? "configurada" : "sin api (cola local de errores)", crm_token: cfg.canalToken ? "configurado" : "sin token del canal", plantillas: cfg.plantillas });
     }
     // EL RESOLUTOR DE ENLACES CORTOS: la página que lee el fragmento `#u-…` y redirige al destino.
     if (req.method === "GET" && url.pathname === "/") {
