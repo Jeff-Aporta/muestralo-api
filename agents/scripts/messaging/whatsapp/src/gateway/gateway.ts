@@ -1150,6 +1150,16 @@ ${withRoot}` : withRoot;
       if (!sent?.ok) return Response.json({ error: "Meta no acepto el visto" }, { status: 502 });
       return Response.json({ ok: true, phoneId, wamid });
     }
+    if (req.method === "GET" && url.pathname === "/medio") {
+      if (!admin(req)) return new Response("No autorizado", { status: 401 });
+      // LO QUE MANDA EL CLIENTE (foto, nota de voz, documento): el CRM no habla con Meta, asi que se lo pide al bot.
+      const phoneId = url.searchParams.get("phoneId") ?? "";
+      const id = url.searchParams.get("id") ?? "";
+      if (!/^\d{5,40}$/.test(phoneId) || !/^\d{5,40}$/.test(id)) return Response.json({ error: "indica el numero (phoneId) y el archivo (id)" }, { status: 400 });
+      const file = await deps.descargarMedio?.(phoneId, id);
+      if (!file?.ok) return Response.json({ error: file?.error ?? "este bot no descarga archivos" }, { status: 502 });
+      return new Response(new Uint8Array(file.bytes), { headers: { "content-type": file.mime ?? "application/octet-stream", "cache-control": "no-store" } });
+    }
     if (req.method === "POST" && url.pathname === "/otp") {
       if (!admin(req)) return new Response("No autorizado", { status: 401 });
       return await mandarOtp(req);

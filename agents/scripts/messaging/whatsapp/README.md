@@ -79,6 +79,7 @@ alguno no hay clase, y sin clase el bot no recomienda ni contesta.
 
 El CRM no tiene el token de Meta: lo pide al bot por dos rutas de administración (`x-admin-token`):
 
+- `GET /medio?phoneId=<id>&id=<archivo>` — un archivo que mandó el cliente (foto, nota de voz, documento), descargado de Meta;
 - `GET /perfil-negocio?phoneId=<id>` — el perfil del negocio y los datos del número;
 - `POST /perfil-negocio` — cambia el perfil (los campos y la foto) y devuelve cómo quedó.
 
