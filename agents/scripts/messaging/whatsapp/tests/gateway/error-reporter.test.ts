@@ -12,7 +12,7 @@ import { assertEquals } from "@std/assert";
 import { sqliteDatabase } from "@Jeff-Aporta/DER/src/02-controllers/server/sqlite.ts";
 import { createWhatsapp } from "../../plugin/whatsapp/server.ts";
 import { createGateway } from "../../src/gateway/gateway.ts";
-import { createErrorReporter, SOURCE_ERROR_KEY, NOTICE_WINDOW_MS } from "../../src/gateway/error-reporter.ts";
+import { createFailureReporter, SOURCE_FAILURE_KEY, NOTICE_WINDOW_MS } from "../../src/gateway/error-reporter.ts";
 import { createQueue } from "../../src/core/queue.ts";
 import { sign } from "../../src/gateway/signature.ts";
 import { extrasGateway } from "./_helpers.ts";
@@ -52,10 +52,10 @@ async function crmDoble(opciones: { estadoBot?: () => { status: number; cuerpo: 
       },
     }, async (req) => {
       const url = new URL(req.url);
-      const texto = await req.text();
+      const body = await req.text();
       let cuerpo: Record<string, unknown> = {};
       try {
-        cuerpo = texto ? JSON.parse(texto) as Record<string, unknown> : {};
+        cuerpo = body ? JSON.parse(body) as Record<string, unknown> : {};
       } catch {
         cuerpo = {};
       }
@@ -121,24 +121,24 @@ async function guardados(wa: Awaited<ReturnType<typeof montar>>["wa"]): Promise<
 }
 
 /** El gateway del bot con el CRM doble (o sin CRM: `crmApi` vacía). */
-async function gatewayCon(over: { crmApi: string; canalToken: string }, wa: Awaited<ReturnType<typeof montar>>["wa"]) {
+async function gatewayWith(over: { crmApi: string; canalToken: string }, wa: Awaited<ReturnType<typeof montar>>["wa"]) {
   const extras = await extrasGateway({ appSecret: "secreto", db: ":memory:", ...over });
-  const cola = createQueue(2);
+  const queue = createQueue(2);
   const gw = createGateway({
     ...extras,
     cfg: { ...extras.cfg, ...over },
     wa,
     apps: [],
-    cola,
+    cola: queue,
     enviar: () => Promise.resolve({ ok: true, wamid: null, error: null, codigo: null, intentos: 1, reintentable: false }),
     cortesia: () => Promise.resolve({ ok: true, wamid: null, error: null, codigo: null, intentos: 1, reintentable: false }),
     bot: () => Promise.resolve("Hola."),
   });
-  return { gw, cola };
+  return { gw, queue };
 }
 
-/** Lo que el bot escribió en el registro (una línea por evento). */
-function capturarRegistro(): { lineas: string[]; eventos: () => string[]; parar: () => void } {
+/** Lo que el bot escribió en el log (una línea por evento). */
+function captureLog(): { lineas: string[]; eventos: () => string[]; parar: () => void } {
   const lineas: string[] = [];
   const original = console.log;
   console.log = (...args: unknown[]) => {
@@ -183,25 +183,25 @@ async function mandarWebhook(gw: { fetch: (r: Request) => Promise<Response> }, c
 Deno.test("fuentes: sin la direccion del CRM el bot avisa UNA vez y no reintenta en bucle", async () => {
   const { wa, db } = await montar();
   // EL REGISTRO SE CAPTURA ANTES DE ARRANCAR EL BOT: al arrancar ya avisa (y ese aviso es el único).
-  const registro = capturarRegistro();
-  const { gw, cola } = await gatewayCon({ crmApi: "", canalToken: "tok" }, wa);
+  const log = captureLog();
+  const { gw, queue } = await gatewayWith({ crmApi: "", canalToken: "tok" }, wa);
   try {
     const ts = Math.floor(Date.now() / 1000) - 120;
     // TRES PASADAS DEL REENVIO (tres webhooks): el bot avisa UNA vez, no una por pasada.
     for (let i = 0; i < 3; i++) {
       const res = await mandarWebhook(gw, JSON.stringify(statusWebhook(`wamid.F${i}`, ts)));
       assertEquals(res.status, 200, "el webhook se acepta");
-      await cola.drenar(2000);
+      await queue.drenar(2000);
     }
     assert(
-      await esperar(() => registro.eventos().includes("crm_sin_config")),
+      await esperar(() => log.eventos().includes("crm_sin_config")),
       "el bot avisa que falta la configuracion",
     );
     await new Promise((r) => setTimeout(r, 200));
-    const avisos = registro.eventos().filter((e) => e === "crm_sin_config");
+    const avisos = log.eventos().filter((e) => e === "crm_sin_config");
     assertEquals(avisos.length, 1, "el aviso sale UNA vez (no una por pasada)");
     assert(
-      !registro.lineas.some((l) => l.includes("estados_crm_error")),
+      !log.lineas.some((l) => l.includes("estados_crm_error")),
       "el bot ya no emite el evento que se repitió 815 veces",
     );
     // NO SE PIERDE NADA: los avisos siguen guardados y SIN contar intentos (no hay reintento en bucle).
@@ -210,7 +210,7 @@ Deno.test("fuentes: sin la direccion del CRM el bot avisa UNA vez y no reintenta
     assert(pendientes.every((a) => !a.entregado), "nadie los dio por entregados");
     assert(pendientes.every((a) => a.intentos === 0), "no se cuentan intentos: el reenvio queda en pausa");
   } finally {
-    registro.parar();
+    log.parar();
     await db.destroy();
   }
 });
@@ -218,13 +218,13 @@ Deno.test("fuentes: sin la direccion del CRM el bot avisa UNA vez y no reintenta
 Deno.test("fuentes: con la direccion y el token, un fallo de entrega se reporta al CRM", async () => {
   const { wa, db } = await montar();
   const crm = await crmDoble();
-  const registro = capturarRegistro();
-  const { gw, cola } = await gatewayCon({ crmApi: crm.base, canalToken: "tok" }, wa);
+  const log = captureLog();
+  const { gw, queue } = await gatewayWith({ crmApi: crm.base, canalToken: "tok" }, wa);
   try {
     const ts = Math.floor(Date.now() / 1000) - 120;
     const res = await mandarWebhook(gw, JSON.stringify(statusWebhook("wamid.G1", ts)));
     assertEquals(res.status, 200, "el webhook se acepta");
-    await cola.drenar(2000);
+    await queue.drenar(2000);
     assert(await esperar(() => crm.llamadas.some((c) => c.ruta.endsWith("/errores/fuente"))), "el bot reporta al CRM");
     const reporte = crm.llamadas.find((c) => c.ruta.endsWith("/errores/fuente"));
     assertEquals(reporte?.metodo, "POST", "el reporte es un POST");
@@ -234,13 +234,13 @@ Deno.test("fuentes: con la direccion y el token, un fallo de entrega se reporta 
     assertEquals(reporte?.cuerpo["clave"], "puente_bot_sin_token", "con la clave del catalogo de errores");
     const contexto = reporte?.cuerpo["contexto"] as Record<string, string> | undefined;
     assert(typeof contexto?.["motivo"] === "string" && contexto["motivo"].length > 0, "y el motivo del fallo");
-    // El bot tambn lo deja en su propio registro (una vez, no en bucle).
+    // El bot tambn lo deja en su propio log (una vez, no en bucle).
     assert(
-      registro.eventos().filter((e) => e === "crm_estados_no_entregados").length === 1,
-      "el bot avisa del fallo de entrega en su registro",
+      log.eventos().filter((e) => e === "crm_estados_no_entregados").length === 1,
+      "el bot avisa del fallo de entrega en su log",
     );
   } finally {
-    registro.parar();
+    log.parar();
     await crm.apagar();
     await db.destroy();
   }
@@ -249,7 +249,7 @@ Deno.test("fuentes: con la direccion y el token, un fallo de entrega se reporta 
 Deno.test("fuentes: el mismo motivo se avisa una vez por ventana", async () => {
   const lineas: string[] = [];
   let reloj = 1_000;
-  const reporter = createErrorReporter({
+  const reporter = createFailureReporter({
     crmApi: "",
     canalToken: "tok",
     log: (evento) => lineas.push(evento),
@@ -266,7 +266,7 @@ Deno.test("fuentes: el mismo motivo se avisa una vez por ventana", async () => {
 
 Deno.test("fuentes: sin token del canal no hay a quien reportar (solo el aviso)", async () => {
   const lineas: string[] = [];
-  const reporter = createErrorReporter({ crmApi: "http://crm-falso/api", canalToken: "", log: (e) => lineas.push(e) });
+  const reporter = createFailureReporter({ crmApi: "http://crm-falso/api", canalToken: "", log: (e) => lineas.push(e) });
   const reportado = await reporter.report("el CRM respondio 500");
   assertEquals(reportado, false, "sin token del canal no se puede reportar");
   assertEquals(lineas, [], "y no es un fallo nuevo: no sale ninguna línea extra");
@@ -275,5 +275,5 @@ Deno.test("fuentes: sin token del canal no hay a quien reportar (solo el aviso)"
 Deno.test("fuentes: el bot ya no tiene el evento estados_crm_error en su codigo", async () => {
   const fuente = await Deno.readTextFile(new URL("../../src/gateway/gateway.ts", import.meta.url));
   assert(!fuente.includes("estados_crm_error"), "el evento que se repitió 815 veces no está en el código del bot");
-  assertEquals(SOURCE_ERROR_KEY, "puente_bot_sin_token", "la clave del reporte es la del catálogo del CRM");
+  assertEquals(SOURCE_FAILURE_KEY, "puente_bot_sin_token", "la clave del reporte es la del catálogo del CRM");
 });

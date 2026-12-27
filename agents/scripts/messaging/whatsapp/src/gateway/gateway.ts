@@ -44,7 +44,7 @@ import { PROFILE_POR_DEFECTO } from "./apps.ts";
 import type { RowAssignment } from "./assignment.ts";
 import { signatureValida } from "./signature.ts";
 import { forwardNotices } from "./estados-crm.ts";
-import { createErrorReporter } from "./error-reporter.ts";
+import { createFailureReporter } from "./error-reporter.ts";
 import { validateMedia } from "./meta-doble.ts";
 import { bytesOfContent } from "./graph.ts";
 import { mimeOfContent } from "./graph.ts";
@@ -158,7 +158,7 @@ export function createGateway(deps: Dependencias): Gateway {
    * Con el CRM caido no se pierde ninguno: el aviso queda guardado en la base del bot y se reintenta (1 s, 5 s,
    * 30 s, 5 min, 1 h). Al arrancar se retoman los pendientes.
    */
-  const errorReporter = createErrorReporter({ crmApi: cfg.crmApi, canalToken: cfg.canalToken, log });
+  const failureReporter = createFailureReporter({ crmApi: cfg.crmApi, canalToken: cfg.canalToken, log });
   let reenviando = false;
   const resendNotices = async (): Promise<void> => {
     if (reenviando) return;
@@ -167,12 +167,12 @@ export function createGateway(deps: Dependencias): Gateway {
       const r = await forwardNotices({ wa, crmApi: cfg.crmApi, canalToken: cfg.canalToken, log });
       // FALTA LA CONFIGURACION (la direccion del CRM o el token del canal): una linea clara y accionable, UNA
       // vez por causa y por ventana. El reenvio queda en pausa (no se pierde ningun aviso).
-      for (const cause of r.missing) errorReporter.missingConfig(cause);
+      for (const cause of r.missing) failureReporter.missingConfig(cause);
       // EL BOT TIENE TODO PERO NO PUDO ENTREGAR: se avisa (una vez por ventana) y se reporta al CRM por su
       // puerta de errores. Si el reporte tampoco se puede hacer, queda solo el aviso: no es un fallo nuevo.
       if (r.missing.length === 0 && r.deliveryReason) {
-        errorReporter.deliveryFailure(r.deliveryReason);
-        await errorReporter.report(r.deliveryReason);
+        failureReporter.deliveryFailure(r.deliveryReason);
+        await failureReporter.report(r.deliveryReason);
       }
       if (r.entregados > 0) log("estados_crm", { entregados: r.entregados, pendientes: r.pendientes });
     } finally {

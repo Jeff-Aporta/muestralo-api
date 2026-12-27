@@ -21,7 +21,7 @@
  */
 
 /** La clave del catálogo de errores del CRM para este problema (la implementa el CRM, no se cambia aquí). */
-export const SOURCE_ERROR_KEY = "puente_bot_sin_token";
+export const SOURCE_FAILURE_KEY = "puente_bot_sin_token";
 
 /** La ventana en la que el mismo motivo se avisa UNA vez (30 minutos). */
 export const NOTICE_WINDOW_MS = 30 * 60_000;
@@ -63,7 +63,7 @@ export type ErrorReporter = {
  * El throttle (una vez por causa y por ventana) vive aquí: el bot es un proceso solo, así que la memoria del
  * proceso es la ventana. Si el bot se reinicia, vuelve a avisar (no es un problema: el aviso es accionable).
  */
-export function createErrorReporter(deps: ErrorReporterDeps): ErrorReporter {
+export function createFailureReporter(deps: ErrorReporterDeps): ErrorReporter {
   const lastNotice = new Map<string, number>();
   const now = deps.now ?? (() => Date.now());
   /** Dice si este motivo se puede volver a avisar (una vez por ventana). */
@@ -92,7 +92,7 @@ export function createErrorReporter(deps: ErrorReporterDeps): ErrorReporter {
         const res = await fetch(url, {
           method: "POST",
           headers: { "content-type": "application/json", authorization: `Bearer ${deps.canalToken}` },
-          body: JSON.stringify({ clave: SOURCE_ERROR_KEY, contexto: { motivo: reason, canal: "whatsapp" } }),
+          body: JSON.stringify({ clave: SOURCE_FAILURE_KEY, contexto: { motivo: reason, canal: "whatsapp" } }),
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
         if (!res.ok) {
