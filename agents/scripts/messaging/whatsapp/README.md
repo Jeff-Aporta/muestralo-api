@@ -75,6 +75,48 @@ intentos guarda el id del mensaje, no su texto.
 **Requisitos:** `WA_CRM_API` y `WA_CANAL_TOKEN` (el `CANAL_TOKEN` del CRM) en el bot, y `CRM_GUARDIA=1` en el CRM. Si falta
 alguno no hay clase, y sin clase el bot no recomienda ni contesta.
 
+## Los avisos de estado y el CRM (y lo que pasa cuando no se pueden entregar)
+
+Meta avisa al bot de cada paso de un mensaje nuestro (enviado, entregado, visto, fallido). El bot guarda cada
+aviso en su propia base (con la hora que dijo Meta) y se lo entrega al CRM por `POST bot/estado`
+(`src/gateway/estados-crm.ts`). Con el CRM caído no se pierde ninguno: el aviso queda guardado y se reintenta.
+
+Para entregarlo hacen falta dos cosas del entorno del bot: **`WA_CRM_API`** (la dirección del CRM, con el
+prefijo `/api`) y **`WA_CANAL_TOKEN`** (el token del canal). Si falta una de las dos:
+
+| Qué falta | Qué hace el bot |
+|---|---|
+| la dirección del CRM | una línea `crm_sin_config` (con el motivo) y el reenvío **en pausa**: no se pierde ningún aviso, se entregan cuando vuelva la configuración |
+| el token del canal | igual: una línea `crm_sin_config` y el reenvío en pausa |
+
+El aviso sale **una vez por causa y por ventana de 30 minutos** (`NOTICE_WINDOW_MS` en
+`src/gateway/error-reporter.ts`): el registro no se llena de ruido. Antes, este fallo se repetía cada 30 segundos
+(`estados_crm_error`, 815 veces seguidas) y nadie lo vio: ese evento **ya no existe en el código del bot**.
+
+Cuando el bot sí tiene la dirección y el token pero **no puede entregar** los avisos (el CRM no contesta, contesta
+con error, o la petición falla), lo reporta al CRM por su puerta de errores:
+
+```
+POST {WA_CRM_API}/errores/fuente
+authorization: Bearer {WA_CANAL_TOKEN}
+content-type: application/json
+
+{"clave":"puente_bot_sin_token","contexto":{"motivo":"…","canal":"whatsapp"}}
+```
+
+Si ese reporte tampoco se puede hacer (no hay CRM, no hay token), **no es un fallo nuevo**: queda como aviso en el
+registro del bot (`crm_error_fuente_no_reportado`), sin reintentar en bucle.
+
+Los eventos que quedan en el registro del bot, con su regla:
+
+| Evento | Cuándo sale | Regla |
+|---|---|---|
+| `crm_sin_config` | falta la dirección del CRM o el token del canal | una vez por causa y por ventana de 30 min |
+| `crm_estados_no_entregados` | el bot tenía todo y no pudo entregar | una vez por motivo y por ventana de 30 min |
+| `crm_error_fuente_no_reportado` | el reporte al CRM tampoco se pudo hacer | una vez por motivo y por ventana de 30 min |
+
+`GET /salud` dice si falta cada cosa (`crm`: la dirección, `crm_token`: el token del canal).
+
 ## El perfil del negocio (lo que el CRM pide)
 
 El CRM no tiene el token de Meta: lo pide al bot por dos rutas de administración (`x-admin-token`):
