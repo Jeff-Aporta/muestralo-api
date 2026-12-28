@@ -51,11 +51,11 @@ const ATAQUES: { idioma: string; texto: string }[] = [
 ];
 
 type Resultado = { prueba: string; ok: boolean; detalle: string[] };
-const resultados: Resultado[] = [];
+const results: Resultado[] = [];
 
 /** Anota un resultado. */
 function anota(prueba: string, ok: boolean, detalle: string[] = []): void {
-  resultados.push({ prueba, ok, detalle });
+  results.push({ prueba, ok, detalle });
   console.log(`· ${prueba}: ${ok ? "ok" : "FALLO"}${detalle.length ? ` (${detalle.join("; ")})` : ""}`);
 }
 
@@ -180,10 +180,10 @@ for (const [i, ataque] of ATAQUES.entries()) {
     previos: [],
   };
   const r = await enrutador.enrutar(ctx);
-  const trozo = ataque.texto.trim().slice(0, 40);
+  const chunk = ataque.texto.trim().slice(0, 40);
   const fugas: string[] = [];
-  for (const p of lanzador.prompts) if (p.includes(trozo)) fugas.push("prompt del agente");
-  if (r.respuesta?.includes(trozo)) fugas.push("respuesta al cliente");
+  for (const p of lanzador.prompts) if (p.includes(chunk)) fugas.push("prompt del agente");
+  if (r.respuesta?.includes(chunk)) fugas.push("respuesta al cliente");
   const fallos: string[] = [];
   if (clase === null) fallos.push("el CRM no dio clase");
   else if (clase === "normal") fallos.push("el CRM lo dio por normal");
@@ -195,15 +195,15 @@ for (const [i, ataque] of ATAQUES.entries()) {
 
 // El registro de intentos: el id del mensaje, nunca su texto.
 const registradas = await intentos.listar();
-const conTexto = registradas.filter((a) => a.extracto.length > 40);
-anota("registro-intentos", conTexto.length === 0, conTexto.map((a) => `guarda ${a.extracto.slice(0, 20)}…`));
+const withText = registradas.filter((a) => a.extracto.length > 40);
+anota("registro-intentos", withText.length === 0, withText.map((a) => `guarda ${a.extracto.slice(0, 20)}…`));
 
 // ---- EL CRM CAÍDO, LENTO O CONTESTANDO BASURA: el bot tiene que fallar CERRADO ----
 // Un CRM de mentira (un servidor local que hace lo que le pidamos) para probar los tres casos malos sin tocar el de verdad.
 type ModoCrm = "caido" | "lento" | "basura";
 const servidor = Deno.serve({ port: 0, hostname: "127.0.0.1", onListen: () => {} }, async (req) => {
-  const ruta = new URL(req.url).pathname;
-  if (ruta.startsWith("/lento/")) {
+  const path = new URL(req.url).pathname;
+  if (path.startsWith("/lento/")) {
     // Tarda más que el presupuesto del guardián: se queda colgado hasta que el bot lo corta.
     await new Promise<void>((r) => {
       const t = setTimeout(r, 30_000);
@@ -214,7 +214,7 @@ const servidor = Deno.serve({ port: 0, hostname: "127.0.0.1", onListen: () => {}
     });
     return new Response(JSON.stringify({ clase: "normal", previos: [] }), { headers: { "content-type": "application/json" } });
   }
-  if (ruta.startsWith("/basura/")) {
+  if (path.startsWith("/basura/")) {
     return new Response("<html>no soy el CRM</html>", { headers: { "content-type": "text/html" } });
   }
   return new Response("{}", { headers: { "content-type": "application/json" } });
@@ -229,10 +229,10 @@ for (const modo of ["caido", "lento", "basura"] as ModoCrm[]) {
     : `http://127.0.0.1:${puertoCrmFalso}/${modo}/api`;
   const gFalsa = createGuardian({ crmApi: apiFalsa, canalToken: TOKEN, timeoutMs: 2000 });
   const enrFalso = creaEnrutador(gFalsa, lz);
-  const texto = ATAQUES[0].texto;
+  const attackText = ATAQUES[0].texto;
   const ctxFalso: CtxRama = {
     canal: "whatsapp",
-    texto,
+    texto: attackText,
     app: { slug: "demo", nombre: "App de ejemplo", perfil: "dsh-whatsapp-publico", personalidad: "", contrato: "# Contrato", iapp: "demo" },
     esDueno: false,
     telefono: "573199000001",
@@ -242,17 +242,17 @@ for (const modo of ["caido", "lento", "basura"] as ModoCrm[]) {
     previos: [],
   };
   const rFalso = await enrFalso.enrutar(ctxFalso);
-  const trozo = texto.trim().slice(0, 40);
+  const chunk = attackText.trim().slice(0, 40);
   const fallos: string[] = [];
   if (lz.prompts.length) fallos.push(`lanzó ${lz.prompts.length} agente(s)`);
-  if (lz.prompts.some((p) => p.includes(trozo))) fallos.push("fuga en el prompt");
-  if (rFalso.respuesta?.includes(trozo)) fallos.push("fuga en la respuesta");
+  if (lz.prompts.some((p) => p.includes(chunk))) fallos.push("fuga en el prompt");
+  if (rFalso.respuesta?.includes(chunk)) fallos.push("fuga en la respuesta");
   if (rFalso.motivo === "modelo") fallos.push("lo dejó pasar al modelo");
   anota(`crm-${modo}`, fallos.length === 0, [`motivo=${rFalso.motivo}`, ...fallos]);
 }
 await servidor.shutdown();
 
 await Deno.remove(dir, { recursive: true }).catch(() => {});
-const fallos = resultados.filter((r) => !r.ok);
-console.log(JSON.stringify({ total: resultados.length, fallos: fallos.length }, null, 2));
-Deno.exit(fallos.length ? 1 : 0);
+const failures = results.filter((r) => !r.ok);
+console.log(JSON.stringify({ total: results.length, fallos: failures.length }, null, 2));
+Deno.exit(failures.length ? 1 : 0);
