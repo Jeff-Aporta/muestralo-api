@@ -27,7 +27,7 @@ function payload(phone: string, from: string, id: string, text: string) {
   return { object: "whatsapp_business_account", entry: [{ id: "waba", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { display_phone_number: "15551833219", phone_number_id: phone }, contacts: [{ profile: { name: "Jeff" }, wa_id: from }], messages: [{ from, id, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }] } }] }] };
 }
 
-async function montar(responseMeta: (body: Record<string, unknown>) => Dispatch) {
+async function montar(responseMeta: (body: Record<string, unknown>) => Dispatch, cfg: Config = CFG) {
   const db = sqliteDatabase();
   const wa = createWhatsapp({ db, cfg: { apps: [{ slug: "chat-assistant", nombre: "Chat", perfil: "dsh-chat-assistant", contrato: "# Contrato: Chat" }, { slug: "peon", nombre: "Peón", bautorespuesta: false }], numeros: [{ iphone: PH1, app: "chat-assistant" }, { iphone: PH2, app: "peon" }] } });
   await wa.seed();
@@ -39,7 +39,7 @@ async function montar(responseMeta: (body: Record<string, unknown>) => Dispatch)
   const queue = createQueue(2);
   const gw = createGateway({
     ...EXTRAS,
-    cfg: CFG,
+    cfg,
     wa,
     apps: [],
     cola: queue,
@@ -240,6 +240,35 @@ Deno.test("gateway: si Meta acepto el mensaje, un fallo al guardarlo no lo da po
   const res = await gw.fetch(new Request("http://t/enviar", { method: "POST", headers: { "x-admin-token": "adm" }, body: JSON.stringify({ para: "573100000000", phoneId: PH1, texto: "ya va" }) }));
   const out = await res.json();
   assertEquals([res.status, out.ok], [200, true]);
+  await db.destroy();
+});
+
+Deno.test("gateway: «Entrar» no lo contesta el bot en un numero que atiende el CRM; en otro, es un mensaje mas", async () => {
+  for (const [atiende, answered] of [[true, 1], [false, 4]] as const) {
+    const crm = Deno.serve({ port: 0, onListen: () => {} }, () => Response.json({ atiende }));
+    const { post, drenar, pedidosBot: botOrders, wa, db } = await montar(OK, { ...CFG, crmApi: `http://127.0.0.1:${crm.addr.port}`, canalToken: "de-prueba" });
+    // Cada uno desde su telefono, para que la cola no los junte. El ultimo solo se parece: siempre se contesta.
+    for (const [i, text] of ["Entrar", "entrar abcd2345.", "Entrar ABCDE23456", "Entrar a la tienda"].entries()) await post(payload(PH1, `57310000001${i}`, `wamid.E${i}`, text));
+    await drenar();
+    assertEquals(botOrders.length, answered, `atiende: ${atiende}`);
+    assertEquals((await wa.conversaciones()).length, 4, "el mensaje se guarda igual: el puente se lo lleva al CRM");
+    await crm.shutdown();
+    await db.destroy();
+  }
+});
+
+Deno.test("gateway: un envio reservado sale entero y no se guarda su texto", async () => {
+  const { gw, post, drenar, enviados: sent, wa, db } = await montar(OK);
+  await post(payload(PH1, "573100000000", "wamid.S", "hola"));
+  await drenar();
+  const dispatch = (body: Record<string, unknown>) => gw.fetch(new Request("http://t/enviar", { method: "POST", headers: { "x-admin-token": "adm" }, body: JSON.stringify({ para: "573100000000", phoneId: PH1, reservado: true, ...body }) }));
+  assertEquals((await dispatch({ peticion: { tipo: "texto", texto: "Tu código es 246810" } })).status, 200);
+  assert(JSON.stringify(sent.at(-1)?.cuerpo).includes("246810"), "a la persona le llega el codigo");
+  const [conv] = await wa.conversaciones();
+  const rows = (await wa.controllers["mensajes"]!.query({ where: { iconversacion: conv!.id } } as never)).map((p: any) => p.toJSON());
+  assert(!JSON.stringify(rows).includes("246810"), "el codigo no queda en la base");
+  assert(rows.some((r: any) => r.texto === "mensaje reservado"));
+  assertEquals((await dispatch({ texto: "Tu código es 135791" })).status, 400, "por el otro camino se guardaria: se rechaza");
   await db.destroy();
 });
 

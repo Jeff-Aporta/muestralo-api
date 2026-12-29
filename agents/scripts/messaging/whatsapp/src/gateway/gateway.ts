@@ -140,6 +140,11 @@ async function readQuantities(
   }
 }
 
+/** El mensaje de quien entra al CRM: «Entrar», solo o con su marca o su invitación. El CRM reconoce el mismo texto. */
+const ENTRY_TEXT = /^entrar(?:\s+(?:[a-z0-9]{8}|[a-z0-9]{10}))?[\s.!]*$/i;
+/** Lo que se guarda en lugar de un texto reservado. */
+const RESERVED_TEXT = "mensaje reservado";
+
 export function createGateway(deps: Dependencias): Gateway {
   const cotizaciones = createStorageCotizaciones();
   const { cfg, wa, enviar: send, cortesia, bot, cola: queue, enrutador, otp, errores: errors } = deps;
@@ -853,6 +858,9 @@ ${withRoot}` : withRoot;
    * EL NÚMERO SIN APP ASIGNADA no se queda mudo: lo atiende el asistente genérico (la personalidad de «Jeff»).
    */
   const programar = async (e: WaIncoming): Promise<void> => {
+    // «ENTRAR» es de quien quiere abrir su sesión, no una conversación: lo atiende el CRM. Ni registro central, ni
+    // recomendaciones, ni respuesta. En un número que el CRM no atiende es un mensaje como cualquier otro.
+    if (ENTRY_TEXT.test((e.mensaje.texto ?? "").normalize("NFKC").trim()) && await crmAtiende(e.conversacion.iphone)) return;
     const data = { iconversacion: e.conversacion.id, wamid: e.mensaje.id, iphone: e.conversacion.iphone };
     // EL REGISTRO CENTRAL (si está encendido): lo que llega queda en la base de SU app. Con el flag apagado
     // (lo normal) no se toca nada: el bot se comporta EXACTAMENTE igual que antes.
@@ -1011,6 +1019,9 @@ ${withRoot}` : withRoot;
     }
     const peticion = (b.peticion ?? null) as WaRequest | null;
     if (!b.texto && !b.plantilla && !peticion) return Response.json({ error: "falta texto, plantilla o peticion" }, { status: 400 });
+    // RESERVADO: el texto sale entero, pero aquí no se guarda (lleva un código). Pedirlo de otra forma lo guardaría sin avisar.
+    const reserved = b.reservado === true;
+    if (reserved && !peticion) return Response.json({ error: "reservado solo vale con peticion" }, { status: 400 });
     const conv = await conversacionOf(target, iphone);
     const template = b.plantilla ? { nombre: String(b.plantilla.nombre ?? b.plantilla), idioma: String(b.plantilla.idioma ?? "es") } : null;
     const abierta = await ingest(() => wa.ventanaAbierta(conv.id));
@@ -1021,7 +1032,8 @@ ${withRoot}` : withRoot;
     if (peticion) {
       const armado = await bodyOfPeticion(peticion, target, iphone);
       if (armado.error) return Response.json({ error: armado.error }, { status: 400 });
-      const r = await sendOutgoing(conv, target, armado.envios);
+      const envios = reserved ? armado.envios.map((x) => ({ ...x, texto: RESERVED_TEXT })) : armado.envios;
+      const r = await sendOutgoing(conv, target, envios);
       return Response.json({ iconversacion: conv.id, ok: r.ok, wamid: r.wamids[0] ?? null, error: r.error }, { status: r.ok ? 200 : 502 });
     }
     const r = await sendAConversacion(conv, target, String(b.texto ?? ""), null, template);
