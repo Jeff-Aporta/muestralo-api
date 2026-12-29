@@ -47,7 +47,8 @@ verify="$(jq -r '.whatsapp.verify_token // ""' "$SECRETOS" 2>/dev/null)"
 # La URL que Meta tiene registrada ahora mismo.
 # El token de la APP (app_id|app_secret) es el que puede LEER las suscripciones. Va por stdin (curl lo pone en la
 # consulta al vuelo: no aparece en la linea de comandos ni en el log).
-registrada="$(jq -rj '.whatsapp | "\(.app_id)|\(.app_secret)"' "$SECRETOS" | curl -sS --max-time 30 -G --data-urlencode "access_token@-" "https://graph.facebook.com/$VERSION/$app_id/subscriptions?object=whatsapp_business_account" | jq -r '.data[0].callback_url // ""' 2>/dev/null)"
+# Meta devuelve TODAS las suscripciones de la app (Instagram, paginas…) aunque se le pida una: hay que elegir la nuestra.
+registrada="$(jq -rj '.whatsapp | "\(.app_id)|\(.app_secret)"' "$SECRETOS" | curl -sS --max-time 30 -G --data-urlencode "access_token@-" "https://graph.facebook.com/$VERSION/$app_id/subscriptions?object=whatsapp_business_account" | jq -r '[.data[]? | select(.object == "whatsapp_business_account")][0].callback_url // ""' 2>/dev/null)"
 
 # ¿Responde una URL de webhook a la verificacion de Meta?
 responde() {
