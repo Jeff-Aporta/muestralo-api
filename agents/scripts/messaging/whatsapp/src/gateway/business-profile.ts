@@ -31,6 +31,9 @@ const schemaMeta = z.object({
   error: z.object({ message: z.string(), code: z.number().optional() }).optional(),
 });
 
+/** La app del token, la subida abierta (`id`) o el archivo ya subido (`h`). */
+const schemaUpload = z.object({ id: z.string().optional(), h: z.string().optional() });
+
 /** Las opciones del servicio (la versión de la Graph API, el token de cada número y los números conocidos). */
 export type OpcionesBusinessProfile = {
   /** La versión de la Graph API (`v25.0`). */
@@ -71,8 +74,11 @@ export function createBusinessProfileService(options: OpcionesBusinessProfile): 
   const base = (options.baseUrl ?? BASE_GRAPH).replace(/\/+$/, "");
   const pedir = options.fetch ?? fetch;
 
-  /** Una llamada a la Graph API: o el JSON de Meta, o el motivo del fallo. */
-  const meta = async (phoneId: string, path: string, init: RequestInit): Promise<{ ok: true; json: unknown } | { ok: false; error: string }> => {
+  /** Una llamada al nodo del número. */
+  const meta = (phoneId: string, path: string, init: RequestInit) => graph(phoneId, `/${phoneId}${path}`, init);
+
+  /** Una llamada a la Graph API con el token del número: o el JSON de Meta, o el motivo del fallo. */
+  const graph = async (phoneId: string, path: string, init: RequestInit, scheme: "Bearer" | "OAuth" = "Bearer"): Promise<{ ok: true; json: unknown } | { ok: false; error: string }> => {
     let token = "";
     try {
       token = options.tokenFor(phoneId);
@@ -82,9 +88,9 @@ export function createBusinessProfileService(options: OpcionesBusinessProfile): 
     if (!token) return { ok: false, error: `este servicio no tiene token de Meta para el número ${phoneId}` };
     let res: Response;
     try {
-      res = await pedir(`${base}/${options.version}/${phoneId}${path}`, {
+      res = await pedir(`${base}/${options.version}${path}`, {
         ...init,
-        headers: { authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
+        headers: { authorization: `${scheme} ${token}`, ...(init.headers ?? {}) },
         signal: AbortSignal.timeout(15_000),
       });
     } catch (e) {
@@ -142,14 +148,27 @@ export function createBusinessProfileService(options: OpcionesBusinessProfile): 
     return cuerpo;
   };
 
-  /** La FOTO: se sube aparte, en multipart (Meta la revisa y puede tardar en cambiarla). */
+  /**
+   * La FOTO, como la pide Meta: se abre una subida en la app del token, se suben los bytes y el identificador que sale
+   * (`h`) va en el perfil. Mandar el archivo directo al perfil contesta «success» y no cambia nada.
+   */
   const uploadPhoto = async (phoneId: string, foto: NonNullable<BusinessProfile["foto"]>): Promise<string | null> => {
-    const form = new FormData();
-    form.set("messaging_product", "whatsapp");
-    form.set("file", new Blob([bytesOfBase64(foto.datos)], { type: foto.mime }), foto.nombre ?? "perfil.jpg");
-    const r = await meta(phoneId, "/whatsapp_business_profile", { method: "POST", body: form });
-    if (!r.ok) return r.error;
-    return null;
+    const bytes = bytesOfBase64(foto.datos);
+    const app = await graph(phoneId, "/app?fields=id", { method: "GET" });
+    if (!app.ok) return app.error;
+    const appId = schemaUpload.safeParse(app.json).data?.id;
+    if (!appId) return "Meta no dijo a qué app pertenece el token";
+    const query = new URLSearchParams({ file_name: foto.nombre ?? "perfil", file_length: String(bytes.length), file_type: foto.mime });
+    const session = await graph(phoneId, `/${appId}/uploads?${query}`, { method: "POST" });
+    if (!session.ok) return session.error;
+    const upload = schemaUpload.safeParse(session.json).data?.id;
+    if (!upload?.startsWith("upload:")) return "Meta no abrió la subida de la foto";
+    const sent = await graph(phoneId, `/${upload}`, { method: "POST", headers: { file_offset: "0", "content-type": "application/octet-stream" }, body: bytes }, "OAuth");
+    if (!sent.ok) return sent.error;
+    const handle = schemaUpload.safeParse(sent.json).data?.h;
+    if (!handle) return "Meta recibió la foto y no devolvió su identificador";
+    const r = await meta(phoneId, "/whatsapp_business_profile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messaging_product: "whatsapp", profile_picture_handle: handle }) });
+    return r.ok ? null : r.error;
   };
 
   /** Cambia el perfil del negocio y devuelve cómo quedó (releyéndolo de Meta). */

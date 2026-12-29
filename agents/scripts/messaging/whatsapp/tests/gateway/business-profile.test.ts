@@ -45,6 +45,9 @@ async function dobleGraph() {
       const cuerpo = await req.text();
       peticiones.push({ metodo: req.method, ruta: url.pathname, cuerpo, token: req.headers.get("authorization") ?? "" });
       if (caida) return new Response(JSON.stringify({ error: { message: "servicio no disponible" } }), { status: 503 });
+      if (url.pathname.endsWith("/app")) return Response.json({ id: "777000111" });
+      if (url.pathname.endsWith("/777000111/uploads")) return Response.json({ id: "upload:abc123" });
+      if (url.pathname.endsWith("/upload:abc123")) return Response.json({ h: "4::identificador" });
       const partes = url.pathname.split("/").filter(Boolean);
       const phoneId = partes[1] ?? "";
       const recurso = partes.slice(2).join("/");
@@ -181,6 +184,23 @@ Deno.test("perfil del negocio: cambiar el perfil manda los campos a Meta y devue
     assertEquals(cuerpoEnviado["messaging_product"], "whatsapp");
     assertEquals(cuerpoEnviado["about"], "Nuevo texto");
     assertEquals(cuerpoEnviado["vertical"], "RETAIL");
+  } finally {
+    await db.destroy();
+    await graph.apagar();
+  }
+});
+
+Deno.test("perfil del negocio: la foto se sube a la app y su identificador va en el perfil", async () => {
+  const graph = await dobleGraph();
+  const { gw, db } = await montar(graph);
+  try {
+    const res = await pedir(gw, "POST", "/perfil-negocio", { phoneId: PHONE, perfil: { foto: { datos: btoa("bytes-de-la-foto"), mime: "image/jpeg", nombre: "logo" } } });
+    assertEquals(res.status, 200);
+    await res.body?.cancel();
+    const posts = graph.peticiones.filter((p) => p.metodo === "POST");
+    assertEquals(posts.map((p) => p.ruta.split("/").slice(2).join("/")), ["777000111/uploads", "upload:abc123", `${PHONE}/whatsapp_business_profile`]);
+    assertEquals([posts[1]?.cuerpo, posts[1]?.token], ["bytes-de-la-foto", `OAuth ${TOKEN_META}`]);
+    assertEquals(JSON.parse(posts[2]!.cuerpo), { messaging_product: "whatsapp", profile_picture_handle: "4::identificador" });
   } finally {
     await db.destroy();
     await graph.apagar();
