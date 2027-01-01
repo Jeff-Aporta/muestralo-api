@@ -12,19 +12,19 @@
   },
   "tasks": {
     "check": "deno check main.ts mod.ts src/ tests/ utils/ docs/999-Attachments/ agents/scripts/*.ts agents/assistant-cli/",
-    "test": "deno test -A tests/ utils/tests/",
+    "test": "deno run -A agents/scripts/cooldown-no-se-salta.ts && deno test -A tests/ utils/tests/",
     "serve": "deno run -A main.ts",
     "example": "deno run -A docs/999-Attachments/other-app-via-index.ts",
     "lint": "deno lint",
     "fmt": "deno fmt",
     "pin:der": "deno run -A agents/scripts/verify-der-pin.ts",
     "check:messaging": "deno check --config=agents/scripts/messaging/whatsapp/deno.json agents/scripts/messaging/whatsapp/src/ agents/scripts/messaging/whatsapp/tests/ agents/scripts/messaging/whatsapp/scripts/ agents/scripts/messaging/whatsapp/plugin/ && deno check --config=agents/scripts/messaging/telegram/deno.json agents/scripts/messaging/telegram/src/ agents/scripts/messaging/telegram/tests/ agents/scripts/messaging/telegram/scripts/",
-    "test:messaging": "deno test -A --config=agents/scripts/messaging/whatsapp/deno.json agents/scripts/messaging/whatsapp/tests/ && deno test -A --config=agents/scripts/messaging/telegram/deno.json agents/scripts/messaging/telegram/tests/",
+    "test:messaging": "deno run -A agents/scripts/cooldown-no-se-salta.ts && deno test -A --config=agents/scripts/messaging/whatsapp/deno.json agents/scripts/messaging/whatsapp/tests/ && deno test -A --config=agents/scripts/messaging/telegram/deno.json agents/scripts/messaging/telegram/tests/",
     "test:all": "deno task check && deno lint && deno task check:typing && deno task test && deno task check:messaging && deno task test:messaging && deno task pin:der",
     "check:typing": "deno run -A utils/scripts/verify-typing.ts utils",
     "ejemplo": "deno run -A docs/999-Attachments/other-app-via-index.ts",
     "check:mensajeria": "deno check --config=agents/scripts/messaging/whatsapp/deno.json agents/scripts/messaging/whatsapp/src/ agents/scripts/messaging/whatsapp/tests/ agents/scripts/messaging/whatsapp/scripts/ agents/scripts/messaging/whatsapp/plugin/ && deno check --config=agents/scripts/messaging/telegram/deno.json agents/scripts/messaging/telegram/src/ agents/scripts/messaging/telegram/tests/ agents/scripts/messaging/telegram/scripts/",
-    "test:mensajeria": "deno test -A --config=agents/scripts/messaging/whatsapp/deno.json agents/scripts/messaging/whatsapp/tests/ && deno test -A --config=agents/scripts/messaging/telegram/deno.json agents/scripts/messaging/telegram/tests/",
+    "test:mensajeria": "deno run -A agents/scripts/cooldown-no-se-salta.ts && deno test -A --config=agents/scripts/messaging/whatsapp/deno.json agents/scripts/messaging/whatsapp/tests/ && deno test -A --config=agents/scripts/messaging/telegram/deno.json agents/scripts/messaging/telegram/tests/",
     "check:tipado": "deno run -A utils/scripts/verify-typing.ts utils"
   },
   "compilerOptions": {

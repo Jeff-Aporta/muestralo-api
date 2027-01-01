@@ -74,6 +74,11 @@ deno task test:all     # check + lint + check:typing + test + check:messaging + 
 Los dos en verde antes de decir que está. Si una prueba se rompe por un cambio de estructura, se **borra** (no se adapta
 una a una) y se siembran solo las pruebas mínimas del encargo.
 
+**REGLA DURA: el cooldown de las pruebas no se salta jamás.** Nada de `--sin-cooldown`, ni `TEST_COOLDOWN=0`, ni
+editar la memoria del cooldown de otro repo. La puerta (`agents/scripts/cooldown-no-se-salta.ts`) rechaza el intento con
+un mensaje y un código de salida distinto de cero, **sin ejecutar ninguna prueba**: las tareas `test`, `test:messaging` y
+`test:mensajeria` pasan por ella antes de correr nada.
+
 ### 2.6 El proceso
 
 - **El contrato de los administradores**: [`agents/ADMIN-COMMON-GOAL.md`](agents/ADMIN-COMMON-GOAL.md) es el
