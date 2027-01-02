@@ -108,6 +108,10 @@ ls_workspace_folders:
 #     - ../shared-lib
 ls_additional_workspace_folders: []
 
+# strategy for synchronizing file-system changes made outside Serena with language servers.
+# unset = global/recommended (full); full; none.
+ls_file_system_sync_strategy:
+
 # list of additional paths to ignore in this project.
 # Same syntax as gitignore, so you can use * and **.
 # Important: quote patterns that start with `*`, otherwise YAML treats them as aliases.
@@ -187,3 +191,6 @@ read_only_memory_patterns: []
 # Extends the list from the global configuration, merging the two lists.
 # Example: ["_archive/.*", "_episodes/.*"]
 ignored_memory_patterns: []
+
+# number of minutes a language server can be idle before it is stopped to free memory.
+ls_idle_shutdown_minutes:
